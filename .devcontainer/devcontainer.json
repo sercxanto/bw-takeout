@@ -2,5 +2,14 @@
   "name": "bw-takeout",
   "build": { "dockerfile": "Dockerfile" },
   "runArgs": ["--hostname=bw-takeout"],
+  "mounts": [
+    "source=bw-takeout-tools,target=/var/cache/bw-takeout-tools,type=volume"
+  ],
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "waitFor": "postCreateCommand",
+  "remoteEnv": {
+    // Extension processes find the tools without a shell that activates mise.
+    "PATH": "/var/cache/bw-takeout-tools/mise/shims:${containerWorkspaceFolder}/.devcontainer/node_modules/.bin:${containerEnv:PATH}"
+  },
   "remoteUser": "vscode"
 }
