@@ -23,9 +23,18 @@ func readWorkflow(t *testing.T, name string) string {
 	return strings.ReplaceAll(string(raw), "\r\n", "\n")
 }
 
-// checkCommon checks what every workflow must hold and returns the number
-// of its uses lines.
+// checkCommon checks what every workflow that sets up tools with mise must
+// hold and returns the number of its uses lines.
 func checkCommon(t *testing.T, text string) int {
+	t.Helper()
+	n := checkStructure(t, text)
+	checkMiseSetup(t, text)
+	return n
+}
+
+// checkStructure checks what every workflow must hold, whether it sets up
+// tools with mise or not, and returns the number of its uses lines.
+func checkStructure(t *testing.T, text string) int {
 	t.Helper()
 	if strings.Contains(text, "\t") {
 		t.Error("the file contains a tab")
@@ -63,6 +72,16 @@ func checkCommon(t *testing.T, text string) int {
 			t.Errorf("missing %q", need)
 		}
 	}
+	if strings.Contains(text, "secrets.") || strings.Contains(text, "pull_request_target") {
+		t.Error("the workflow names a secret or pull_request_target")
+	}
+	return n
+}
+
+// checkMiseSetup checks the setup of the tools in a workflow that uses
+// mise-action.
+func checkMiseSetup(t *testing.T, text string) {
+	t.Helper()
 	// The tools come from mise.toml and mise.lock, so setup-go has no place
 	// here, and the cache of mise-action stays off, so that no run restores
 	// a cache another run wrote.
@@ -80,10 +99,6 @@ func checkCommon(t *testing.T, text string) int {
 	if !regexp.MustCompile(`(?m)^          install_args: --locked$`).MatchString(text) {
 		t.Error("mise-action does not install every tool with --locked")
 	}
-	if strings.Contains(text, "secrets.") || strings.Contains(text, "pull_request_target") {
-		t.Error("the workflow names a secret or pull_request_target")
-	}
-	return n
 }
 
 // pathLists returns the path filter lists of the workflow, one per trigger
@@ -241,5 +256,38 @@ func TestLockfileCheckComesFirst(t *testing.T) {
 	lint := strings.Index(text, "run: mise run lint")
 	if lock < 0 || lint < 0 || lock > lint {
 		t.Errorf("lockfile check at %d, lint at %d, want the check first", lock, lint)
+	}
+}
+
+// The workflow of the dev container builds the image and runs its start
+// script in it, because no other workflow does. It runs when the dev
+// container or what its start script installs changes.
+func TestDevcontainerWorkflow(t *testing.T) {
+	text := readWorkflow(t, "devcontainer.yml")
+	if n := checkStructure(t, text); n != 1 {
+		t.Errorf("%d uses lines, want only the checkout", n)
+	}
+	got := triggers(text)
+	if strings.Join(got, " ") != "push pull_request workflow_dispatch" {
+		t.Errorf("triggers %v, want push, pull_request and workflow_dispatch", got)
+	}
+	lists := pathLists(text)
+	if len(lists) != 2 || lists[0] != lists[1] {
+		t.Fatalf("want one equal path list under push and pull_request, got %q", lists)
+	}
+	for _, need := range []string{"- .devcontainer/**", "- mise.toml", "- mise.lock", "- .github/workflows/devcontainer.yml"} {
+		if !strings.Contains(lists[0]+"\n", need+"\n") {
+			t.Errorf("path list lacks %s", need)
+		}
+	}
+	for _, need := range []string{"docker build -t bw-takeout-dev .devcontainer", "bash .devcontainer/setup.sh", "timeout-minutes: 30"} {
+		if !strings.Contains(text, need) {
+			t.Errorf("missing %q", need)
+		}
+	}
+	for _, never := range []string{"upload-artifact", "actions/cache", "--privileged", "docker.sock"} {
+		if strings.Contains(text, never) {
+			t.Errorf("the workflow uses %s", never)
+		}
 	}
 }
