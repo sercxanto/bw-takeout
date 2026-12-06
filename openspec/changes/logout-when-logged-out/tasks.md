@@ -33,6 +33,11 @@ Model Sonnet, effort high. The code change is small and fully designed, but it s
 - [x] 5.1 Mark the follow-up "Report a logout after a refused login …" in item 5 of `docs/development/architecture.md` as done, with the change name and where the agreed behavior lives, and update the follow-up note in the record of the `vaultwarden-totp-login` runs in `docs/development/testing.md`. Verify: no page still names the `Logout:` line after a refused login as an open follow-up.
 - [x] 5.2 Run `mise run check` and `openspec validate logout-when-logged-out --strict`. Verify: both pass, the skip report shows only expected skips, and `.github/expected-skips.txt` is unchanged.
 
+## 6. Review fixes
+
+- [x] 6.1 Review of 6 December 2026, C1 (low): the roadmap item 5 in `docs/development/architecture.md` said the change was archived and its behavior in `openspec/specs/`, before task 4.3 and the archive. Reword it as implemented, waiting for the run of `vaultwarden.yml` and the archive, with the behavior in the delta specs until then. Documentation only, no regression test. Verify: the item names no archive that did not happen.
+- [x] 6.2 Review of 6 December 2026, C2 (low): the record of the local run in `docs/development/testing.md` pointed to the run of `vaultwarden.yml` "below", and no such record exists yet. Say that the run is not recorded yet, with task 4.3. Documentation only, no regression test. Verify: no link or "see below" points to a record that does not exist.
+
 ## Workflow follow-up
 
 - Run the independent code and security reviews as `openspec/config.yaml` requires, after the last task.

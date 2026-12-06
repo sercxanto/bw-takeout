@@ -87,3 +87,12 @@ No ADR. The decision is easy to reverse, changes no integration boundary and no 
 ## Migration Plan
 
 None. The report is text for people and has no machine-readable form yet. Archives, the manifest and the verify command are not touched.
+
+## Review of 6 December 2026
+
+The independent code and security reviews ran after task 5.2, on the commit `0b2a188`. The security review had no findings. It did not check whether `bw` on macOS or Windows stores tokens outside the profile directory, which would weaken the argument of D3 that the removal of the profile covers a wrong status. All results of this change are Vaultwarden evidence on Linux, and the platforms stay untested, as the proposal says.
+
+- **C1 (low, confirmed, fixed):** the roadmap said "archived" before the archive. Reworded in `docs/development/architecture.md` (tasks.md 6.1).
+- **C2 (low, confirmed, fixed):** a "see below" in the record of the local run of 6 December 2026 pointed to a record of `vaultwarden.yml` that does not exist before task 4.3. Reworded in `docs/development/testing.md` (tasks.md 6.2).
+
+No finding changed code, the specified behavior or a decision above. The code review checked the scenarios of both deltas against tests by name, the research note against the bundle (SHA-256 and sampled line numbers) and repeated the logout and interrupt tests five times under the race detector without a flake.

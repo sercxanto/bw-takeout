@@ -874,7 +874,7 @@ In the dev container on Linux aarch64 with Go 1.27.3, `bw` 2026.11.1 (npm layout
 
 This is the observation that the [code notes of 6 December 2026](../research/bw-cli-code-notes-2026-12-06.md) left open: after a login that the server refused, `bw logout` exits with code 1, and `bw status` without a session key reports unauthenticated, so the client classifies the logout as not logged in. The class `exit` of the earlier runs ("Logout: failed (exit)", runs of 21 and 24 November 2026) is gone because of the status query, not because of a change in `bw`.
 
-Not run here: Linux amd64, which the run of the workflow `vaultwarden.yml` on the commit of this change covers (see below), macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
+Not run here: Linux amd64, which the run of the workflow `vaultwarden.yml` on the commit of this change covers; that run is not recorded yet (task 4.3 of the change), macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
 
 ## Skip Report
 
