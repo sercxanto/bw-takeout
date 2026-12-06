@@ -56,7 +56,7 @@ jobs:
       # Programs a contributor uses in the container. git pushes over SSH
       # with the keys of the host agent, which needs the client.
       - name: Check the programs of the image
-        run: docker run --rm bw-takeout-dev bash -c 'ssh -V && git --version'
+        run: docker run --rm bw-takeout-dev bash -c 'ssh -V && git --version && python3 -c "import json, ssl, sqlite3"'
 
       # The runner's user owns the checkout, and the image has no entry for
       # it, so HOME and the tool directories point to writable places under
