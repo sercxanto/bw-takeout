@@ -53,6 +53,11 @@ jobs:
       - name: Build the image
         run: docker build -t bw-takeout-dev .devcontainer
 
+      # Programs a contributor uses in the container. git pushes over SSH
+      # with the keys of the host agent, which needs the client.
+      - name: Check the programs of the image
+        run: docker run --rm bw-takeout-dev bash -c 'ssh -V && git --version'
+
       # The runner's user owns the checkout, and the image has no entry for
       # it, so HOME and the tool directories point to writable places under
       # /tmp, as the Vaultwarden workflow did before. The token is the

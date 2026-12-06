@@ -13,6 +13,7 @@ RUN apt-get update \
         ca-certificates \
         curl \
         git \
+        openssh-client \
         tar \
         xz-utils \
     && rm -rf /var/lib/apt/lists/*

@@ -280,7 +280,10 @@ func TestDevcontainerWorkflow(t *testing.T) {
 			t.Errorf("path list lacks %s", need)
 		}
 	}
-	for _, need := range []string{"docker build -t bw-takeout-dev .devcontainer", "bash .devcontainer/setup.sh", "timeout-minutes: 30"} {
+	// The old image came from the Go image and held an SSH client, which git
+	// needs to push with the keys of the host agent. The slim Debian base
+	// does not, so the workflow checks the programs a contributor uses.
+	for _, need := range []string{"docker build -t bw-takeout-dev .devcontainer", "bash .devcontainer/setup.sh", "timeout-minutes: 30", "ssh -V", "git --version"} {
 		if !strings.Contains(text, need) {
 			t.Errorf("missing %q", need)
 		}
