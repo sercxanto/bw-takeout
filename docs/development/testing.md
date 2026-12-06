@@ -931,7 +931,17 @@ In the dev container on Linux amd64 with Go 1.27.3, `bw` 2026.11.1 (npm layout, 
 
 After each of the two rounds of review fixes of 6 December 2026 the suite ran once more on the working tree: both times all 39 tests passed in 95 seconds, and the log check found none of the 63 recorded values. The second of these runs includes the check of R9 that every entry of a reused profile is the user's own, which the data directory of the real `bw` passed in `TestTwoBackupsKeepOneDevice`.
 
-This confirms on Vaultwarden what the [addendum of the Cloud spike](../research/bitwarden-cloud-spike-2026-12-06.md#addendum-of-the-same-day-reusing-one-profile) observed by hand: a second login from a kept, logged-out profile adds no device. Not run here: the workflow `vaultwarden.yml` on the commit of this change, macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
+This confirms on Vaultwarden what the [addendum of the Cloud spike](../research/bitwarden-cloud-spike-2026-12-06.md#addendum-of-the-same-day-reusing-one-profile) observed by hand: a second login from a kept, logged-out profile adds no device. Not run here: Linux amd64 in CI, which the [run of the workflow `vaultwarden.yml`](#vaultwarden-ci-run-of-6-december-2026-reuse-cli-profile) on the commit of this change covers, macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
+
+### Vaultwarden CI Run of 6 December 2026, reuse-cli-profile
+
+The workflow `vaultwarden.yml` ran on the branch `reuse-cli-profile`, on the commit `3e6a645`, which holds the code of the change and the fixes of both review rounds (run 47688395656, ubuntu-24.04, Linux amd64, Go 1.27.3, `bw` 2026.11.1 with the SHA-256 of `bw.js` `5fdd56c7497a68ef3ec782f709df6409eae9167e5babdd65747cf02e394068d3`). It was started with `gh workflow run` on the maintainer's request and succeeded in 2 minutes 47 seconds. All 39 tests of `internal/e2e` passed in 133 seconds, and the log check found none of the 63 recorded values.
+
+- Two backups of one account (`TestTwoBackupsKeepOneDevice`): both exited with status 0, in 7.9 and 8.8 seconds. Before the first run the account listed 2 devices, the seed profile and the API login; the two runs added one device together.
+- Wrong master password and wrong two-step code: exit status 1, `Logout:      not needed, bw reported no login`, `Profile:     kept`.
+- The intact, tampered and organization backups ended with `Logout:      ok (0.6 s)` and `Profile:     kept`.
+
+This confirms on Linux amd64 the [local run](#vaultwarden-test-run-of-6-december-2026-reuse-cli-profile). Not run: macOS, Windows and Bitwarden Cloud. Two runs against the Cloud with a count of devices and emails were planned and dropped by the maintainer to keep manual tests to a minimum (CONTRIBUTING.md); the reports of the first regular Cloud runs show whether the profile is `new` and then `reused`. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
 
 ## Skip Report
 

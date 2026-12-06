@@ -154,4 +154,6 @@ The first run after the update creates a new profile in the state directory, so 
 
 ## Open Questions
 
+- `bw-takeout` itself has not been run twice against Bitwarden Cloud. The maintainer dropped task 6.1 on 6 December 2026: the Cloud spike observed the mechanism with `bw` by hand, and the Vaultwarden suite observed the product with one device for two runs. The first regular Cloud runs will show it in their report lines `Profile:`.
+
 - The default state directory on macOS: `~/Library/Application Support` is the documented place for application data that is not a cache; whether a user expects it there can be settled while writing the documentation.

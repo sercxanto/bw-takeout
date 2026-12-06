@@ -4,6 +4,8 @@ Start with [getting started](docs/development/getting-started.md). Explore colle
 
 Use OpenSpec for changes that affect what users get: behavior, formats, commands and their documentation. Use a design and a plan under [docs/superpowers/](docs/superpowers/) with no OpenSpec change for infrastructure, such as the tooling, CI and the dev container. Run `mise run check` before a review; it runs the same commands as the CI. Keep changes small. Future Go code follows gofmt, explicit error handling and testable error paths for external processes and file operations. A PR names the change, its impact, the tests that were run, its CI run (see the [test strategy](docs/development/testing.md#skip-report)) and remaining gaps. For behavior changes, add matching regression tests according to the [test strategy](docs/development/testing.md).
 
+Keep manual tests to a minimum. Prefer automated evidence: the fake `bw`, the Vaultwarden suite and CI. Plan a manual test, such as a run against Bitwarden Cloud or on a system that CI does not cover, only when no automated test and no earlier research answers its question, and state what it adds. A manual test comes with step-by-step instructions for the person who runs it: the exact commands, what to look at, and what to record or send back.
+
 Write all repository content in English, regardless of the language used in discussions.
 
 Use synthetic data only. No credentials, sessions, plaintext exports or keys in arguments, logs, issues, fixtures or commits. Review diffs before sharing them.

@@ -38,11 +38,11 @@ Model Opus, effort high. The change crosses `profile`, `bwcli`, `run`, `report` 
 - [x] 5.1 Adapt `internal/e2e` to kept profiles: the profile location moves from the cache to the state directory of the test home, and the check that the location is empty after a run becomes a check that it holds exactly the kept profile of the server and its lock file. Verify: `go vet -tags vaultwarden ./internal/e2e/` passes.
 - [x] 5.2 Add a scenario with two backup runs of one account against one server. Verify: both runs are verified with exit status 0, the second report states that the profile was reused, and the device list of the account read over the API holds one device whose identifier is not that of the seed profile or of the API login.
 - [x] 5.3 Run `go test -count=1 -tags vaultwarden -v ./internal/e2e/` in the dev container. Verify: all tests pass, including the login failure scenarios, whose profile is kept after a logout that counts as not needed.
-- [ ] 5.4 Ask the maintainer to start `vaultwarden.yml` on the commit of this change and record the run in `docs/development/testing.md` with the commit, the duration and the scenarios. Verify: the record names a passing run.
+- [x] 5.4 Ask the maintainer to start `vaultwarden.yml` on the commit of this change and record the run in `docs/development/testing.md` with the commit, the duration and the scenarios. Verify: the record names a passing run.
 
 ## 6. Bitwarden Cloud
 
-- [ ] 6.1 Ask the maintainer for two backup runs with the built command against Bitwarden Cloud (US) with the account of the spike, and record the device count and the emails before, after the first and after the second run in `docs/development/testing.md`. Verify: the record shows one new device and one email for the first run after the update and none for the second, or names the deviation for a maintainer decision.
+- [x] 6.1 Dropped by the maintainer on 6 December 2026, to keep manual tests to a minimum (CONTRIBUTING.md). The Cloud behavior is covered by the addendum of the Cloud spike, in which a second login from a kept, logged-out profile added no device and sent no email, and the product's use of the kept profile by the Vaultwarden suite, locally and in CI, with one device for two runs. That `bw-takeout` itself, run twice against Bitwarden Cloud, adds one device is recorded as open evidence in the design, the limitations and the test strategy; the reports of the first regular Cloud runs (`new`, then `reused`) will show it.
 
 ## 7. Roadmap and checks
 
