@@ -1,6 +1,6 @@
 # Usage
 
-`bw-takeout backup` backs up one account interactively. `bw-takeout verify` checks a backup offline. The backup command is tested against a stand-in for `bw`, and was run by hand against a Vaultwarden server on Linux and macOS on 18 November 2026, see [testing](../development/testing.md#backup-exercise-of-18-november-2026). Bitwarden Cloud and Windows are untested.
+`bw-takeout backup` backs up one account interactively. `bw-takeout verify` checks a backup offline. The backup command is tested against a stand-in for `bw`, and was run by hand against a Vaultwarden server on Linux and macOS on 18 November 2026, see [testing](../development/testing.md#backup-exercise-of-18-november-2026), and against Bitwarden Cloud (US region) on Linux on 6 December 2026, see the [Cloud spike](../research/bitwarden-cloud-spike-2026-12-06.md). On Bitwarden Cloud every run adds a device entry to the account and sends a notification email, see [limitations](limitations.md#using-bw). Windows is untested.
 
 ## Making a Backup
 
@@ -8,7 +8,7 @@
 bw-takeout backup --server <https-url> --target <dir> --recipients-file <file> [--bw <path>] [--ca <file>] [--organization <id>]...
 ```
 
-One run backs up one account. You type the login, the master password and the two-step code at the terminal, where `bw` prompts for them. Standard input and standard error must be a terminal. Standard output can be redirected to a file. The flags come before any argument, and the command takes no argument.
+One run backs up one account. You type the login, the master password and the two-step code at the terminal, where `bw` prompts for them. An account with more than one two-step method is first asked to choose one, and a login that the server treats as a new device can be asked for a code sent by email, see [limitations](limitations.md#using-bw). Standard input and standard error must be a terminal. Standard output can be redirected to a file. The flags come before any argument, and the command takes no argument.
 
 | Flag | Meaning |
 |---|---|
