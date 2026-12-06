@@ -190,6 +190,12 @@ func TestOrganizationExportLogsOut(t *testing.T) {
 	e := orgEnv(t, s, ct.ChosenOrganization)
 	r := e.runReported()
 	r.want(t, "Failed:      snapshot: bw export_organization_json failed: not_logged_in, exit code 1, organization="+ct.ChosenOrganization)
+	// The logout then has nothing left to do: bw refuses it and reports no
+	// login (change logout-when-logged-out).
+	if r.o.Logout.Result != run.LogoutNotLoggedIn {
+		t.Errorf("logout %+v", r.o.Logout)
+	}
+	r.want(t, "Logout:      not needed, bw reported no login (")
 	e.wantTargetUnchanged()
 }
 

@@ -377,3 +377,53 @@ func TestFakeLogsOutAfterAnAnswer(t *testing.T) {
 		t.Errorf("version after the logout: %d %q", code, out)
 	}
 }
+
+// A login with LogOut leaves the fake as bw is after a refused login: the
+// logout is refused with the sentence and exit code 1 of bw without an
+// account, and the status is unauthenticated, whatever the scenario says
+// for both (design D7 of the change logout-when-logged-out).
+func TestFakeRefusesTheLogoutAfterALoginThatLogsOut(t *testing.T) {
+	s := bwclitest.Scenario{Commands: map[string]bwclitest.Behavior{
+		"login --raw": {Exit: 1, LogOut: true},
+		"logout":      {Stdout: "You have logged out.\n"},
+		"status":      {Stdout: `{"status":"unlocked"}`},
+	}}
+	data, work := t.TempDir(), t.TempDir()
+	if err := bwclitest.WriteScenario(data, s); err != nil {
+		t.Fatal(err)
+	}
+	start := func(args ...string) (int, string, string) {
+		cmd := exec.Command(fakePath, args...)
+		cmd.Dir = work
+		cmd.Env = []string{"BITWARDENCLI_APPDATA_DIR=" + data, "BW_NOINTERACTION=true"}
+		if runtime.GOOS == "windows" {
+			cmd.Env = append(cmd.Env, "SystemRoot="+os.Getenv("SystemRoot"))
+		}
+		cmd.Stdin = strings.NewReader("")
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		_ = cmd.Run()
+		return cmd.ProcessState.ExitCode(), stdout.String(), stderr.String()
+	}
+	if code, _, _ := start("login", "--raw"); code != 1 {
+		t.Fatalf("login exit code %d", code)
+	}
+	if code, out, errText := start("logout"); code != 1 || out != "" || errText != bwclitest.NotLoggedInLine {
+		t.Errorf("logout after the login: %d %q %q", code, out, errText)
+	}
+	if code, out, _ := start("status"); code != 0 || out != bwclitest.StatusUnauthenticated {
+		t.Errorf("status after the login: %d %q", code, out)
+	}
+}
+
+// NoSession replaces the behavior only when the environment holds no
+// session key.
+func TestFakeBehaviorWithoutASessionKey(t *testing.T) {
+	b := bwclitest.Behavior{Stdout: "with", NoSession: &bwclitest.Behavior{Stdout: "without", Exit: 1}}
+	if r := runFake(t, one("status", b), "", append([]string{"BW_SESSION=x"}, noInteraction...), "status"); r.stdout != "with" || r.exit != 0 {
+		t.Errorf("with a session key: %d %q", r.exit, r.stdout)
+	}
+	if r := runFake(t, one("status", b), "", noInteraction, "status"); r.stdout != "without" || r.exit != 1 {
+		t.Errorf("without a session key: %d %q", r.exit, r.stdout)
+	}
+}

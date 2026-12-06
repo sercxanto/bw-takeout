@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io"
 	"net/url"
 	"os"
@@ -194,9 +195,29 @@ func (c *Client) Attachment(ctx context.Context, itemID, attachmentID string) (O
 // Logout runs bw logout and overwrites the session key whatever the
 // outcome. It runs also without a session key, because a login whose key
 // was refused can still have logged bw in.
+//
+// bw refuses the logout with exit code 1 when no account holds an access
+// token. A logout that ended with a non-zero exit code is therefore
+// classified by a status query, as a failed vault command is, but after
+// the session key was overwritten: without a key bw reports unauthenticated
+// when no login is left and locked when one is. Unauthenticated gives
+// ClassNotLoggedIn and locked gives ClassLocked. Any other state, a failed
+// query and a logout that failed in another way keep their class and start
+// no query, except that a context that ended during the query gives
+// ClassCancelled. The query runs under ctx, so the caller's limit covers
+// the logout and the query together (design D1, D2 and D6 of the change
+// logout-when-logged-out).
 func (c *Client) Logout(ctx context.Context) error {
-	defer c.forgetSession()
-	return c.runDiscard(ctx, c.cmdLogout())
+	err := c.runDiscard(ctx, c.cmdLogout())
+	c.forgetSession()
+	var e *Error
+	if errors.As(err, &e) && e.Class == ClassExit {
+		e.Class = c.statusClass(ctx)
+		if ctx.Err() != nil {
+			e.Class = ClassCancelled
+		}
+	}
+	return err
 }
 
 func (c *Client) forgetSession() {

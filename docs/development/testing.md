@@ -422,6 +422,11 @@ Every scenario of the two specs of the change bw-process-adapter has one test of
 |  | Organization list is read from its output | Two memberships | `bwcli.TestTwoMemberships` |
 |  |  | Entry without a role | `bwcli.TestEntryWithoutARole` |
 |  |  | No membership | `bwcli.TestNoMembership` |
+|  | A failed logout is classified by the status | Logout without a login | `bwcli.TestLogoutWithoutLogin`, the class table `bwcli.TestFailedLogoutIsClassifiedByTheStatus` |
+|  |  | Logout of an account that stays logged in | `bwcli.TestLogoutOfAnAccountThatStaysLoggedIn` |
+|  |  | Status query after a failed logout fails | `bwcli.TestStatusQueryAfterAFailedLogoutFails` |
+|  |  | Logout cancelled | `bwcli.TestLogoutCancelled` |
+|  |  | Successful logout | `bwcli.TestSuccessfulLogoutStartsNoStatusQuery` |
 | bw-profile | Fresh profile for every run | Two runs in the same second | `profile.TestTwoRunsInTheSameSecond` |
 |  |  | Chosen name already exists | `profile.TestChosenNameAlreadyExists` |
 |  |  | Profile location is missing | `profile.TestProfileLocationIsMissing` |
@@ -434,6 +439,8 @@ Every scenario of the two specs of the change bw-process-adapter has one test of
 |  | Leftover profiles are reported and never removed | Leftover from a killed run | `profile.TestLeftoverFromAKilledRun` |
 |  |  | Own profile | `profile.TestOwnProfile` |
 |  |  | Unrelated entries in the profile location | `profile.TestUnrelatedEntriesInTheProfileLocation` |
+
+The change logout-when-logged-out added the five rows of the requirement "A failed logout is classified by the status" (6 December 2026). Beside them, `bwcli.TestOtherLogoutFailuresStartNoStatusQuery` checks that a stray file and a timeout of the logout start no status query, `bwcli.TestFailedLogoutIsClassifiedByTheStatus` that the query receives no session key and the logout does, and `bwclitest.TestFakeRefusesTheLogoutAfterALoginThatLogsOut` that the fake answers a logout after a login behavior with `LogOut` as `bw` does without a login. `bwcli.TestNoStatusQueryForOtherCommands` no longer lists the logout.
 
 The change organization-export added the six rows of the two organization requirements. Beside them, `bwcli.TestOrganizationListEntryWithAnIDThatIsNotAUUID` and `bwcli.TestOrganizationListForms` check that any other list form is the class `output`, `bwcli.TestOrganizationListOutputIsWiped` that the raw list is wiped after decoding, `bwcli.TestEmptyOrganizationExportNamesTheOrganization` and `bwcli.TestOrganizationFailureText` that a failure names the organization ID, and `bwcli.TestNotLoggedIn` covers the three new commands. `bwcli.TestOrganizationExportThatLogsOut` uses the logout hook of the fake (`Behavior.LogOut`, checked by `bwclitest.TestFakeLogsOutAfterAnAnswer`): after an organization export that fails through the hook, the client reports `not_logged_in` with the organization ID, and a following vault command fails as not logged in. This models the 401 logout of the [organization spike](../research/organization-export-spike-2026-11-21.md).
 
@@ -552,11 +559,14 @@ Every scenario of the backup-run delta has at least one test. Names without a pa
 | | Chosen organization without the role | `TestChosenOrganizationWithoutTheRole` |
 | | Organization export fails | `TestOrganizationExportFails` |
 | Logout after every login attempt | Login refused | `TestLoginRefused` |
+| | Login refused by the server | `TestLoginRefusedByTheServer` |
+| | bw logged itself out during the run | `TestOrganizationExportLogsOut`, with a published generation in `TestPublishedGenerationLogoutReportsNoLogin` |
+| | Logout refused while bw stays logged in | `TestPublishedGenerationLogoutRefusedWhileLoggedIn` |
 | | Failure before the login | `TestFailureBeforeTheLogin` |
-| Logout is bounded | Logout hangs | `TestLogoutHangs`, `TestDefaultLogoutLimit` |
+| Logout is bounded | Logout hangs | `TestLogoutHangs`, `TestDefaultLogoutLimit`, with a status query that does not end in `TestStatusQueryAfterTheLogoutHangs` |
 | Interrupts end the run and keep teardown | Interrupt during the attachments | `TestInterruptDuringTheAttachments`, `TestInterruptMessagesOnStandardError` |
 | | Interrupt before the target is touched | `TestInterruptBeforeTheTargetIsTouched` |
-| An interrupt during teardown ends the logout | Second interrupt during the logout | `TestSecondInterruptDuringTheLogout`, before the logout in `TestSecondInterruptBeforeTheLogout` |
+| An interrupt during teardown ends the logout | Second interrupt during the logout | `TestSecondInterruptDuringTheLogout`, during the status query after it in `TestSecondInterruptDuringTheStatusQuery`, before the logout in `TestSecondInterruptBeforeTheLogout` |
 | The run decides on interrupts itself | bw ends on its own after the interrupt | `TestBWEndsOnItsOwnAfterTheInterrupt`, `report.TestEndingLines` |
 | | Terminate signal | `TestTerminateSignal`, `main.TestInterruptSignalsOnUnix` |
 | Plaintext stays in memory | No temporary files | `TestNoTemporaryFiles`, `TestDocumentsWipedAfterPublishedRun`, `TestDocumentsWipedAfterWriterFailure` |
@@ -569,17 +579,21 @@ Every scenario of the backup-run delta has at least one test. Names without a pa
 | | Status without server address | `TestStatusWithoutServerAddress`, `report.TestStatusWithoutServerAddressUsesTheFlag` |
 | | Organization check failed | `TestOrganizationCheckFailed`, each reason in `report.TestOrganizationFailureLines` |
 | | Organization export failed | `TestOrganizationExportFailed`, after the logout of bw in `TestOrganizationExportLogsOut` |
+| | Logout without a login | `TestLoginRefusedByTheServer`, `report.TestLogoutLines` |
 | Report holds no vault content and no bw text | Sentinels in the vault and in bw output | `TestSentinelsInTheVaultAndInBWOutput` |
 | | Sentinel in an organization name | `TestSentinelInAnOrganizationName` |
 | | Control characters in the account address | `TestControlCharactersInTheAccountAddress`, `report.TestValuesAreCleaned` |
 | | Key path of an unknown export key | `TestKeyPathOfAnUnknownExportKey` (change bw-version-2026-11) |
 | Exit status of a backup | Verified backup | `TestVerifiedBackup`, `report.TestExitStatusTable` |
+| | Verified backup, bw reported no login at the logout | `TestPublishedGenerationLogoutReportsNoLogin`, `report.TestExitStatusTable` |
 | | Unverified backup | `TestUnverifiedBackup` |
 | | Published generation, logout failed | `TestPublishedGenerationLogoutFailed` |
 | | Failed verdict | `TestFailedVerdict` |
 | | No generation and profile not removed | `TestNoGenerationAndProfileNotRemoved` |
 
 Further tests cover the cases of the tasks beyond the scenarios: a target that is a file, an empty or missing recipients file, a CA path that is a directory, a relative `--bw` path, the full intact run with the archive opened again, the first interrupt during the logout, an interrupt during the commit and one just before it, a failed logout, the removal error in the outcome, and the golden report. The review fixes of 18 November 2026 added `TestPublishedGenerationWithFlushError`, `TestFailedVerdictWithFailedAbort`, `TestWriteFailureWithFailedAbort`, `TestPanicKeepsTeardown`, `TestLogoutResultByCause` and `main.TestBrokenPipeOnStandardOutput`, the second round `TestFailureBeforeAnInterruptDuringTheLogout` and `TestSignalAfterTheLogoutReturned` and further cases of `report.TestEndingLines`. Each failed with its fix reverted.
+
+The change logout-when-logged-out added the rows for the logout reported as not needed, and the unit tests `TestLogoutResultOfNotLoggedIn` (the order of cause and class in `logoutResult`) and `report.TestLogoutLines` (the exact `Logout:` line of every result). `TestLogoutFails`, `TestPublishedGenerationLogoutFailed` and `TestSignalAfterTheLogoutReturned` pass unchanged: their fake answers the status as unlocked after the failed logout, so the class stays `exit`. The fake answers a status without a session key differently from the one with a key through `Behavior.NoSession` (`bwclitest.TestFakeBehaviorWithoutASessionKey`), which the tests of the class `locked` and of the hanging query use (6 December 2026).
 
 The change organization-export added the rows of "Organizations are chosen by flag" and the organization scenarios of the modified requirements (21 November 2026). The usage errors of the flag run the built command with the fake `bw` given as `--bw` and check that no profile was created, so no `bw` process can have started. `report.TestReportWithOneOrganization` is the golden report of a run with one organization; the golden report of a run without one, `report.TestReportOfTheDesignExample`, is unchanged. The finding line with the organization is in `report.TestFindingLineNamesEverySetField` and `report.TestFindingLineOfAChangedOrganization`.
 
@@ -759,7 +773,7 @@ The suite needs the tools of `mise.toml` and the npm `bw` of `mise run setup`, a
 | `TestPrompts…`, `TestCodeAnswerComputedWhenPromptAppears`, `TestFailedAnswerNamesOnlyThePrompt`, `TestUnknownPromptFails`, `TestPromptTimeLimitFails` | With a child program built in the test: both prompts are answered; the answer function of a third prompt `Two-step login code` runs once, only after the first two prompts were answered, and its text arrives in the child; an answer function that returns an error fails the run and the message names the prompt but not the error or any answer; an unknown prompt (`Security question`) and the time limit fail; the message names the prompts but no answer |
 | `TestNextCodeFollowsReplayRule` | With a fixed clock: in the step of the activation the code of the next step is typed, in a later step the current one, and two calls in the same step give two different, increasing steps |
 | `TestRedactAddressInVerifyOutput`, `TestProfileLocationMustExistAndBeEmpty`, `TestPackageFilesAreTaggedTests` | Review fixes of 21 November 2026: the address in the output of `verify` is replaced before it is logged; the profile location must exist and be empty after a run; every Go file of the package outside `testdata` is a test file with the build constraint. The pseudo-terminal tests build the prompt child from `testdata/promptchild` |
-| `TestWrongPasswordFailsLogin` | An account with two-step login, no seeded vault, a wrong master password of the same form as the right one: `bw` showed exactly `Email address` and `Master password`, exit status 1, `Generation:  none published`, a `Failed:` line that starts with `login:`, a `Logout:` line other than `not needed, no login was started`, `Profile:     removed`, an empty target and an empty profile location, within `loginFailureLimit` of 90 seconds |
+| `TestWrongPasswordFailsLogin` | An account with two-step login, no seeded vault, a wrong master password of the same form as the right one: `bw` showed exactly `Email address` and `Master password`, exit status 1, `Generation:  none published`, a `Failed:` line that starts with `login:`, a `Logout:` line that starts with `not needed, bw reported no login` (change logout-when-logged-out; the line was only required to differ from `not needed, no login was started` before), `Profile:     removed`, an empty target and an empty profile location, within `loginFailureLimit` of 90 seconds |
 | `TestWrongTwoStepCodeFailsLogin`, `TestWrongCodeIsWrongByConstruction` | The same assertions with the right password and a wrong code, with `bw` showing the three prompts in order. The wrong code is the code of a step 100 steps before the current one, moved back while it equals the code of one of the three steps the server accepts or of the last used step. The unit test checks this for 2000 clock positions |
 | `TestLogCheckFindsRecordedValues` | The log check finds a recorded value and text of the session key form and names only their kind |
 | `TestIntactVaultIsVerified` | Two-step login is enabled through the API after seeding, `bw` showed exactly the prompts `Email address`, `Master password` and `Two-step login code`, in this order. Exit status 0, the verdict `verified`, exactly one generation in the target and no partial one, `bw-takeout verify` exits with 0, the generation holds both seeded attachments with their SHA-256, the archived item's attachment among them, and one passkey with the seeded credential ID, no warning `export_key_unknown`, `export_key_unknown_omitted` or `export_item_type_unknown`, and the profile location is empty |
@@ -770,7 +784,7 @@ The suite needs the tools of `mise.toml` and the npm `bw` of `mise run setup`, a
 
 **Organization scenario.** Three tests rebuild the setup of the [organization spike](../research/organization-export-spike-2026-11-21.md) (design D12 of the change organization-export). Each registers an owner, an admin and a user. As the owner, the test creates an organization over the API with a new 64-byte organization key, wrapped for the owner's public key as an EncString of type 4 (RSA-OAEP with SHA-1), a new RSA key pair of the organization and the default collection C1, then creates C2, invites the admin (type 1) and the user (type 2) with `accessAll: false` and C1 as their only collection, and confirms both with the organization key wrapped for each. Without SMTP the invited accounts are accepted at once. Through the owner's `bw` it then creates one login in C1 and one in C2, each with an attachment of 64 KiB of random bytes, and a third login in C1 that it deletes to the trash. The organization key and the organization's private key are recorded for the log check, like every password and session key. All calls worked as recorded in the design; no field name had to change.
 
-**Failure scenarios.** The two login failure scenarios register an account, enable two-step login and run the backup without seeding, because the run ends before the first document. They assert what the `backup-run` spec promises after a refused login. The class after `login:` and the result of the logout are logged, not asserted, because the logout after a refused login is `bw` behavior, which the spec does not fix. A limit of 90 seconds (`loginFailureLimit`) ends a run in which `bw` would ask again after a wrong answer. If that happens, the test is not changed to answer twice, because a product that waits for a person who is not there is a question for the product.
+**Failure scenarios.** The two login failure scenarios register an account, enable two-step login and run the backup without seeding, because the run ends before the first document. They assert what the `backup-run` spec promises after a refused login. The class after `login:` is logged, not asserted. The `Logout:` line must start with `not needed, bw reported no login`: `bw` holds no access token after a refused login, so it refuses the logout and reports unauthenticated, as the change logout-when-logged-out expects from the code (see the [code notes of 6 December 2026](../research/bw-cli-code-notes-2026-12-06.md)). Until that change the line was logged only, because the spec did not fix it. A limit of 90 seconds (`loginFailureLimit`) ends a run in which `bw` would ask again after a wrong answer. If that happens, the test is not changed to answer twice, because a product that waits for a person who is not there is a question for the product.
 
 **Output hygiene.** The password, the wrong password, the TOTP secret, the addresses and the seed session key live in memory and in temporary files with mode 0600. `TestMain` copies the test log on its way to standard output and searches it after the run for every recorded password, address, TOTP secret and session key and for any text of the session key form, which also covers the session key of the product that the test never sees. A hit fails the run and names only the kind of value. No output of `bw` is printed. The report is logged with the address replaced by `<address>`, because the report names the account.
 
@@ -809,7 +823,7 @@ In the dev container on Debian 12.15, Linux 6.8 aarch64, with Go 1.27.3, `bw` 20
 - **Tampered scenario.** The account without two-step login showed only `Email address` and `Master password`, and the scenario passed as before.
 - **Wrong master password.** `bw` showed `Email address` and `Master password` and did not ask again. Exit status 1, class `exit` (`bw login failed: exit, exit code 1`), `Logout:` `failed (exit)` after 0.4 to 0.6 seconds, profile removed, target empty. The run took about 5 seconds.
 - **Wrong two-step code.** `bw` showed the three prompts and did not ask again. Exit status 1, the same class `exit`, `Logout:` `failed (exit)` after 0.3 to 0.6 seconds, profile removed, target empty, about 5 seconds. With the wrong code replaced on purpose by the valid code of design D3, the scenario failed with exit status 0, a published generation and no failed line. The change was reverted.
-- **Follow-up.** Both `Logout:` lines read `failed`, so the report tells the user about a second error after a login that the server refused. The follow-up is in item 5 of the [roadmap](architecture.md#roadmap) as a change of the `backup-run` report.
+- **Follow-up, done.** Both `Logout:` lines read `failed`, so the report told the user about a second error after a login that the server refused. The change `logout-when-logged-out` fixed it (item 5 of the [roadmap](architecture.md#roadmap)): both scenarios now require `not needed, bw reported no login`, see the record of that change below.
 - **User documentation.** [Limitations](../user/limitations.md) and [usage](../user/usage.md) were compared with these runs, and no statement was contradicted, so no change was needed. The statements on the device entry after a failed login and on Ctrl-C at a prompt are not touched by this change.
 
 Not run in the dev container: Linux amd64 and the workflow `vaultwarden.yml` on the runner, macOS, Windows and Bitwarden Cloud.
@@ -849,6 +863,28 @@ Durations with 2026.10.1 and 2026.11.1: seeding 45.8 and 9.4 seconds, the intact
 The regular checks of the same day, with Go 1.27.3 and OpenSpec 2.0.0: `gofmt -l .` printed nothing, `go mod tidy -diff` showed no change, `go vet ./...`, `GOOS=darwin go vet ./...`, `GOOS=windows go vet ./...` and `go vet -tags vaultwarden ./internal/e2e/` passed, `go test -race ./...` passed, `go test -count=1 -json ./... | go run ./internal/tools/skipreport` passed with only expected skips, the key-material search of `checks.yml` found nothing, and `openspec validate bw-version-2026-11 --strict` passed. The change added no skip. With the identifier rule of design D5 disabled on purpose, `TestKeysThatAreNotIdentifiers`, `TestIdentifierRule`, `TestUnknownKeyThatIsNotAnIdentifier` and `TestFailingCaptureWithSensitiveContent` failed; the change was reverted.
 
 Not run here: Linux amd64, which the [CI run of the same day](#ci-run-of-24-november-2026-bw-version-2026-11) covered, macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
+
+### Vaultwarden Test Run of 6 December 2026, logout-when-logged-out
+
+In the dev container on Linux aarch64 with Go 1.27.3, `bw` 2026.11.1 (npm layout, SHA-256 of `bw.js` `5fdd56c7497a68ef3ec782f709df6409eae9167e5babdd65747cf02e394068d3`) and Vaultwarden 1.37.4 for linux/arm64, `go test -count=1 -tags vaultwarden -v ./internal/e2e/` ran once on the working tree of this change, on top of the commit `cb2fc6d`, with both login failure scenarios requiring the new `Logout:` line. All 38 tests passed in 100 seconds, and the log check found none of the 60 recorded values.
+
+- Wrong master password: exit status 1, `Failed:      login: bw login failed: exit, exit code 1`, `Logout:      not needed, bw reported no login (1.1 s)`, `Profile:     removed`, target empty.
+- Wrong two-step code: the same lines, `Logout:      not needed, bw reported no login (1.1 s)`.
+- The other scenarios are unchanged: the intact, tampered and organization backups ended with `Logout:      ok` after 0.6 to 1.3 seconds.
+
+This is the observation that the [code notes of 6 December 2026](../research/bw-cli-code-notes-2026-12-06.md) left open: after a login that the server refused, `bw logout` exits with code 1, and `bw status` without a session key reports unauthenticated, so the client classifies the logout as not logged in. The class `exit` of the earlier runs ("Logout: failed (exit)", runs of 21 and 24 November 2026) is gone because of the status query, not because of a change in `bw`.
+
+Not run here: Linux amd64, which the [run of the workflow `vaultwarden.yml`](#vaultwarden-ci-run-of-6-december-2026-logout-when-logged-out) on the commit of this change covers, macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
+
+### Vaultwarden CI Run of 6 December 2026, logout-when-logged-out
+
+The maintainer let the workflow `vaultwarden.yml` run by hand on the branch `logout-when-logged-out`, on the commit `08f6b06` (run 47661385212, ubuntu-24.04, Linux amd64, Go 1.27.3, `bw` 2026.11.1 with the SHA-256 of `bw.js` `5fdd56c7497a68ef3ec782f709df6409eae9167e5babdd65747cf02e394068d3`). The run succeeded in 2 minutes 25 seconds, and all 38 tests of `internal/e2e` passed. The commit holds the code of the change and its review fixes.
+
+- Wrong master password: `Logout:      not needed, bw reported no login (1 s)`.
+- Wrong two-step code: `Logout:      not needed, bw reported no login (1 s)`.
+- The intact, tampered and organization backups ended with `Logout:      ok` after 0.6 to 1.3 seconds.
+
+This confirms on Linux amd64 the observation of the [local run](#vaultwarden-test-run-of-6-december-2026-logout-when-logged-out): after a login that the server refused, `bw` refuses the logout and reports unauthenticated. Not run: macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
 
 ## Skip Report
 

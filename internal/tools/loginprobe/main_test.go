@@ -179,7 +179,9 @@ func TestProbeSyncFails(t *testing.T) {
 	if code != 1 {
 		t.Errorf("exit status %d", code)
 	}
-	for _, want := range []string{"sync: failed (class locked)", "logout: failed (class exit)", "teardown: profile removed"} {
+	// The status stays locked after the failed logout, so the status query
+	// of the client gives the class locked (change logout-when-logged-out).
+	for _, want := range []string{"sync: failed (class locked)", "logout: failed (class locked)", "teardown: profile removed"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}

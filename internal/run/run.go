@@ -484,9 +484,11 @@ func (r *runner) teardown(p *profile.Profile, client *bwcli.Client, loginStarted
 }
 
 // logoutResult classifies the logout by the cause of the end of its
-// context, not by the class of the failure (design D6): on Windows the
-// console also sends the interrupt to bw, which can end on its own before
-// the context ends.
+// context first (design D6): on Windows the console also sends the
+// interrupt to bw, which can end on its own before the context ends. Only
+// then the class counts, and only the class not logged in changes the
+// result: bw reported that no login was left (design D3 and D4 of the change
+// logout-when-logged-out).
 func logoutResult(err, cause error) (LogoutResult, bwcli.Class) {
 	switch {
 	case err == nil:
@@ -496,7 +498,11 @@ func logoutResult(err, cause error) (LogoutResult, bwcli.Class) {
 	case errors.Is(cause, errLogoutLimit):
 		return LogoutLimit, ""
 	}
-	return LogoutFailed, bwcli.ClassOf(err)
+	class := bwcli.ClassOf(err)
+	if class == bwcli.ClassNotLoggedIn {
+		return LogoutNotLoggedIn, ""
+	}
+	return LogoutFailed, class
 }
 
 // toolVersion is the version of the main module, "(devel)" for a local

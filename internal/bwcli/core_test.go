@@ -344,7 +344,7 @@ func TestStatusQueryCancelled(t *testing.T) {
 
 func TestNoStatusQueryForOtherCommands(t *testing.T) {
 	f := newFixture(t, scenario("*", notLoggedIn, "status", notLoggedIn))
-	for _, cmd := range []command{f.client.cmdVersion(), f.client.cmdStatus(), f.client.cmdServer("https://localhost:8087"), f.client.cmdLogout()} {
+	for _, cmd := range []command{f.client.cmdVersion(), f.client.cmdStatus(), f.client.cmdServer("https://localhost:8087")} {
 		before := len(f.records())
 		_, err := f.client.run(bg, cmd)
 		wantClass(t, err, ClassExit)

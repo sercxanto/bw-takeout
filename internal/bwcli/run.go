@@ -40,6 +40,14 @@ func (c *Client) classifyExit(ctx context.Context, cmd command, premium bool) Cl
 	if ctx.Err() != nil {
 		return ClassExit
 	}
+	return c.statusClass(ctx)
+}
+
+// statusClass queries the status with the session key the client holds,
+// if any, and maps it to a class: unauthenticated gives ClassNotLoggedIn
+// and locked gives ClassLocked. An unlocked vault and a failed status query
+// give ClassExit.
+func (c *Client) statusClass(ctx context.Context) Class {
 	st, err := c.queryStatus(ctx)
 	if err != nil {
 		return ClassExit
