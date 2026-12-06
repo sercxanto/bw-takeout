@@ -26,9 +26,26 @@ if [ ! -x .devcontainer/node_modules/.bin/bw ] || [ "$(cat "$stamp" 2>/dev/null 
     echo "$want" > "$stamp"
 fi
 
-export PATH="$PWD/.devcontainer/node_modules/.bin:$PATH"
-mise exec -- go version
-mise exec -- node --version
-mise exec -- age --version
-bw --version
-openspec --version
+# A mise shim finds its version only from a mise.toml above the working
+# directory and from MISE_DATA_DIR, and bw-takeout passes neither to bw. The
+# tests run it in temporary directories with a minimal environment. So the
+# tools are also linked here, as real binaries, in a directory that goes on
+# the PATH of the container ahead of the shims.
+data="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
+bin="$(dirname "$data")/bin"
+mkdir -p "$bin"
+for tool in go gofmt node npm npx age age-keygen; do
+    ln -sf "$(mise which "$tool")" "$bin/$tool"
+done
+
+# Check the result the way the tests meet it: another directory, no mise,
+# nothing in the environment but the PATH.
+modules="$PWD/.devcontainer/node_modules/.bin"
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+(
+    cd /
+    for cmd in "go version" "node --version" "age --version" "bw --version" "openspec --version"; do
+        env -i HOME="$scratch" PATH="$bin:$modules:/usr/bin:/bin" $cmd
+    done
+)

@@ -9,7 +9,7 @@
   "waitFor": "postCreateCommand",
   "remoteEnv": {
     // Extension processes find the tools without a shell that activates mise.
-    "PATH": "/var/cache/bw-takeout-tools/mise/shims:${containerWorkspaceFolder}/.devcontainer/node_modules/.bin:${containerEnv:PATH}"
+    "PATH": "/var/cache/bw-takeout-tools/bin:/var/cache/bw-takeout-tools/mise/shims:${containerWorkspaceFolder}/.devcontainer/node_modules/.bin:${containerEnv:PATH}"
   },
   "remoteUser": "vscode"
 }

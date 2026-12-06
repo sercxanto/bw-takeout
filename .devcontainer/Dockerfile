@@ -37,9 +37,10 @@ RUN useradd -m -s /bin/bash vscode \
     && install -d -o vscode -g vscode /var/cache/bw-takeout-tools
 
 # The volume bw-takeout-tools is mounted here, so the tools stay when the
-# container is rebuilt.
+# container is rebuilt. Its directory bin holds links to the real binaries,
+# made by setup.sh, which work in every directory.
 ENV MISE_DATA_DIR=/var/cache/bw-takeout-tools/mise
-ENV PATH="${MISE_DATA_DIR}/shims:${PATH}"
+ENV PATH="/var/cache/bw-takeout-tools/bin:${MISE_DATA_DIR}/shims:${PATH}"
 ENV OPENSPEC_TELEMETRY=0
 
 USER vscode

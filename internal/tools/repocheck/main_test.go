@@ -100,3 +100,17 @@ func TestUsage(t *testing.T) {
 		}
 	}
 }
+
+// gofmt lists a Go file with CRLF line endings. A Windows checkout with
+// core.autocrlf=true would make every Go file fail the formatting check, so
+// the repository fixes the line endings of Go files.
+func TestGitattributesKeepsGoFilesLF(t *testing.T) {
+	raw, err := os.ReadFile("../../../.gitattributes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n*.go text eol=lf\n") &&
+		!strings.HasPrefix(string(raw), "*.go text eol=lf\n") {
+		t.Errorf(".gitattributes lacks the line %q", "*.go text eol=lf")
+	}
+}

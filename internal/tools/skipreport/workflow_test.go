@@ -75,8 +75,10 @@ func checkCommon(t *testing.T, text string) int {
 	if !regexp.MustCompile(`(?m)^          version: \d{4}\.\d+\.\d+$`).MatchString(text) {
 		t.Error("mise-action is not pinned to an exact mise version")
 	}
-	if !regexp.MustCompile(`(?m)^          install_args: --locked\b`).MatchString(text) {
-		t.Error("mise-action does not install with --locked")
+	// Every tool is installed with --locked. A subset would leave the other
+	// tools to the first mise run, which installs them without the lockfile.
+	if !regexp.MustCompile(`(?m)^          install_args: --locked$`).MatchString(text) {
+		t.Error("mise-action does not install every tool with --locked")
 	}
 	if strings.Contains(text, "secrets.") || strings.Contains(text, "pull_request_target") {
 		t.Error("the workflow names a secret or pull_request_target")
@@ -214,5 +216,30 @@ func TestChecksRunOnEveryChange(t *testing.T) {
 		if !strings.Contains(text, need) {
 			t.Errorf("checks.yml lacks %q", need)
 		}
+	}
+}
+
+// With locked = true mise refuses to resolve a tool that mise.lock does not
+// pin, and it does not rewrite the lockfile on its own. Without it, a changed
+// version in mise.toml installs without a checksum and the lockfile check
+// passes.
+func TestMiseRefusesUnlockedTools(t *testing.T) {
+	raw, err := os.ReadFile("../../../mise.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !regexp.MustCompile(`(?m)^locked = true$`).MatchString(strings.ReplaceAll(string(raw), "\r\n", "\n")) {
+		t.Error("mise.toml lacks locked = true under [settings]")
+	}
+}
+
+// The lockfile check runs right after the tools are set up, before any task
+// can change the lockfile.
+func TestLockfileCheckComesFirst(t *testing.T) {
+	text := readWorkflow(t, "checks.yml")
+	lock := strings.Index(text, "run: mise lock --check")
+	lint := strings.Index(text, "run: mise run lint")
+	if lock < 0 || lint < 0 || lock > lint {
+		t.Errorf("lockfile check at %d, lint at %d, want the check first", lock, lint)
 	}
 }
