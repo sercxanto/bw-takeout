@@ -14,6 +14,7 @@ RUN apt-get update \
         curl \
         git \
         openssh-client \
+        python3 \
         tar \
         xz-utils \
     && rm -rf /var/lib/apt/lists/*

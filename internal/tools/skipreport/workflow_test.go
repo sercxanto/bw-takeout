@@ -283,7 +283,10 @@ func TestDevcontainerWorkflow(t *testing.T) {
 	// The old image came from the Go image and held an SSH client, which git
 	// needs to push with the keys of the host agent. The slim Debian base
 	// does not, so the workflow checks the programs a contributor uses.
-	for _, need := range []string{"docker build -t bw-takeout-dev .devcontainer", "bash .devcontainer/setup.sh", "timeout-minutes: 30", "ssh -V", "git --version"} {
+	// python3 with its standard library: agent tools and scripts expect it,
+	// and the package python3-minimal, which other packages pull in, has
+	// no json module.
+	for _, need := range []string{"docker build -t bw-takeout-dev .devcontainer", "bash .devcontainer/setup.sh", "timeout-minutes: 30", "ssh -V", "git --version", "python3 -c"} {
 		if !strings.Contains(text, need) {
 			t.Errorf("missing %q", need)
 		}
