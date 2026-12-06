@@ -8,9 +8,9 @@ name: Vaultwarden
 # digest, and https://api.bitwarden.com, once for each fresh bw profile.
 # The job needs no secrets and uploads nothing: no artifacts, no caches.
 #
-# The suite runs inside the dev container image, so CI tests the same bw,
-# Go and age as the dev container, on Linux amd64. Pins as in ci.yml, see
-# docs/development/integrations.md.
+# The suite runs with the tools of mise.toml, mise.lock and the npm lockfile
+# of .devcontainer, so CI tests the same bw, Go and age as the dev container,
+# on Linux amd64. Pins as in ci.yml, see docs/development/integrations.md.
 
 on:
   workflow_dispatch:
@@ -37,20 +37,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build the dev container image
-        run: docker build -t bw-takeout-dev .devcontainer
+      - name: Set up tools with mise
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.3
+          install_args: --locked
+          cache: false
 
-      # The runner's user and group own the checkout. The image has no
-      # entry for them, so HOME and the Go caches point to writable
-      # directories under /tmp.
+      - name: Install bw
+        run: mise run setup
+
       - name: Vaultwarden tests
-        run: |
-          docker run --rm \
-            --user "$(id -u):$(id -g)" \
-            --volume "$PWD:/workspace" \
-            --workdir /workspace \
-            --env HOME=/tmp/home \
-            --env GOCACHE=/tmp/gocache \
-            --env GOMODCACHE=/tmp/gomodcache \
-            bw-takeout-dev \
-            bash -c 'mkdir -p "$HOME" "$GOCACHE" "$GOMODCACHE" && go test -count=1 -tags vaultwarden -v ./internal/e2e/'
+        run: mise run vaultwarden

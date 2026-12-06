@@ -63,11 +63,20 @@ func checkCommon(t *testing.T, text string) int {
 			t.Errorf("missing %q", need)
 		}
 	}
-	// The Go cache of setup-go stays off, so that no run restores a cache
-	// another run wrote. A workflow without setup-go has nothing to turn
-	// off.
-	if strings.Contains(text, "actions/setup-go@") && !strings.Contains(text, "cache: false") {
-		t.Error(`missing "cache: false" for setup-go`)
+	// The tools come from mise.toml and mise.lock, so setup-go has no place
+	// here, and the cache of mise-action stays off, so that no run restores
+	// a cache another run wrote.
+	if strings.Contains(text, "actions/setup-go") {
+		t.Error("the workflow sets up Go with setup-go instead of mise")
+	}
+	if !strings.Contains(text, "cache: false") {
+		t.Error(`missing "cache: false" for mise-action`)
+	}
+	if !regexp.MustCompile(`(?m)^          version: \d{4}\.\d+\.\d+$`).MatchString(text) {
+		t.Error("mise-action is not pinned to an exact mise version")
+	}
+	if !regexp.MustCompile(`(?m)^          install_args: --locked\b`).MatchString(text) {
+		t.Error("mise-action does not install with --locked")
 	}
 	if strings.Contains(text, "secrets.") || strings.Contains(text, "pull_request_target") {
 		t.Error("the workflow names a secret or pull_request_target")
@@ -129,25 +138,22 @@ func TestWorkflowStructure(t *testing.T) {
 }
 
 // checkVaultwarden checks the workflow of the Vaultwarden tests: it starts
-// by hand only, holds the common checks, and runs in the dev container
-// image instead of setting up Go on the runner.
+// by hand only, holds the common checks, and runs the suite with the tools
+// of mise.toml on the runner.
 func checkVaultwarden(t *testing.T, text string) {
 	t.Helper()
-	if n := checkCommon(t, text); n != 1 {
-		t.Errorf("%d uses lines, want only the checkout", n)
+	if n := checkCommon(t, text); n != 2 {
+		t.Errorf("%d uses lines, want the checkout and mise-action", n)
 	}
 	if got := triggers(text); strings.Join(got, " ") != "workflow_dispatch" {
 		t.Errorf("triggers %v, want only workflow_dispatch", got)
 	}
-	if strings.Contains(text, "actions/setup-go") {
-		t.Error("the workflow sets up Go on the runner")
-	}
-	for _, need := range []string{"docker build -t bw-takeout-dev .devcontainer", "go test -count=1 -tags vaultwarden -v ./internal/e2e/", "timeout-minutes: 30"} {
+	for _, need := range []string{"mise run setup", "mise run vaultwarden", "timeout-minutes: 30"} {
 		if !strings.Contains(text, need) {
 			t.Errorf("missing %q", need)
 		}
 	}
-	for _, never := range []string{"upload-artifact", "actions/cache"} {
+	for _, never := range []string{"upload-artifact", "actions/cache", "docker build", "docker run"} {
 		if strings.Contains(text, never) {
 			t.Errorf("the workflow uses %s", never)
 		}
@@ -187,7 +193,7 @@ func TestTestPathsFilter(t *testing.T) {
 	if lists[0] != lists[1] {
 		t.Errorf("path lists differ:\n%s\n---\n%s", lists[0], lists[1])
 	}
-	for _, need := range []string{`- "**.go"`, "- go.mod", "- go.sum", "- .github/workflows/ci.yml", "- .github/expected-skips.txt"} {
+	for _, need := range []string{`- "**.go"`, "- go.mod", "- go.sum", "- mise.toml", "- mise.lock", "- .github/workflows/ci.yml", "- .github/expected-skips.txt"} {
 		if !strings.Contains(lists[0]+"\n", need+"\n") {
 			t.Errorf("path list lacks %s", need)
 		}
@@ -201,9 +207,10 @@ func TestChecksRunOnEveryChange(t *testing.T) {
 	if lists := pathLists(text); len(lists) != 0 || strings.Contains(text, "paths-ignore") {
 		t.Error("checks.yml filters by path")
 	}
-	// The key-material step is found by its message. Naming one of its
-	// patterns here would make the search find this file.
-	for _, need := range []string{"gofmt -l .", "go vet -tags vaultwarden ./...", "go mod tidy -diff", "git grep --untracked", "Key material found in the repository."} {
+	// Formatting, vet (also with the Vaultwarden tag), module tidiness and the
+	// key-material search are tasks of mise.toml, run through the lint task.
+	// The lockfile check keeps mise.lock equal to mise.toml.
+	for _, need := range []string{"mise run lint", "mise lock --check"} {
 		if !strings.Contains(text, need) {
 			t.Errorf("checks.yml lacks %q", need)
 		}

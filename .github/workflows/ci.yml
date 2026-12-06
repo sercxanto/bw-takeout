@@ -1,7 +1,8 @@
 name: CI
 
 # Every input is pinned: actions by commit SHA, runner images by versioned
-# label, Go by go.mod, age by module version. See docs/development/integrations.md.
+# label, mise, Go and age by mise.toml and mise.lock. The steps call the tasks
+# that contributors run, see mise.toml. See docs/development/integrations.md.
 
 # The test matrix runs only when Go code, the module files, the list of
 # expected skips or this workflow change. Pushes trigger it on main only, so
@@ -17,6 +18,8 @@ on:
       - "**.go"
       - go.mod
       - go.sum
+      - mise.toml
+      - mise.lock
       - .github/workflows/ci.yml
       - .github/expected-skips.txt
   pull_request:
@@ -25,6 +28,8 @@ on:
       - "**.go"
       - go.mod
       - go.sum
+      - mise.toml
+      - mise.lock
       - .github/workflows/ci.yml
       - .github/expected-skips.txt
   workflow_dispatch:
@@ -55,32 +60,25 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - name: Set up tools with mise
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          go-version-file: go.mod
-          check-latest: false
+          version: 2026.12.3
+          install_args: --locked go age
           cache: false
-
-      - name: Install age
-        run: |
-          go install filippo.io/age/cmd/age@v1.3.2
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       - name: Show versions
         run: |
-          go version
-          age --version
+          mise exec -- go version
+          mise exec -- age --version
 
       - name: Vet
-        run: go vet ./...
+        run: mise run vet
 
       - name: Test with skip report
-        run: go test -count=1 -json ./... | go run ./internal/tools/skipreport
+        run: mise run test
 
       - name: Test with race detector
         if: runner.os == 'Linux'
-        env:
-          CGO_ENABLED: "1"
-        run: go test -count=1 -race ./...
+        run: mise run race
 
