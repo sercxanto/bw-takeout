@@ -1,6 +1,6 @@
 # Usage
 
-`bw-takeout backup` backs up one account interactively. `bw-takeout verify` checks a backup offline. The backup command is tested against a stand-in for `bw`, and was run by hand against a Vaultwarden server on Linux and macOS on 18 November 2026, see [testing](../development/testing.md#backup-exercise-of-18-november-2026), and against Bitwarden Cloud (US region) on Linux on 6 December 2026, see the [Cloud spike](../research/bitwarden-cloud-spike-2026-12-06.md). On Bitwarden Cloud every run adds a device entry to the account and sends a notification email, see [limitations](limitations.md#using-bw). Windows is untested.
+`bw-takeout backup` backs up one account interactively. `bw-takeout verify` checks a backup offline. The backup command is tested against a stand-in for `bw`, and was run by hand against a Vaultwarden server on Linux and macOS on 18 November 2026, see [testing](../development/testing.md#backup-exercise-of-18-november-2026), and against Bitwarden Cloud (US region) on Linux on 6 December 2026, see the [Cloud spike](../research/bitwarden-cloud-spike-2026-12-06.md). On Bitwarden Cloud each new CLI profile adds a device entry to the account and sends a notification email. The program keeps one profile per server, so this happens on the first run against a server and after a profile was removed or replaced, see [limitations](limitations.md#using-bw). Windows is untested.
 
 ## Making a Backup
 
@@ -12,7 +12,7 @@ One run backs up one account. You type the login, the master password and the tw
 
 | Flag | Meaning |
 |---|---|
-| `--server <https-url>` | Required. The HTTPS address of the server, such as `https://vault.example.org`. It must have a host and no user information. It is required so that a fresh profile never falls back to the default cloud server unnoticed. |
+| `--server <https-url>` | Required. The HTTPS address of the server, such as `https://vault.example.org`. It must have a host and no user information. It is required so that a new profile never falls back to the default cloud server unnoticed. For Bitwarden Cloud (US) give `https://vault.bitwarden.com`: `bw` stores `https://bitwarden.com` as no address, so that address is a usage error. The address also selects the CLI profile the run keeps for this server ([security](security.md#the-cli-profile-of-a-server)). |
 | `--target <dir>` | Required. An existing directory that receives the new generation. Existing content is never changed. |
 | `--recipients-file <file>` | Required. The age recipients the archive is encrypted to. |
 | `--bw <path>` | Optional. The `bw` executable. Without it, `bw` is looked up on the program search path. A relative path is taken relative to the working directory. |
@@ -57,13 +57,19 @@ In this order, it shows:
 
 - the `bw` executable with its version and SHA-256, the server, the target, the number of recipients and, when organizations are chosen, a line `Organizations:` with their IDs in the order given,
 - the crash dump protection of the run: `Crash dumps: core limit 0, process not dumpable` on Linux, `Crash dumps: core limit 0` on macOS, and `Crash dumps: not limited on this platform` on Windows,
-- leftover profiles of other runs and leftover partial generations in the target, each with its path and age, or `none`. They are never changed or removed, see [security](security.md#leftovers),
+- the CLI profile of the server with its path, in a line `Profile:     <path> (<state>)` ([security](security.md#the-cli-profile-of-a-server)). The state is one of these:
+  - `new, the server will list a new device`: the first run against this server, or the profile had been removed,
+  - `reused`: the profile an earlier run kept, logged out,
+  - `reused, found logged in and logged out first`: a killed run had left the profile logged in, and this run logged it out before its own login,
+  - `reused, found logged in`: a killed run had left the profile logged in, and Ctrl-C ended the logout before the login. The run ends, and the profile is removed at its end,
+  - `replaced, <reason>, the server will list a new device`: the kept profile could not be used and was replaced by a new one. The reason is `the working directory was not empty`, `the profile directory was incomplete`, `the version query failed with it`, `the status query failed with it` or `it stayed logged in after the logout`,
+- leftover profiles of earlier versions, which used one profile per run, and leftover partial generations in the target, each with its path and age, or `none`. They are never changed or removed, see [security](security.md#leftovers),
 - after the sync, the server the status names, or the one given with `--server` when the status names none, and the account address and ID,
 - the number of planned attachments and, once all downloads have ended, one line per download in order. A failed download names its item ID, attachment ID and error class. While the downloads run, no line appears, and after an interrupt or a failure during the downloads no attachment line appears,
 - the verdict with its scope statement, its standing limits, and every finding and warning, one per line with severity, reason code and IDs. A finding about an organization names it with `organization=<id>`. A warning about an export key unknown to this project names its key path with `field=`, for example `field=items[].login.newKey`, and a warning about an unknown item type its number with `item_type=` ([key names in the report](security.md#key-names-in-the-report)). This is shown for every verdict, also when no generation is published,
 - the path of the published generation, with a warning when the target directory could not be flushed to storage afterwards, or that none was published. When a partial generation of this run could not be removed, the report says that it stays in the target,
-- what ended the run: a failure with its phase, its `bw` operation and class, for an organization command its organization ID, for a refused organization its ID and the reason, or the phase in which it was interrupted,
-- the result of the logout with its duration, and whether the profile was removed. A profile that was not removed is named by its path. The logout line reads one of these:
+- what ended the run: a failure with its phase, its `bw` operation and class, for an organization command its organization ID, for a refused organization its ID and the reason, or the phase in which it was interrupted. When another run against the same server is running, the run ends before it starts `bw`, without setup lines, with `Failed:      profile: another run is using the profile of server <address>`; wait until the other run has ended,
+- the result of the logout with its duration, and what became of the profile: `Profile:     kept` after a logout that left `bw` logged out, `Profile:     removed` otherwise, or `Profile:     not removed, remove <path> by hand` when it had to be removed and could not be. The logout line reads one of these:
   - `ok (<duration>)`: `bw logout` succeeded,
   - `not needed, bw reported no login (<duration>)`: `bw` refused the logout because no account was logged in, and a status query afterwards, run without the session key, reported the state unauthenticated. This is the usual line after a login that the server refused, and after a run in which `bw` logged itself out. It is not an error,
   - `failed (<class>) (<duration>)`: the logout failed and `bw` may still hold a login. The class is `locked` when the status query afterwards reports a locked vault, and `exit` for any other failure,
@@ -78,11 +84,11 @@ For a failed verdict the report is the only record, because no generation is pub
 |---:|---|
 | 0 | Generation published, capture verified, teardown complete |
 | 3 | Generation published, capture unverified, teardown complete |
-| 4 | Generation published, but the logout failed, was stopped or skipped, or the profile was not removed |
+| 4 | Generation published, but the logout failed, was stopped or skipped, or the profile had to be removed and could not be |
 | 1 | No generation: a failed check, login, sync, organization check, export or download, a failed verdict or an interrupt |
-| 2 | Usage error: a missing required flag, an unknown flag, an extra argument, a server address that is not HTTPS, or an organization ID that is not a UUID or is given twice |
+| 2 | Usage error: a missing required flag, an unknown flag, an extra argument, a server address that is not HTTPS or that is `https://bitwarden.com`, or an organization ID that is not a UUID or is given twice |
 
-Teardown is complete when the logout succeeded, `bw` reported no login at the logout, or no login was started, and the profile was removed. 0, 1, 2 and 3 mean the same as for `verify`. See [limitations](limitations.md#interrupting-a-backup) for interrupts.
+Teardown is complete when the logout succeeded, `bw` reported no login at the logout, or no login was started, and the profile was kept or removed without an error. 0, 1, 2 and 3 mean the same as for `verify`. See [limitations](limitations.md#interrupting-a-backup) for interrupts.
 
 To check a generation later, on this or another system, use `bw-takeout verify` below.
 

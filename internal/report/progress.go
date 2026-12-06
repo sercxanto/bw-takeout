@@ -22,6 +22,7 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/crashdump"
 	"github.com/sercxanto/bw-takeout/internal/manifest"
 	"github.com/sercxanto/bw-takeout/internal/printable"
+	"github.com/sercxanto/bw-takeout/internal/profile"
 	"github.com/sercxanto/bw-takeout/internal/run"
 )
 
@@ -50,7 +51,8 @@ func (w *Writer) line(format string, args ...any) {
 }
 
 // Setup writes the lines that name bw, the server, the target, the number
-// of recipients and the chosen organizations.
+// of recipients, the chosen organizations, the crash dump protection and
+// the profile.
 func (w *Writer) Setup(s run.Setup) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -78,6 +80,30 @@ func (w *Writer) setup(s run.Setup) {
 		w.line("Organizations: %s", strings.Join(ids, ", "))
 	}
 	w.line("Crash dumps: %s", CrashDumps(s.CrashDumps))
+	if s.Profile.Path != "" {
+		w.line("Profile:     %s (%s)", clean(s.Profile.Path), ProfileState(s.Profile))
+	}
+}
+
+// ProfileState says how the run came to its profile (design D9 of the
+// change reuse-cli-profile). Every new device is named.
+func ProfileState(p run.ProfileSetup) string {
+	const newDevice = "the server will list a new device"
+	switch p.State {
+	case profile.StateNew:
+		return "new, " + newDevice
+	case profile.StateReused:
+		if p.LoggedOutFirst {
+			return "reused, found logged in and logged out first"
+		}
+		if p.FoundLoggedIn {
+			return "reused, found logged in"
+		}
+		return "reused"
+	case profile.StateReplaced:
+		return "replaced, " + clean(string(p.Reason)) + ", " + newDevice
+	}
+	return clean(string(p.State))
 }
 
 // CrashDumps names the crash dump protection of a run (design D5 of the

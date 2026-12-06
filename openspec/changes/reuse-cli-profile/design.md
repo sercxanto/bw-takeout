@@ -72,9 +72,11 @@ Beside each profile directory lies a lock file `<name>.lock`. The run takes an e
 
 A working directory that is not empty in a kept profile, for example a core file of a killed run, makes the run replace the profile (D8) before step 4.
 
+*Apply of 6 December 2026:* the status query and the logout of a login left behind run in a phase of their own, `profile_status`, which a failure line names. An interrupt that ends this logout ends the run before the login, and teardown then removes the profile, because the login of the earlier run may still be in it. A lock held by another run ends the run before the setup lines, so the report shows only the `Failed:` line with the server.
+
 ### D6: Proof that `bw` uses a kept profile
 
-For a new profile the proof stays as it is: `data.json` must exist after `bw --version`. For a kept profile the run additionally requires that the `bw status` of step 5 reports the server URL of the run. A `bw` that read another data directory would report another server or none. The comparison uses the normalized URL of D2 on both sides, because `bw` may store the address in another form than the flag; in the measurement of 6 December 2026 it reported the address as it was set. On a mismatch the run ends before the login with the class profile not used, as today when `data.json` is missing.
+For a new profile the proof stays as it is: `data.json` must exist after `bw --version`. For a kept profile the run additionally requires that the `bw status` of step 5 reports the server URL of the run. A `bw` that read another data directory would report another server or none. The comparison uses the normalized URL of D2 on both sides, because `bw` may store the address in another form than the flag; in the measurement of 6 December 2026 it reported the address as it was set. On a mismatch the run ends before the login with the class profile not used, as today when `data.json` is missing. A status that names no server is not a mismatch but a failed status query of the class output, which D8 answers with a replacement: a new profile is kept also when its run ended after `bw --version` and before `bw config server`, and it reports `"serverUrl":null` ([code notes, finding 13](../../../docs/research/bw-cli-code-notes-2026-11-15.md)). Treated as a mismatch, it would end every later run until the user removed it by hand. Replacing it loses no device, because no login ran in it (maintainer decision of 6 December 2026, during apply).
 
 *Alternatives considered:* the modification time of `data.json` (whether `bw --version` writes the file is an internal detail), reading `data.json` (excluded by D1).
 
@@ -84,13 +86,21 @@ After a logout that succeeded or counted as not needed, teardown keeps the profi
 
 `TeardownComplete` holds when the logout succeeded or was not needed and the profile was kept, or when the profile was removed after such a logout. A failed logout still gives exit status 4 for a published generation, also when the profile was removed.
 
+*Apply of 6 December 2026:* teardown checks the working directory itself and removes the profile when it is not empty, also after a clean logout and also when no login was started, so that a stray file never stays in a kept profile. `Outcome.ProfileKept` records the result for the report.
+
 ### D8: Replacing a profile
 
-The run replaces a kept profile when `bw --version` or the status query of step 5 fails with the profile, when the logout of step 5 does not leave it unauthenticated, or when its working directory is not empty. Replacing removes the directory and creates a new one under the same name, while the lock is held; the lock file stays. A failed removal ends the run with no generation and names the path. The report states the reason and that the server will list a new device. A new profile that fails as well ends the run as today; there is no second replacement.
+The run replaces a kept profile when `bw --version` or the status query of step 5 fails with the profile, including a status that names no server (D6), when the logout of step 5 does not leave it unauthenticated, or when its working directory is not empty. Replacing removes the directory and creates a new one under the same name, while the lock is held; the lock file stays. A failed removal ends the run with no generation and names the path. The report states the reason and that the server will list a new device. A new profile that fails as well ends the run as today; there is no second replacement.
+
+*Apply of 6 December 2026:* a kept profile whose directory lacks its data or working directory, or is not a directory, is replaced as well, with the reason `the profile directory was incomplete`. The reasons in the report are `the working directory was not empty`, `the profile directory was incomplete`, `the version query failed with it`, `the status query failed with it` and `it stayed logged in after the logout`. A run that was interrupted or whose command was cancelled does not replace.
+
+*Review of 6 December 2026:* a reused profile is set back to mode 0700 on Linux and macOS before the first `bw` process (finding S1, maintainer decision). A failure of the class `start` does not replace either, because `bw` never read the profile and a new one would fail the same way (finding C3). A profile whose replacement could not be removed is removed again at teardown and never kept, so the report does not call a profile in an unknown state kept (observation of the security review).
 
 ### D9: Report
 
 Before the login, a line `Profile:` states `new`, `reused`, `reused, logged out first` or `replaced (<reason>)`, with the path. At the end, `Profile:` states `kept`, `removed` or, as today, the failed removal with the path. The exact wording is fixed in the delta of `backup-run`. The lines hold paths and states only.
+
+*Apply of 6 December 2026:* the setup line reads `Profile:     <path> (<state>)` and follows the crash dump line. A new profile is reported as `new, the server will list a new device`, so that every new device is named, as the goals ask, not only a replacement. The last line is `Profile:     kept`, `Profile:     removed` or `Profile:     not removed, remove <path> by hand`.
 
 ### D10: ADR 0006 is updated in place
 
@@ -103,6 +113,8 @@ The decision changes what stays on disk between runs, an essential security assu
 - `internal/run`: every path of D5, D7 and D8 against the fake, including a killed run that left the profile logged in, a second concurrent run, and a server mismatch in D6.
 - `internal/e2e`: a scenario with two backup runs against one Vaultwarden server, in which the device list of the account shows one device of the profile.
 
+*Apply of 6 December 2026:* the development tool `internal/tools/loginprobe` creates a fresh profile of its own in the temporary directory, because it researches a single login and must not touch the kept profile of a server. `profile.Store` has two fields for tests, `RemoveAll` and `Created`: the run tests keep the records of the fake across a removal and write its scenario into a new or replaced profile with them.
+
 ## Risks / Trade-offs
 
 - [A killed run leaves tokens and the vault cache on disk until the next run against that server] → The next run logs it out first (D5). Today such a profile stays until the user removes it. The [security page](../../../docs/user/security.md) states the case.
@@ -111,7 +123,30 @@ The decision changes what stays on disk between runs, an essential security assu
 - [A downgrade of `bw` meets a profile with a newer `stateVersion`] → D8 replaces a profile with which `bw` fails. A downgrade that does not fail but misreads the profile is not covered.
 - [`flock` on a network file system may not lock across machines] → Profiles live in the home directory of one machine. Documented as untested.
 - [The Cloud may drop a device after some time, or treat an account without two-step login differently] → Observed with one account and two logins. The limitation stays documented.
-- [The proof of D6 is weaker than a fresh `data.json`] → A `bw` that ignores the data directory and still reports the same server would have to read a profile with exactly this server. Accepted.
+- [The proof of D6 is weaker than a fresh `data.json`] → A `bw` that ignores the data directory and still reports the same server would have to read a profile with exactly this server. Accepted. Its consequence (security review of 6 December 2026, finding S3): if a later `bw` ignored `BITWARDENCLI_APPDATA_DIR` and the user's own `bw` profile was set to the same server and logged in, the run would log out the user's own profile in step 5, log in to it and log out again at its end. A run with a new profile would still stop, because `data.json` would not appear. A stronger check, `bw --version` with an empty temporary data directory in every run, would cost one more process and a configuration request to `api.bitwarden.com` per run; it was not added.
+- [The state directory is copied by ordinary home backups, unlike the cache directory (security review of 6 December 2026, finding S2)] → A logged-out profile holds nothing that unlocks the vault. During a run and after a killed run the tokens and the vault cache are in it, so a backup at that moment can hold them. Documented on the security page; no exclusion marker is set.
+
+## Review of 6 December 2026
+
+The first round of the independent code and security reviews. Fixed findings are listed in the section "Review fixes" of [tasks.md](tasks.md) and noted under D8 and in the risks above.
+
+Rejected:
+
+- Teardown trusts a `bw logout` with exit code 0 without a status query (observation of the security review). The `bw-invocation` spec takes exit code 0 of the logout as success, and a login that stays anyway is found and logged out by the next run before its login (D5). A status query after every successful logout would cost a process per run for a case that was never observed.
+
+Decided by the maintainer on 6 December 2026:
+
+- C1: `bw config server` stores `https://bitwarden.com` as no address (bundle of 2026.11.1, line 40485), so a kept profile of that address would report no server and be replaced in every run. Such an address, in any written form, is a usage error, and the usage text names `https://vault.bitwarden.com`, which the Cloud spike used. Accepting a missing server for this address was rejected, because it would weaken the proof of D6 for Cloud users.
+- S1: a reused profile is set back to mode 0700 on Linux and macOS before the first `bw` process, without a report line and without a new device. A mode that cannot be set ends the run before `bw` with the path. Replacing such a profile was rejected, because it costs a device and an email.
+
+## Review of 6 December 2026, second round
+
+Both reviewers confirmed R1 to R8. The findings of the second round were fixed on the maintainer's request without a third round (R9 to R12 in [tasks.md](tasks.md)):
+
+- S1: R8 set only the mode of the three directories. A file that another user placed in the data directory while its mode was wide, for example a hard link to a file of that user, would have received the tokens, because `bw` writes an existing `data.json` in place. The maintainer chose to require that every entry of a reused profile is the user's own, a directory or a regular file with one hard link, and to end the run before `bw` with the path otherwise; replacing such a profile or only documenting it was rejected.
+- C3: a host whose first label is a reserved device name of Windows gets a leading underscore in the profile name (D2), because older versions of Windows treat `con.<anything>` as the device. The hash keeps the names unique.
+- C1, C2: the usage page.
+- Observation: a run killed with SIGKILL cannot stop its `bw` processes, which can go on after the lock is free. Documented on the security page; passing the lock to the `bw` processes was not done.
 
 ## Migration Plan
 

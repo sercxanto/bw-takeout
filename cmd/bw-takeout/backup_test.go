@@ -12,8 +12,8 @@ import (
 )
 
 // sandbox is the environment of a backup command run: a program search
-// path that holds no bw, and user cache directories that must stay empty,
-// so that a profile would show up there.
+// path that holds no bw, and user cache and state directories that must
+// stay empty, so that a profile would show up there.
 type sandbox struct {
 	env        []string
 	cache      string
@@ -36,12 +36,12 @@ func newSandbox(t *testing.T) sandbox {
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
 		switch strings.ToUpper(name) {
-		case "PATH", "HOME", "XDG_CACHE_HOME", "LOCALAPPDATA":
+		case "PATH", "HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "LOCALAPPDATA":
 			continue
 		}
 		s.env = append(s.env, kv)
 	}
-	s.env = append(s.env, "PATH="+filepath.Join(root, "path"), "HOME="+s.cache, "XDG_CACHE_HOME="+s.cache, "LocalAppData="+s.cache)
+	s.env = append(s.env, "PATH="+filepath.Join(root, "path"), "HOME="+s.cache, "XDG_CACHE_HOME="+s.cache, "XDG_STATE_HOME="+s.cache, "LocalAppData="+s.cache)
 	return s
 }
 
@@ -187,4 +187,18 @@ func TestNoOrganizationFlag(t *testing.T) {
 	if cfg == nil || cfg.Organizations != nil {
 		t.Fatalf("config %+v", cfg)
 	}
+}
+
+// Review fix C1 of the change reuse-cli-profile: the address of the US
+// Cloud that bw stores as no address is a usage error, and the usage text
+// names the address to use instead.
+func TestServerAddressOfTheCloudWithoutHost(t *testing.T) {
+	s := newSandbox(t)
+	for _, server := range []string{"https://bitwarden.com", "https://bitwarden.com/", "https://BITWARDEN.com:443"} {
+		o := runCommand(t, s.env, s.args("--server", server)...)
+		if o.code != exitUsage || o.stdout != "" || !strings.Contains(o.stderr, "https://vault.bitwarden.com") {
+			t.Fatalf("%s: %v", server, o)
+		}
+	}
+	s.wantNoProfile(t)
 }

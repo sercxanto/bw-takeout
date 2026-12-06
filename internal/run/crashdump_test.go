@@ -122,15 +122,9 @@ func TestCrashDumpHelper(t *testing.T) {
 		e.cfg.Target = filepath.Join(e.root, "missing")
 	}
 	o := run.Run(e.cfg, e.deps)
-	for _, d := range e.dataDirs {
-		recs, err := bwclitest.ReadRecords(d)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, rec := range recs {
-			b, _ := json.Marshal(rec.CoreLimit)
-			fmt.Printf("record %s\n", b)
-		}
+	for _, rec := range e.records() {
+		b, _ := json.Marshal(rec.CoreLimit)
+		fmt.Printf("record %s\n", b)
 	}
 	fmt.Println(ownLimits())
 	switch {
@@ -253,7 +247,7 @@ func TestRunOnWindows(t *testing.T) {
 	if r.o.Failure != nil && r.o.Failure.Phase == run.PhaseChecks {
 		t.Fatalf("checks failed: %v", r.o.Failure)
 	}
-	if !r.o.ProfileCreated {
+	if !r.o.ProfileOpened {
 		t.Error("no profile created")
 	}
 	r.want(t, "Crash dumps: not limited on this platform")

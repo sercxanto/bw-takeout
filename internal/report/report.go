@@ -21,7 +21,7 @@ const (
 	ExitUsage      = 2
 	ExitUnverified = 3
 	// ExitIncompleteTeardown: a generation is published, but the logout
-	// did not succeed or the profile was not removed.
+	// did not succeed or the profile could not be removed.
 	ExitIncompleteTeardown = 4
 )
 
@@ -177,7 +177,7 @@ func errText(err error) string {
 }
 
 func (w *Writer) teardown(o *run.Outcome) {
-	if !o.ProfileCreated {
+	if !o.ProfileOpened {
 		return
 	}
 	l := o.Logout
@@ -195,7 +195,11 @@ func (w *Writer) teardown(o *run.Outcome) {
 	case run.LogoutSkipped:
 		w.line("Logout:      skipped by the interrupt (%s)", Seconds(l.Duration))
 	}
-	if o.RemoveErr == nil {
+	switch {
+	case o.ProfileKept:
+		w.line("Profile:     kept")
+		return
+	case o.RemoveErr == nil:
 		w.line("Profile:     removed")
 		return
 	}

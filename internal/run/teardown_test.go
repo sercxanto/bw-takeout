@@ -28,7 +28,7 @@ func TestLoginRefused(t *testing.T) {
 	if n := countOf(e.commands(), cmdLogout); n != 1 || o.Logout.Result != run.LogoutOK {
 		t.Errorf("%d logouts, logout %+v", n, o.Logout)
 	}
-	e.wantProfileRemoved()
+	e.wantProfileKept()
 	if o.Published != nil || len(e.targetEntries()) != 0 {
 		t.Errorf("published %v, target %v", o.Published, e.targetEntries())
 	}
@@ -49,7 +49,11 @@ func TestFailureBeforeTheLogin(t *testing.T) {
 	if o.Logout.Result != run.LogoutNotNeeded || !o.TeardownComplete() {
 		t.Errorf("logout %+v", o.Logout)
 	}
-	e.wantProfileRemoved()
+	// No login was started, so the new profile stays as the run left it.
+	if !o.ProfileKept {
+		t.Error("profile not kept")
+	}
+	e.wantUnlocked()
 }
 
 func TestLogoutHangs(t *testing.T) {
@@ -97,7 +101,7 @@ func TestLogoutFails(t *testing.T) {
 	e.wantProfileRemoved()
 }
 
-func TestProfileRemovedAfterFailedVerdict(t *testing.T) {
+func TestProfileKeptAfterFailedVerdict(t *testing.T) {
 	e := newEnv(t, scenarioOf(t, ct.VariantByName(t, ct.MissingItem).Build(t)))
 	o := e.run()
 	if o.Published != nil || o.Failure != nil {
@@ -112,12 +116,13 @@ func TestProfileRemovedAfterFailedVerdict(t *testing.T) {
 	if o.Logout.Result != run.LogoutOK {
 		t.Errorf("logout %+v", o.Logout)
 	}
-	e.wantProfileRemoved()
+	e.wantProfileKept()
 }
 
 // keepProfile makes the removal of each new profile fail: on Unix the
 // profile directory loses its write permission, on Windows a file inside
-// it stays open. The cleanup undoes both.
+// it stays open. The cleanup undoes both. A run against such a profile
+// still keeps it after a clean logout.
 func keepProfile(t *testing.T, e *env) {
 	t.Helper()
 	e.onProfile = func(p *profile.Profile) {
@@ -138,7 +143,9 @@ func keepProfile(t *testing.T, e *env) {
 }
 
 func TestRemovalFailureInOutcome(t *testing.T) {
-	e := newEnv(t, scenarioOf(t, ct.Intact(t)))
+	s := scenarioOf(t, ct.Intact(t))
+	s.Commands[cmdLogout] = bwclitest.Behavior{Exit: 1, Stderr: stderrSentinel}
+	e := newEnv(t, s)
 	keepProfile(t, e)
 	o := e.run()
 	var re *profile.RemoveError

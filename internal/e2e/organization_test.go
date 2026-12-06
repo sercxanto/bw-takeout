@@ -507,7 +507,7 @@ func TestOrganizationBackupIsVerified(t *testing.T) {
 		t.Errorf("%d attachment entries, want %d", len(g.attachments), len(o.attachments))
 	}
 	r.wantNoUnknownExportKeys(t)
-	r.wantEmptyProfileLocation(t)
+	r.wantKeptProfile(t, o.server)
 	t.Logf("backup of the organization in %v", r.Duration.Round(time.Millisecond))
 }
 
@@ -558,5 +558,5 @@ func TestOrganizationRoleIsRefused(t *testing.T) {
 	if strings.Contains(string(starts), "--organizationid") {
 		t.Error("an organization export was started")
 	}
-	r.wantEmptyProfileLocation(t)
+	r.wantKeptProfile(t, o.server)
 }

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/sercxanto/bw-takeout/internal/profile"
 )
 
 // Regression tests of the review fixes of 21 November 2026.
@@ -22,25 +24,47 @@ func TestRedactAddressInVerifyOutput(t *testing.T) {
 	}
 }
 
-// R2: a missing profile location fails, an empty one passes, one with an
-// entry fails.
-func TestProfileLocationMustExistAndBeEmpty(t *testing.T) {
-	cache := t.TempDir()
-	if err := profileLocationError(cache); err == nil {
+// R2: a missing profile location fails, one with exactly the kept profile
+// and its lock file passes, one with another entry or without the lock
+// file fails, and so does a former location under the cache (adapted by
+// the change reuse-cli-profile).
+func TestProfileLocationHoldsTheKeptProfile(t *testing.T) {
+	const server = "https://127.0.0.1:8443"
+	state, cache := t.TempDir(), t.TempDir()
+	if err := profileLocationError(state, cache, server); err == nil {
 		t.Fatal("a missing profile location passed")
 	}
-	loc := filepath.Join(cache, "bw-takeout", "profiles")
-	if err := os.MkdirAll(loc, 0o700); err != nil {
+	name, err := profile.Name(server)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := profileLocationError(cache); err != nil {
-		t.Fatalf("an empty profile location failed: %v", err)
+	loc := filepath.Join(state, "bw-takeout", "profiles")
+	if err := os.MkdirAll(filepath.Join(loc, name), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := profileLocationError(state, cache, server); err == nil {
+		t.Fatal("a profile location without the lock file passed")
+	}
+	if err := os.WriteFile(filepath.Join(loc, name+profile.LockSuffix), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := profileLocationError(state, cache, server); err != nil {
+		t.Fatalf("the kept profile failed: %v", err)
 	}
 	if err := os.Mkdir(filepath.Join(loc, "left"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := profileLocationError(cache); err == nil {
-		t.Fatal("a profile location with an entry passed")
+	if err := profileLocationError(state, cache, server); err == nil {
+		t.Fatal("a profile location with another entry passed")
+	}
+	if err := os.Remove(filepath.Join(loc, "left")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(cache, "bw-takeout", "profiles"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := profileLocationError(state, cache, server); err == nil {
+		t.Fatal("a former location under the cache passed")
 	}
 }
 

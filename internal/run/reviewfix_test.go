@@ -147,7 +147,7 @@ func TestPanicKeepsTeardown(t *testing.T) {
 			if n := countOf(e.commands(), cmdLogout); n != 1 || r.o.Logout.Result != run.LogoutOK {
 				t.Errorf("%d logouts, logout %+v", n, r.o.Logout)
 			}
-			e.wantProfileRemoved()
+			e.wantProfileKept()
 			if names := e.targetEntries(); len(names) != 0 || r.o.Published != nil {
 				t.Errorf("target holds %v, published %v", names, r.o.Published)
 			}

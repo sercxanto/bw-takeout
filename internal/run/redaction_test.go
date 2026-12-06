@@ -2,11 +2,14 @@ package run_test
 
 import (
 	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
 	ct "github.com/sercxanto/bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/printable"
 )
 
 // leaks returns every secret value that appears in the two output streams
@@ -48,6 +51,13 @@ func TestSentinelsInTheVaultAndInBWOutput(t *testing.T) {
 				c.change(&s)
 			}
 			e := newEnv(t, s)
+			// The profile path holds a control character, where the file
+			// system allows one (task 3.3 of the change
+			// reuse-cli-profile).
+			if runtime.GOOS != "windows" {
+				e.location = filepath.Join(e.root, "pro\x1b[2Jfiles")
+				e.store.Location = e.location
+			}
 			if c.signal != "" {
 				go func() {
 					e.waitForCommand(c.signal)
@@ -61,6 +71,10 @@ func TestSentinelsInTheVaultAndInBWOutput(t *testing.T) {
 			if found := r.leaks(f); len(found) != 0 {
 				t.Errorf("output contains %q\nstdout:\n%s\nstderr:\n%s", found, r.stdout, r.stderr)
 			}
+			if strings.ContainsAny(r.stdout+r.stderr, "\x1b") {
+				t.Errorf("control character in the output\n%q", r.stdout)
+			}
+			r.want(t, "Profile:     "+printable.Clean(r.o.Setup.Profile.Path)+" (new, the server will list a new device)\n")
 		})
 	}
 }

@@ -139,8 +139,11 @@ func TestFailedVerdict(t *testing.T) {
 	}
 }
 
+// The profile must be removed after a failed logout and cannot be.
 func TestProfileNotRemoved(t *testing.T) {
-	e := newEnv(t, scenarioOf(t, ct.Intact(t)))
+	s := scenarioOf(t, ct.Intact(t))
+	s.Commands[cmdLogout] = bwclitest.Behavior{Exit: 1, Stderr: stderrSentinel}
+	e := newEnv(t, s)
 	keepProfile(t, e)
 	r := e.runReported()
 	r.want(t, "Profile:     not removed, remove "+e.profile().Path+" by hand")
@@ -166,7 +169,11 @@ func TestVerifiedBackup(t *testing.T) {
 	if r.status != 0 {
 		t.Fatalf("status %d\n%s", r.status, r.stdout)
 	}
-	r.want(t, "Verdict:     verified", "Generation:  "+r.o.Published.Path, "Logout:      ok (", "Profile:     removed")
+	r.want(t, "Verdict:     verified", "Generation:  "+r.o.Published.Path, "Logout:      ok (", "Profile:     kept\n")
+	if !r.o.ProfileKept || !r.o.TeardownComplete() {
+		t.Errorf("kept %v, teardown complete %v", r.o.ProfileKept, r.o.TeardownComplete())
+	}
+	e.wantProfileKept()
 }
 
 func TestUnverifiedBackup(t *testing.T) {
@@ -185,12 +192,14 @@ func TestPublishedGenerationLogoutFailed(t *testing.T) {
 	if r.status != 4 || r.o.Published == nil {
 		t.Fatalf("status %d, published %v", r.status, r.o.Published)
 	}
-	r.want(t, "Generation:  "+r.o.Published.Path+"\n", "Logout:      failed (exit)")
+	r.want(t, "Generation:  "+r.o.Published.Path+"\n", "Logout:      failed (exit)", "Profile:     removed\n")
+	e.wantProfileRemoved()
 }
 
 func TestNoGenerationAndProfileNotRemoved(t *testing.T) {
 	s := scenarioOf(t, ct.Intact(t))
 	s.Commands[cmdStatus] = statusBehavior(staleLastSync, fakeServer, fakeEmail)
+	s.Commands[cmdLogout] = bwclitest.Behavior{Exit: 1, Stderr: stderrSentinel}
 	e := newEnv(t, s)
 	keepProfile(t, e)
 	r := e.runReported()

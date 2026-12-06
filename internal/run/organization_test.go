@@ -79,7 +79,7 @@ func TestChosenOrganizationWithoutTheRole(t *testing.T) {
 			t.Errorf("organization export started: %s", c)
 		}
 	}
-	e.wantProfileRemoved()
+	e.wantProfileKept()
 }
 
 func TestOrganizationExportFails(t *testing.T) {

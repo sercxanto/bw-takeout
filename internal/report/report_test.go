@@ -28,7 +28,11 @@ const (
 	exampleHash         = "3f9a000000000000000000000000000000000000000000000000000000e1c0"
 )
 
-// exampleOutcome is the example of design D8 as an outcome.
+// keptPath is the kept profile of the examples.
+const keptPath = "/home/u/.local/state/bw-takeout/profiles/vault.example.org-0123456789abcdef"
+
+// exampleOutcome is the example of design D8 as an outcome, with the
+// profile lines of design D9 of the change reuse-cli-profile.
 func exampleOutcome() *run.Outcome {
 	source := manifest.Source{ServerURL: "https://vault.example.org", AccountEmail: "user@example.org", AccountID: "8c1e0000-0000-4000-8000-000000000001"}
 	return &run.Outcome{
@@ -36,6 +40,7 @@ func exampleOutcome() *run.Outcome {
 			BWPath: "/usr/local/bin/bw", BWVersion: "2026.10.1", BWSHA256: exampleHash,
 			Server: "https://vault.example.org", Target: "/mnt/backup", Recipients: 2,
 			CrashDumps: crashdump.Protection{CoreLimit: true, NotDumpable: true},
+			Profile:    run.ProfileSetup{Path: keptPath, State: profile.StateReused},
 		},
 		Leftovers: run.Leftovers{
 			Profiles: []profile.Leftover{{Name: "profile-x", Path: "/home/u/.cache/bw-takeout/profiles/profile-x", Age: 76 * time.Hour}},
@@ -58,9 +63,10 @@ func exampleOutcome() *run.Outcome {
 				ItemID: exampleItem, AttachmentID: exampleAttachment,
 			}},
 		},
-		Published:      &publish.Published{Name: "bw-takeout-20261118T101500Z-4f2a91c0.unverified", Path: "/mnt/backup/bw-takeout-20261118T101500Z-4f2a91c0.unverified", Verdict: publish.VerdictUnverified},
-		ProfileCreated: true,
-		Logout:         run.Logout{Result: run.LogoutOK, Duration: 1400 * time.Millisecond, SessionForgotten: true},
+		Published:     &publish.Published{Name: "bw-takeout-20261118T101500Z-4f2a91c0.unverified", Path: "/mnt/backup/bw-takeout-20261118T101500Z-4f2a91c0.unverified", Verdict: publish.VerdictUnverified},
+		ProfileOpened: true,
+		ProfileKept:   true,
+		Logout:        run.Logout{Result: run.LogoutOK, Duration: 1400 * time.Millisecond, SessionForgotten: true},
 	}
 }
 
@@ -69,7 +75,7 @@ func exampleOutcome() *run.Outcome {
 func render(o *run.Outcome) (stdout, stderr string) {
 	var out, errOut bytes.Buffer
 	w := report.New(&out, &errOut)
-	if o.ProfileCreated {
+	if o.ProfileOpened {
 		w.Setup(o.Setup)
 		w.Leftovers(o.Leftovers)
 	}
@@ -91,6 +97,7 @@ Server:      https://vault.example.org
 Target:      /mnt/backup
 Recipients:  2
 Crash dumps: core limit 0, process not dumpable
+Profile:     ` + keptPath + ` (reused)
 Leftover profile:  /home/u/.cache/bw-takeout/profiles/profile-x (age 3d4h)
 Leftover partial:  ` + filepath.Join("/mnt/backup", "bw-takeout-20261118T090300Z-00000001.partial") + ` (age 1h12m)
 Sync:        fresh
@@ -108,7 +115,7 @@ Findings:    1
 Warnings:    0
 Generation:  /mnt/backup/bw-takeout-20261118T101500Z-4f2a91c0.unverified
 Logout:      ok (1.4 s)
-Profile:     removed
+Profile:     kept
 `
 	if stdout != want {
 		t.Errorf("report differs\n--- got\n%s\n--- want\n%s", stdout, want)
@@ -145,6 +152,7 @@ Target:      /mnt/backup
 Recipients:  2
 Organizations: ` + exampleOrganization + `
 Crash dumps: core limit 0, process not dumpable
+Profile:     ` + keptPath + ` (reused)
 Leftover profile:  /home/u/.cache/bw-takeout/profiles/profile-x (age 3d4h)
 Leftover partial:  ` + filepath.Join("/mnt/backup", "bw-takeout-20261118T090300Z-00000001.partial") + ` (age 1h12m)
 Sync:        fresh
@@ -160,7 +168,7 @@ Findings:    1
 Warnings:    0
 Generation:  none published, the verdict is failed
 Logout:      ok (1.4 s)
-Profile:     removed
+Profile:     kept
 `
 	if stdout != want {
 		t.Errorf("report differs\n--- got\n%s\n--- want\n%s", stdout, want)
@@ -273,7 +281,7 @@ func TestExitStatusTable(t *testing.T) {
 	for _, pub := range []*publish.Published{nil, published(publish.VerdictVerified), published(publish.VerdictUnverified)} {
 		for _, l := range logouts {
 			for _, rerr := range []error{nil, removeErr} {
-				o := &run.Outcome{Published: pub, Logout: run.Logout{Result: l}, RemoveErr: rerr, ProfileCreated: true}
+				o := &run.Outcome{Published: pub, Logout: run.Logout{Result: l}, RemoveErr: rerr, ProfileOpened: true}
 				complete := (l == run.LogoutNotNeeded || l == run.LogoutOK || l == run.LogoutNotLoggedIn) && rerr == nil
 				var want int
 				switch {
@@ -334,7 +342,8 @@ func TestEndingLines(t *testing.T) {
 	notFlushed := exampleOutcome()
 	notFlushed.PublishWarning = errors.New("generation g is complete, but the target directory could not be flushed")
 	kept := exampleOutcome()
-	kept.RemoveErr = &profile.RemoveError{Path: "/home/u/.cache/bw-takeout/profiles/profile-y", Err: errors.New("busy")}
+	kept.ProfileKept = false
+	kept.RemoveErr = &profile.RemoveError{Path: keptPath, Err: errors.New("busy")}
 	kept.Logout = run.Logout{Result: run.LogoutFailed, Class: bwcli.ClassExit, Duration: time.Second}
 	checks := &run.Outcome{Failure: &run.Failure{Phase: run.PhaseChecks, Err: run.ErrTarget}}
 	hang := exampleOutcome()
@@ -356,7 +365,7 @@ func TestEndingLines(t *testing.T) {
 			"Failed:      commit: capture failed verification, generation not published; remove partial directory\n", "The partial generation stays in the target"}, []string{"?remove"}},
 		"failure before the interrupt": {loginThenInterrupt, []string{"Failed:      login: bw login failed: output, exit code 0\nInterrupted during teardown.\n", "Logout:      skipped by the interrupt"}, nil},
 		"not flushed":                  {notFlushed, []string{"Generation:  /mnt/backup/bw-takeout-20261118T101500Z-4f2a91c0.unverified\nWarning:     generation g is complete, but the target directory could not be flushed\n"}, []string{"none published", "stays in the target"}},
-		"profile not removed":          {kept, []string{"Logout:      failed (exit) (1 s)", "Profile:     not removed, remove /home/u/.cache/bw-takeout/profiles/profile-y by hand"}, nil},
+		"profile not removed":          {kept, []string{"Logout:      failed (exit) (1 s)", "Profile:     not removed, remove " + keptPath + " by hand"}, nil},
 		"checks":                       {checks, []string{"Generation:  none published\nFailed:      checks: target is not an existing directory\n"}, []string{"Logout:", "Profile:", "bw:"}},
 		"logout at the limit":          {hang, []string{"Logout:      stopped at the limit (10 s)"}, nil},
 		"no login":                     {noLogin, []string{"Logout:      not needed, no login was started"}, nil},
@@ -475,4 +484,72 @@ func TestCrashDumpLine(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Requirement "Report names the state of the profile" (design D9 of the
+// change reuse-cli-profile): the setup line of each state and the last line
+// of each end, compared exactly.
+func TestProfileLines(t *testing.T) {
+	newDevice := ", the server will list a new device)\n"
+	for name, c := range map[string]struct {
+		setup run.ProfileSetup
+		want  string
+	}{
+		"Reused profile": {run.ProfileSetup{Path: keptPath, State: profile.StateReused}, "Profile:     " + keptPath + " (reused)\n"},
+		"New profile":    {run.ProfileSetup{Path: keptPath, State: profile.StateNew}, "Profile:     " + keptPath + " (new" + newDevice},
+		"Replaced profile": {run.ProfileSetup{Path: keptPath, State: profile.StateReplaced, Reason: profile.ReasonWorkDir},
+			"Profile:     " + keptPath + " (replaced, the working directory was not empty" + newDevice},
+		"Replaced after the logout": {run.ProfileSetup{Path: keptPath, State: profile.StateReplaced, Reason: profile.ReasonStillLoggedIn, FoundLoggedIn: true},
+			"Profile:     " + keptPath + " (replaced, it stayed logged in after the logout" + newDevice},
+		"Logged out first": {run.ProfileSetup{Path: keptPath, State: profile.StateReused, FoundLoggedIn: true, LoggedOutFirst: true},
+			"Profile:     " + keptPath + " (reused, found logged in and logged out first)\n"},
+		"Found logged in": {run.ProfileSetup{Path: keptPath, State: profile.StateReused, FoundLoggedIn: true},
+			"Profile:     " + keptPath + " (reused, found logged in)\n"},
+		"Control character": {run.ProfileSetup{Path: "/home/u/pro\x1b[2Jfiles/v-0123456789abcdef", State: profile.StateReused},
+			"Profile:     /home/u/pro?[2Jfiles/v-0123456789abcdef (reused)\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := exampleOutcome()
+			o.Setup.Profile = c.setup
+			stdout, _ := render(o)
+			if got := profileLines(stdout); got != c.want+"Profile:     kept\n" {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+	for name, c := range map[string]struct {
+		kept bool
+		err  error
+		want string
+	}{
+		"Profile kept":        {true, nil, "Profile:     kept\n"},
+		"Profile removed":     {false, nil, "Profile:     removed\n"},
+		"Profile not removed": {false, &profile.RemoveError{Path: keptPath, Err: errors.New("busy")}, "Profile:     not removed, remove " + keptPath + " by hand\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := exampleOutcome()
+			o.ProfileKept, o.RemoveErr = c.kept, c.err
+			stdout, _ := render(o)
+			if got := profileLines(stdout); got != "Profile:     "+keptPath+" (reused)\n"+c.want {
+				t.Errorf("got %q", got)
+			}
+		})
+	}
+	// Without an opened profile, no profile line.
+	o := &run.Outcome{Failure: &run.Failure{Phase: run.PhaseProfile, Err: &profile.InUseError{Server: "https://vault.example.org"}}}
+	stdout, _ := render(o)
+	if profileLines(stdout) != "" || !strings.Contains(stdout, "\nFailed:      profile: another run is using the profile of server https://vault.example.org\n") {
+		t.Errorf("report of a refused lock\n%s", stdout)
+	}
+}
+
+// profileLines returns the lines that start with "Profile:".
+func profileLines(stdout string) string {
+	var got string
+	for _, line := range strings.SplitAfter(stdout, "\n") {
+		if strings.HasPrefix(line, "Profile:") {
+			got += line
+		}
+	}
+	return got
 }

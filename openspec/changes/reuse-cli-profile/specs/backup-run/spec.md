@@ -55,6 +55,23 @@ Before the login, the report SHALL name the profile path and state whether the p
 
 ## MODIFIED Requirements
 
+### Requirement: Backup inputs are flags
+The backup command SHALL require a server address, a target directory and a recipients file, and SHALL accept an optional `bw` executable path and an optional certificate authority file. A missing required flag, an unknown flag, an extra argument, a server address that is not an HTTPS URL with a host and without user information, or a server address that normalizes to `https://bitwarden.com` SHALL be a usage error, reported before any `bw` process starts.
+
+#### Scenario: Server flag missing
+- **WHEN** the backup command runs without a server address
+- **THEN** it exits with the usage status
+- **AND** no `bw` process was started and no profile was created
+
+#### Scenario: Server address not HTTPS
+- **WHEN** the server address is `http://vault.example.org`
+- **THEN** it exits with the usage status before any `bw` process starts
+
+#### Scenario: Address of the Cloud without a host
+- **WHEN** the server address is `https://bitwarden.com`
+- **THEN** it exits with the usage status before any `bw` process starts
+- **AND** the usage text names `https://vault.bitwarden.com`
+
 ### Requirement: Inputs are checked before the first bw process
 Before it starts any `bw` process, the run SHALL check that the target is an existing directory, that the recipients file yields at least one recipient, that the `bw` executable exists, given or found on the program search path, and that a given certificate authority file is a readable file. A failed check SHALL end the run with no generation, without starting `bw` and without creating, locking or changing a profile.
 

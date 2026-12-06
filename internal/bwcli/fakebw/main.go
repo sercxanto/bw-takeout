@@ -67,6 +67,16 @@
 //     set, and one without an access token as unauthenticated. Code notes
 //     of 6 December 2026 (docs/research/bw-cli-code-notes-2026-12-06.md),
 //     code reading only.
+//   - A login state that stays in the data directory (LoginFile, LoggedOut):
+//     a login that exits with code 0 records a login, and a logout that
+//     exits with code 0 or a LogOut behavior removes it. data.json is
+//     created only when it is missing, and the scenario can be rewritten
+//     between two runs, so that a later run in the same data directory
+//     finds the profile logged in or logged out as the earlier one left
+//     it. After a logout, bw 2026.11.1 reported unauthenticated with the
+//     server address and a second login kept the device: Cloud spike of 6
+//     December 2026, addendum
+//     (docs/research/bitwarden-cloud-spike-2026-12-06.md).
 package main
 
 import (
@@ -106,10 +116,15 @@ func run() int {
 		fmt.Fprintln(os.Stderr, "fakebw: no behavior for the arguments")
 		return 96
 	}
-	if _, hasKey := os.LookupEnv("BW_SESSION"); !hasKey && b.NoSession != nil {
+	_, hasKey := os.LookupEnv("BW_SESSION")
+	switch {
+	case !exists(dataDir, bwclitest.LoginFile) && b.LoggedOut != nil:
+		b = *b.LoggedOut
+	case !hasKey && b.NoSession != nil:
 		b = *b.NoSession
 	}
 	login := len(args) > 0 && args[0] == "login"
+	logout := len(args) > 0 && args[0] == "logout"
 
 	rec := bwclitest.Record{Args: args, Env: os.Environ(), PID: os.Getpid(), CoreLimit: coreLimit()}
 	rec.Dir, _ = os.Getwd()
@@ -159,7 +174,7 @@ func run() int {
 		fmt.Fprint(os.Stderr, "? Master password: [input is hidden] ")
 		return exitCode(1)
 	}
-	if !login && len(args) > 0 && args[0] != "--version" && loggedOut(dataDir) {
+	if !login && len(args) > 0 && args[0] != "--version" && exists(dataDir, bwclitest.LoggedOutFile) {
 		if args[0] == "status" {
 			fmt.Fprint(os.Stdout, bwclitest.StatusUnauthenticated)
 			return 0
@@ -191,7 +206,34 @@ func run() int {
 			return 88
 		}
 	}
+	if err := recordLogin(dataDir, b, login, logout); err != nil {
+		fmt.Fprintln(os.Stderr, "fakebw: login state not recorded:", err)
+		return 87
+	}
 	return exitCode(b.Exit)
+}
+
+// recordLogin keeps the login state in the data directory: a login with
+// exit code 0 records a login and ends a LogOut, and a logout with exit
+// code 0 or a LogOut behavior removes the login.
+func recordLogin(dataDir string, b bwclitest.Behavior, login, logout bool) error {
+	switch {
+	case login && b.Exit == 0:
+		if err := os.WriteFile(filepath.Join(dataDir, bwclitest.LoginFile), nil, 0o600); err != nil {
+			return err
+		}
+		return removeIfExists(filepath.Join(dataDir, bwclitest.LoggedOutFile))
+	case logout && b.Exit == 0, b.LogOut:
+		return removeIfExists(filepath.Join(dataDir, bwclitest.LoginFile))
+	}
+	return nil
+}
+
+func removeIfExists(path string) error {
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
 }
 
 // exitCode applies BW_CLEANEXIT as bw does (notes 2).
@@ -202,9 +244,9 @@ func exitCode(code int) int {
 	return code
 }
 
-// loggedOut reports whether Behavior.LogOut has logged the fake out.
-func loggedOut(dataDir string) bool {
-	_, err := os.Lstat(filepath.Join(dataDir, bwclitest.LoggedOutFile))
+// exists reports whether the data directory holds the file name.
+func exists(dataDir, name string) bool {
+	_, err := os.Lstat(filepath.Join(dataDir, name))
 	return err == nil
 }
 

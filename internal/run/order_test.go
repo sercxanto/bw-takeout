@@ -31,7 +31,7 @@ func TestIntactRunPublishes(t *testing.T) {
 	if !o.TeardownComplete() || o.Logout.Result != run.LogoutOK || !o.Logout.SessionForgotten {
 		t.Errorf("teardown %+v, remove %v", o.Logout, o.RemoveErr)
 	}
-	e.wantProfileRemoved()
+	e.wantProfileKept()
 
 	m, got := e.open(o.Published)
 	in := f.Input(t)
@@ -145,7 +145,7 @@ func TestStaleSnapshot(t *testing.T) {
 	if o.Logout.Result != run.LogoutOK {
 		t.Errorf("logout %+v", o.Logout)
 	}
-	e.wantProfileRemoved()
+	e.wantProfileKept()
 }
 
 func TestNoTemporaryFiles(t *testing.T) {

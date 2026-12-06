@@ -7,7 +7,9 @@
 //
 //	go run ./internal/tools/loginprobe -bw "$(command -v bw)" -server https://localhost:8443 [-ca cert.pem]
 //
-// It creates a fresh profile, queries the version, sets the server, logs
+// It creates a fresh profile in the temporary directory of the system,
+// unlike the backup, which keeps one profile per server. It queries the
+// version, sets the server, logs
 // in, reads the status, syncs, reads the status again, logs out and tears
 // down. The logout runs after every login attempt, also a failed one,
 // because bw can be logged in although the client refused its session key.
@@ -22,7 +24,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -32,16 +33,37 @@ import (
 	"time"
 
 	"github.com/sercxanto/bw-takeout/internal/bwcli"
-	"github.com/sercxanto/bw-takeout/internal/profile"
 )
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, deps{}))
 }
 
+// probeProfile is the fresh CLI profile of one probe: a data directory and
+// an empty working directory, each with mode 0700.
+type probeProfile struct {
+	Path, DataDir, WorkDir string
+}
+
+// newProbeProfile creates a probe profile in the temporary directory.
+func newProbeProfile() (*probeProfile, error) {
+	dir, err := os.MkdirTemp("", "bw-takeout-loginprobe-")
+	if err != nil {
+		return nil, err
+	}
+	p := &probeProfile{Path: dir, DataDir: filepath.Join(dir, "data"), WorkDir: filepath.Join(dir, "work")}
+	for _, d := range []string{p.DataDir, p.WorkDir} {
+		if err := os.Mkdir(d, 0o700); err != nil {
+			os.RemoveAll(dir)
+			return nil, err
+		}
+	}
+	return p, nil
+}
+
 // deps are replaced in tests.
 type deps struct {
-	newProfile func() (*profile.Profile, error)
+	newProfile func() (*probeProfile, error)
 	terminal   bwcli.Terminal
 	stdin      *os.File
 	stderr     *os.File
@@ -64,7 +86,7 @@ func run(args []string, stdout, stderr io.Writer, d deps) int {
 		return 2
 	}
 	if d.newProfile == nil {
-		d.newProfile = (&profile.Creator{}).Create
+		d.newProfile = newProbeProfile
 	}
 	if d.now == nil {
 		d.now = time.Now
@@ -102,32 +124,21 @@ func run(args []string, stdout, stderr io.Writer, d deps) int {
 		failed = true
 	}
 
-	var logout func() error
-	logoutStep := "logout"
 	if loginTried {
+		logoutStep := "logout"
 		if !c.LoggedIn() {
 			logoutStep = "logout after failed login"
 		}
-		logout = func() error {
-			err := c.Logout(ctx)
-			fmt.Fprintf(stdout, "data file after logout: %s\n", userEntries(p.DataDir))
-			return err
-		}
+		err := c.Logout(ctx)
+		fmt.Fprintf(stdout, "data file after logout: %s\n", userEntries(p.DataDir))
+		step(logoutStep, err)
 	} else {
 		fmt.Fprintln(stdout, "data file after logout: not read, no login attempted")
 	}
-	logoutErr, removeErr := p.Teardown(logout)
-	if logout != nil {
-		step(logoutStep, logoutErr)
-	}
-	if removeErr != nil {
+	// The profile is removed also when the logout failed.
+	if err := os.RemoveAll(p.Path); err != nil {
 		failed = true
-		var re *profile.RemoveError
-		if errors.As(removeErr, &re) {
-			fmt.Fprintf(stdout, "teardown: failed, remove %s by hand\n", re.Path)
-		} else {
-			fmt.Fprintln(stdout, "teardown: failed")
-		}
+		fmt.Fprintf(stdout, "teardown: failed, remove %s by hand\n", p.Path)
 	} else {
 		fmt.Fprintln(stdout, "teardown: profile removed")
 	}

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/sercxanto/bw-takeout/internal/profile"
 	"github.com/sercxanto/bw-takeout/internal/vaultid"
 )
 
@@ -32,7 +33,8 @@ type Identity struct {
 // Version queries the version of bw and hashes the executable. It then
 // checks that bw uses the data directory: data.json must exist there after
 // the query (design D5). Only the existence is checked; the file is never
-// read. The login refuses to start until this check has passed.
+// read. The login refuses to start until this check has passed, and for a
+// kept data directory also ConfirmKeptProfile.
 func (c *Client) Version(ctx context.Context) (Identity, error) {
 	sum, err := hashExecutable(c.cfg.Executable)
 	if err != nil {
@@ -50,8 +52,36 @@ func (c *Client) Version(ctx context.Context) (Identity, error) {
 	if err != nil || !fi.Mode().IsRegular() {
 		return Identity{}, failure(OpVersion, ClassProfileNotUsed, 0)
 	}
-	c.profileUsed = true
+	c.dataFound = true
+	c.profileUsed = c.cfg.KeptServer == ""
 	return Identity{Version: version, SHA256: sum}, nil
+}
+
+// ConfirmKeptProfile queries the status of a kept data directory and
+// confirms that bw uses it: the status must report the server of
+// Config.KeptServer, compared in normalized form (design D6 of the change
+// reuse-cli-profile). It runs after Version. A status that reports another
+// server is a failure of the class profile not used. A status that reports
+// no server is a failure of the class output, because a profile in which
+// the server was never set reports none; the caller replaces such a
+// profile. On success the login may start, and the status is returned for
+// its state.
+func (c *Client) ConfirmKeptProfile(ctx context.Context) (Status, error) {
+	if c.cfg.KeptServer == "" || !c.dataFound {
+		return Status{}, failure(OpStatus, ClassProfileNotUsed, NoExitCode)
+	}
+	st, err := c.queryStatus(ctx)
+	if err != nil {
+		return Status{}, err
+	}
+	switch {
+	case st.ServerURL == "":
+		return Status{}, failure(OpStatus, ClassOutput, 0)
+	case !profile.SameServer(st.ServerURL, c.cfg.KeptServer):
+		return Status{}, failure(OpStatus, ClassProfileNotUsed, 0)
+	}
+	c.profileUsed = true
+	return st, nil
 }
 
 // dataFile is the file bw creates in a data directory it uses (notes 12).
@@ -113,8 +143,17 @@ func (c *Client) SetServer(ctx context.Context, address string) error {
 	return c.runDiscard(ctx, c.cmdServer(address))
 }
 
+// cloudWithoutHost is the normalized address that bw config server stores
+// as no address, so that bw falls back to the US Cloud and bw status
+// reports no server (bw 2026.11.1, bundle line 40485).
+const cloudWithoutHost = "https://bitwarden.com"
+
 // ValidServerAddress reports whether bw may be given the address: an HTTPS
-// URL with a host, without user information and without a line break.
+// URL with a host, without user information and without a line break, and
+// not https://bitwarden.com in any written form, which bw stores as no
+// address. A kept profile could then not be confirmed, so the US Cloud is
+// given as https://vault.bitwarden.com (review of 6 December 2026, finding
+// C1 of the change reuse-cli-profile).
 // SetServer refuses any other address before a process is started. The
 // backup command checks the flag with it before the first process (design
 // D2 of the change interactive-backup-run).
@@ -126,7 +165,11 @@ func ValidServerAddress(address string) bool {
 	if err != nil {
 		return false
 	}
-	return u.Scheme == "https" && u.Opaque == "" && u.User == nil && u.Hostname() != ""
+	if u.Scheme != "https" || u.Opaque != "" || u.User != nil || u.Hostname() == "" {
+		return false
+	}
+	norm, err := profile.NormalizeServer(address)
+	return err == nil && norm != cloudWithoutHost
 }
 
 // Sync runs a forced sync. bw sync --force propagates a failure of the

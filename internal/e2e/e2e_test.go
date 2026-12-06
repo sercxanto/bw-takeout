@@ -14,7 +14,7 @@
 // starts one server per scenario on loopback (D3), registers an account
 // over the HTTP API (D4), seeds it through the official bw (D5) and runs
 // bw-takeout backup under a pseudo-terminal (D6). It contacts Docker Hub
-// and, once for each fresh bw profile, https://api.bitwarden.com.
+// and, once for each new bw profile, https://api.bitwarden.com.
 package e2e
 
 import (

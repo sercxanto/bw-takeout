@@ -1,5 +1,5 @@
 // Package run makes one interactive backup of one account: it checks the
-// inputs, creates a profile, logs in at the terminal, collects and verifies
+// inputs, opens the kept profile of the server, logs in at the terminal, collects and verifies
 // a capture, publishes a generation by its verdict and tears down on every
 // path. It returns an Outcome, from which package report renders the final
 // report and the exit status. See the design of the change
@@ -14,13 +14,22 @@
 //     directory, the recipients file yields at least one recipient, bw
 //     resolves to a regular file, a given CA file is a regular file, and
 //     the partial generations of the target are listed.
-//  2. Profile, leftovers, version, server and login (D4).
-//  3. The snapshot, while the target is still untouched.
-//  4. Inside the publishing step: the archive writer, the attachments, the
+//  2. The lock and the profile of the server, the leftovers, and the
+//     version (D4, and D4 and D5 of the change reuse-cli-profile). A lock
+//     held by another run ends the run before any bw process. A kept
+//     profile then has its status queried, which must name the server of
+//     the run; a login an earlier run left behind is logged out first. A
+//     kept profile that bw cannot use or that stays logged in is replaced
+//     once by a new one.
+//  3. Server and login.
+//  4. The snapshot, while the target is still untouched.
+//  5. Inside the publishing step: the archive writer, the attachments, the
 //     capture, the wipe of the four documents, the verification and the
 //     manifest.
-//  5. Teardown (D5): a logout after every login attempt, bounded by
-//     Deps.LogoutLimit, then the removal of the profile.
+//  6. Teardown (D5): a logout after every login attempt, bounded by
+//     Deps.LogoutLimit. The profile is kept for the next run after a
+//     logout that left bw logged out, and removed otherwise (D7 of the
+//     change reuse-cli-profile). Then the lock is released.
 //
 // # Interrupts
 //

@@ -74,6 +74,23 @@ A run SHALL replace a kept profile when its working directory is not empty, when
 
 ## MODIFIED Requirements
 
+### Requirement: Profile is readable by the owner only
+On systems with POSIX permissions, the profile directory and the directories inside it SHALL be created so that only the owner can read or enter them. A run that reuses a kept profile SHALL require that every entry in it is owned by the user and is a directory or a regular file with one hard link, and SHALL set the directories back to this mode, before its first `bw` process. A run that finds another entry or cannot set the mode SHALL end before any `bw` process and name the path.
+
+#### Scenario: Permissions on Linux and macOS
+- **WHEN** a profile is created on Linux or macOS
+- **THEN** the profile directory and its subdirectories have mode 0700
+
+#### Scenario: Reused profile with a wider mode
+- **WHEN** a run on Linux or macOS reuses a kept profile whose data directory has mode 0777
+- **THEN** the profile directory and its subdirectories have mode 0700 before the first `bw` process
+
+#### Scenario: Reused profile with a file of a second hard link
+- **WHEN** a run on Linux or macOS reuses a kept profile whose `data.json` has a second hard link
+- **THEN** the run ends before any `bw` process
+- **AND** the failure names the path of `data.json`
+- **AND** the profile is unchanged
+
 ### Requirement: Teardown keeps a logged-out profile
 Teardown SHALL attempt the logout once a login was started. It SHALL keep the profile directory when the logout succeeded or counted as not needed, and SHALL remove it with everything in it otherwise. The directory SHALL be removed also when the logout fails, ends at its limit or is skipped. A failed logout and a failed removal SHALL each be reported, and a failed removal SHALL name the directory.
 

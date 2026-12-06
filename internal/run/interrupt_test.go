@@ -92,7 +92,7 @@ func TestInterruptDuringTheAttachments(t *testing.T) {
 	if n := countOf(e.commands(), cmdLogout); n != 1 || o.Logout.Result != run.LogoutOK {
 		t.Errorf("%d logouts, logout %+v", n, o.Logout)
 	}
-	e.wantProfileRemoved()
+	e.wantProfileKept()
 }
 
 func TestInterruptBeforeTheTargetIsTouched(t *testing.T) {
@@ -111,7 +111,7 @@ func TestInterruptBeforeTheTargetIsTouched(t *testing.T) {
 	if !sameTree(before, hashTree(t, e.target)) {
 		t.Error("the target changed")
 	}
-	e.wantProfileRemoved()
+	e.wantProfileKept()
 }
 
 func TestSecondInterruptDuringTheLogout(t *testing.T) {
@@ -171,7 +171,7 @@ func TestBWEndsOnItsOwnAfterTheInterrupt(t *testing.T) {
 	if !o.Interrupted {
 		t.Error("the outcome does not count as interrupted")
 	}
-	e.wantProfileRemoved()
+	e.wantProfileKept()
 }
 
 func TestTerminateSignal(t *testing.T) {
@@ -188,7 +188,7 @@ func TestTerminateSignal(t *testing.T) {
 	if names := e.targetEntries(); len(names) != 0 {
 		t.Errorf("target holds %v", names)
 	}
-	e.wantProfileRemoved()
+	e.wantProfileKept()
 }
 
 // A second signal that arrives before the logout starts lets the logout
@@ -234,7 +234,7 @@ func TestInterruptDuringTheCommit(t *testing.T) {
 	if o.Logout.Result != run.LogoutOK {
 		t.Errorf("logout %+v", o.Logout)
 	}
-	e.wantProfileRemoved()
+	e.wantProfileKept()
 }
 
 // A signal after the downloads, while the archive is not committed yet,
@@ -254,7 +254,7 @@ func TestInterruptBeforeTheCommitAborts(t *testing.T) {
 	if names := e.targetEntries(); len(names) != 0 {
 		t.Errorf("target holds %v", names)
 	}
-	e.wantProfileRemoved()
+	e.wantProfileKept()
 }
 
 // tee sends every progress call to the recorder and to a report writer.

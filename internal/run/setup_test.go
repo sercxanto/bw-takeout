@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -215,27 +216,38 @@ func (r *recorder) all(kind string) []call {
 	return out
 }
 
-// env is the environment of one run against the fake: a profile location,
-// a target, a recipients file with the test identity, and the
-// dependencies of the run.
+// env is the environment of runs against the fake: a profile location, a
+// target, a recipients file with the test identity, and the dependencies
+// of the run. Several runs in one env share the profile location, so the
+// later ones find the profile the earlier ones kept.
 type env struct {
 	t          *testing.T
 	root       string
 	location   string
+	former     string
+	store      *profile.Store
 	target     string
 	recipients string
 	id         *age.X25519Identity
 	scenario   bwclitest.Scenario
-	progress   *recorder
-	signals    chan os.Signal
-	cfg        run.Config
-	deps       run.Deps
+	// replacement, if set, is the scenario of a profile that a run
+	// replaces. Without it, the replacement gets scenario.
+	replacement *bwclitest.Scenario
+	progress    *recorder
+	signals     chan os.Signal
+	cfg         run.Config
+	deps        run.Deps
 
-	mu       sync.Mutex
+	mu sync.Mutex
+	// profiles holds the profile of each run that opened one.
 	profiles []*profile.Profile
+	// dataDirs are the data directories the runs used, each once.
 	dataDirs []string
-	// onProfile is called with each new profile once the scenario is
-	// written.
+	// archived are the directories that hold the record files of the
+	// fake moved out of a profile before its removal, in order.
+	archived []string
+	// onProfile is called with each new or replaced profile once the
+	// scenario is written.
 	onProfile func(p *profile.Profile)
 	// limitCalls counts the calls of the recording LimitCrashDumps, and
 	// limitErr is what it returns.
@@ -249,6 +261,7 @@ func newEnv(t *testing.T, s bwclitest.Scenario) *env {
 	e := &env{
 		t: t, root: root,
 		location:   filepath.Join(root, "profiles"),
+		former:     filepath.Join(root, "cache", "profiles"),
 		target:     filepath.Join(root, "target"),
 		recipients: filepath.Join(root, "recipients.txt"),
 		id:         archivetest.NewKey(t),
@@ -272,11 +285,12 @@ func newEnv(t *testing.T, s bwclitest.Scenario) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { loginErr.Close() })
-	creator := &profile.Creator{Location: e.location}
+	e.store = &profile.Store{Location: e.location, FormerLocation: e.former, Now: func() time.Time { return fakeSyncStart },
+		RemoveAll: e.removeAll, Created: e.created}
 	e.cfg = run.Config{Server: fakeServer, Target: e.target, RecipientsFile: e.recipients, BW: fakePath}
 	e.deps = run.Deps{
-		NewProfile:  e.newProfile(creator),
-		Leftovers:   creator.Leftovers,
+		OpenProfile: e.openProfile,
+		Leftovers:   e.store.Leftovers,
 		Terminal:    fakeTerminal{},
 		Stdin:       null,
 		Stderr:      loginErr,
@@ -311,33 +325,90 @@ func platformProtection() crashdump.Protection {
 	return crashdump.Protection{CoreLimit: runtime.GOOS != "windows", NotDumpable: runtime.GOOS == "linux"}
 }
 
-// newProfile wraps the creator. The data directory of each new profile
-// is moved out of the profile directory, so that the records of the fake
-// survive the removal of the profile; teardown still removes the profile
-// directory with its working directory.
-func (e *env) newProfile(c *profile.Creator) func() (*profile.Profile, error) {
-	return func() (*profile.Profile, error) {
-		p, err := c.Create()
-		if err != nil {
-			return nil, err
-		}
-		e.mu.Lock()
-		defer e.mu.Unlock()
-		data := filepath.Join(e.root, fmt.Sprintf("data-%d", len(e.dataDirs)))
-		if err := os.Mkdir(data, 0o700); err != nil {
-			return nil, err
-		}
-		p.DataDir = data
-		if err := bwclitest.WriteScenario(data, e.scenario); err != nil {
-			return nil, err
-		}
-		e.profiles = append(e.profiles, p)
-		e.dataDirs = append(e.dataDirs, data)
-		if e.onProfile != nil {
-			e.onProfile(p)
-		}
-		return p, nil
+// openProfile opens the profile through the store. A reused profile gets
+// the scenario of this run; a new or replaced one got it from created.
+func (e *env) openProfile(server string) (*profile.Profile, error) {
+	p, err := e.store.Open(server)
+	if err != nil {
+		return nil, err
 	}
+	if p.State == profile.StateReused {
+		if err := e.useDataDir(p, e.scenario); err != nil {
+			p.Release()
+			return nil, err
+		}
+	}
+	e.mu.Lock()
+	e.profiles = append(e.profiles, p)
+	e.mu.Unlock()
+	return p, nil
+}
+
+// created writes the scenario into a new or replaced profile.
+func (e *env) created(p *profile.Profile) error {
+	s := e.scenario
+	if p.State == profile.StateReplaced && e.replacement != nil {
+		s = *e.replacement
+	}
+	if err := e.useDataDir(p, s); err != nil {
+		return err
+	}
+	if e.onProfile != nil {
+		e.onProfile(p)
+	}
+	return nil
+}
+
+func (e *env) useDataDir(p *profile.Profile, s bwclitest.Scenario) error {
+	if err := bwclitest.WriteScenario(p.DataDir, s); err != nil {
+		return err
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, d := range e.dataDirs {
+		if d == p.DataDir {
+			return nil
+		}
+	}
+	e.dataDirs = append(e.dataDirs, p.DataDir)
+	return nil
+}
+
+// removeAll moves the record file of the fake out of the profile before
+// it removes the profile, so that the records survive the removal.
+func (e *env) removeAll(path string) error {
+	rec := filepath.Join(path, profile.DataDirName, bwclitest.RecordFile)
+	if _, err := os.Stat(rec); err == nil {
+		e.mu.Lock()
+		dst := filepath.Join(e.root, fmt.Sprintf("records-%d", len(e.archived)))
+		e.archived = append(e.archived, dst)
+		e.mu.Unlock()
+		if err := os.Mkdir(dst, 0o700); err != nil {
+			return err
+		}
+		if err := os.Rename(rec, filepath.Join(dst, bwclitest.RecordFile)); err != nil {
+			return err
+		}
+	}
+	return os.RemoveAll(path)
+}
+
+// records returns the records of the fake: those of removed profiles,
+// then those of the data directories that still exist.
+func (e *env) records() []bwclitest.Record {
+	e.t.Helper()
+	e.mu.Lock()
+	dirs := append(append([]string(nil), e.archived...), e.dataDirs...)
+	e.mu.Unlock()
+	var out []bwclitest.Record
+	for _, d := range dirs {
+		recs, err := bwclitest.ReadRecords(d)
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		out = append(out, recs...)
+	}
+	return out
 }
 
 func (e *env) run() *run.Outcome {
@@ -349,13 +420,13 @@ func (e *env) run() *run.Outcome {
 	return o
 }
 
-// profile returns the only profile of the run.
+// profile returns the only profile of the runs.
 func (e *env) profile() *profile.Profile {
 	e.t.Helper()
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if len(e.profiles) != 1 {
-		e.t.Fatalf("%d profiles created, want 1", len(e.profiles))
+		e.t.Fatalf("%d profiles opened, want 1", len(e.profiles))
 	}
 	return e.profiles[0]
 }
@@ -364,18 +435,9 @@ func (e *env) profile() *profile.Profile {
 // spaces. No data directory means no start.
 func (e *env) commands() []string {
 	e.t.Helper()
-	e.mu.Lock()
-	dirs := append([]string(nil), e.dataDirs...)
-	e.mu.Unlock()
 	var out []string
-	for _, d := range dirs {
-		recs, err := bwclitest.ReadRecords(d)
-		if err != nil {
-			e.t.Fatal(err)
-		}
-		for _, r := range recs {
-			out = append(out, strings.Join(r.Args, " "))
-		}
+	for _, r := range e.records() {
+		out = append(out, strings.Join(r.Args, " "))
 	}
 	return out
 }
@@ -412,7 +474,7 @@ func countOf(cmds []string, cmd string) int {
 }
 
 // wantNoProcessNoProfile checks that no bw was started and no profile was
-// created.
+// opened or created.
 func (e *env) wantNoProcessNoProfile() {
 	e.t.Helper()
 	if cmds := e.commands(); len(cmds) != 0 {
@@ -422,7 +484,7 @@ func (e *env) wantNoProcessNoProfile() {
 	n := len(e.profiles)
 	e.mu.Unlock()
 	if n != 0 {
-		e.t.Errorf("%d profiles created", n)
+		e.t.Errorf("%d profiles opened", n)
 	}
 	entries, err := os.ReadDir(e.location)
 	if err == nil && len(entries) != 0 {
@@ -430,11 +492,47 @@ func (e *env) wantNoProcessNoProfile() {
 	}
 }
 
+// lastProfile returns the profile of the last run that opened one.
+func (e *env) lastProfile() *profile.Profile {
+	e.t.Helper()
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if len(e.profiles) == 0 {
+		e.t.Fatal("no profile opened")
+	}
+	return e.profiles[len(e.profiles)-1]
+}
+
 func (e *env) wantProfileRemoved() {
 	e.t.Helper()
-	p := e.profile()
+	p := e.lastProfile()
 	if _, err := os.Lstat(p.Path); !os.IsNotExist(err) {
 		e.t.Errorf("profile directory %s still exists (%v)", p.Path, err)
+	}
+}
+
+// wantProfileKept checks that the profile directory of the runs still
+// exists with its data file, and that its lock is free.
+func (e *env) wantProfileKept() {
+	e.t.Helper()
+	p := e.lastProfile()
+	if _, err := os.Stat(filepath.Join(p.DataDir, bwclitest.DataFile)); err != nil {
+		e.t.Errorf("profile %s not kept: %v", p.Path, err)
+	}
+	e.wantUnlocked()
+}
+
+// wantUnlocked checks that no run holds the lock of the profile of the
+// server.
+func (e *env) wantUnlocked() {
+	e.t.Helper()
+	p, err := (&profile.Store{Location: e.location, FormerLocation: e.former}).Open(fakeServer)
+	if errors.Is(err, profile.ErrInUse) {
+		e.t.Error("profile still locked")
+		return
+	}
+	if err == nil {
+		p.Release()
 	}
 }
 
@@ -537,7 +635,7 @@ func fileSHA256(t *testing.T, path string) string {
 
 func TestSetupSmoke(t *testing.T) {
 	e := newEnv(t, scenarioOf(t, ct.Intact(t)))
-	p, err := e.deps.NewProfile()
+	p, err := e.deps.OpenProfile(fakeServer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -554,5 +652,8 @@ func TestSetupSmoke(t *testing.T) {
 	}
 	if _, err := p.Teardown(nil); err != nil {
 		t.Fatal(err)
+	}
+	if e.archived != nil {
+		t.Errorf("records archived: %v", e.archived)
 	}
 }
