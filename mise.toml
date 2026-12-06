@@ -23,7 +23,8 @@ run = "npm ci --no-audit --no-fund --prefix .devcontainer"
 
 [tasks.build]
 description = "Build the command into .local/bin"
-run = "go build -o .local/bin/bw-takeout ./cmd/bw-takeout"
+# A directory as output: Go names the file and adds .exe on Windows.
+run = "go build -o .local/bin/ ./cmd/bw-takeout"
 
 [tasks.fmt]
 description = "Fail when a Go file is not formatted"
@@ -53,4 +54,5 @@ run = "go test -count=1 -tags vaultwarden -v ./internal/e2e/"
 
 [tasks.check]
 description = "Everything a change needs before review"
-depends = ["lint", "test", "race"]
+# A dependency list would run in parallel in mise, and these three run in order.
+run = [{ task = "lint" }, { task = "test" }, { task = "race" }]

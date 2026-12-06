@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 mise trust --quiet mise.toml
 
 if ! mise install --locked; then
-    echo "setup: the tools of mise.toml are not installed. The first start needs network access." >&2
+    echo "setup: the tools of mise.toml are not installed, see the error above. The first start needs network access." >&2
     exit 1
 fi
 
@@ -20,7 +20,7 @@ stamp=".devcontainer/node_modules/.setup-stamp"
 want="$(sha256sum .devcontainer/package-lock.json | cut -d' ' -f1) $(uname -s) $(uname -m)"
 if [ ! -x .devcontainer/node_modules/.bin/bw ] || [ "$(cat "$stamp" 2>/dev/null || true)" != "$want" ]; then
     if ! mise run setup; then
-        echo "setup: bw and OpenSpec are not installed. The first start needs network access." >&2
+        echo "setup: bw and OpenSpec are not installed, see the error above. The first start needs network access." >&2
         exit 1
     fi
     echo "$want" > "$stamp"

@@ -75,13 +75,19 @@ func TestKeysCleanTree(t *testing.T) {
 	}
 }
 
-func TestKeysSkipsExcludedFiles(t *testing.T) {
+// The test strategy page names the patterns on purpose. No other file is
+// excluded, the workflow files included: checks.yml no longer holds them.
+func TestKeysSkipsOnlyTheTestStrategy(t *testing.T) {
 	dir := gitRepo(t)
 	writeFile(t, dir, "docs/development/testing.md", keyLine+"\n")
-	writeFile(t, dir, ".github/workflows/checks.yml", keyLine+"\n")
 	code, out, _ := runTool(dir, "keys")
 	if code != 0 || out != "" {
-		t.Errorf("got exit %d with output %q, want 0 and none", code, out)
+		t.Errorf("testing.md: got exit %d with output %q, want 0 and none", code, out)
+	}
+	writeFile(t, dir, ".github/workflows/checks.yml", keyLine+"\n")
+	code, out, _ = runTool(dir, "keys")
+	if code != 1 || !strings.Contains(out, "checks.yml") {
+		t.Errorf("checks.yml: got exit %d with output %q, want 1 naming the file", code, out)
 	}
 }
 

@@ -16,7 +16,7 @@ mise run setup
 mise run check
 ```
 
-`mise install` installs Go, Node and age from `mise.toml` and `mise.lock`, and fails when a checksum does not match. `mise run setup` installs `bw` and OpenSpec from `.devcontainer/package-lock.json` into `.devcontainer/node_modules`; mise puts that directory on the `PATH` of its tasks. Run `mise tasks` for the list: `build`, `fmt`, `vet`, `lint`, `test`, `race`, `vaultwarden` and `check`. Only the continuous integration runs on macOS and Windows runners; the setup on these systems has not been tried by hand.
+`mise install` installs Go, Node and age from `mise.toml` and `mise.lock`, and fails when a checksum does not match. `mise run setup` installs `bw` and OpenSpec from `.devcontainer/package-lock.json` into `.devcontainer/node_modules`; mise puts that directory on the `PATH` of its tasks. Run `mise tasks` for the list: `setup`, `build`, `fmt`, `vet`, `lint`, `test`, `race`, `vaultwarden` and `check`. Only the continuous integration runs on macOS and Windows runners; the setup on these systems has not been tried by hand.
 
 ## Dev container start and offline work
 

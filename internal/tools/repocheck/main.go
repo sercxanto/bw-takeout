@@ -23,14 +23,14 @@ import (
 )
 
 // The patterns are built from pieces, so that the search does not find this
-// file. They are the patterns that checks.yml used before.
+// file. They are the patterns that checks.yml used before it called this tool.
 var keyPatterns = "BEGIN [A-Z ]*PRIVATE" + " KEY" +
 	"|MIGHAgEAMBMGByqGSM" + "49" +
 	"|MC4CAQAwBQYDK2" + "Vw" +
 	"|AGE-SECRET-" + "KEY-1"
 
-// Files that name the patterns on purpose.
-var excluded = []string{":!docs/development/testing.md", ":!.github/workflows/checks.yml"}
+// The test strategy page names the patterns on purpose.
+var excluded = []string{":!docs/development/testing.md"}
 
 func main() {
 	dir, err := os.Getwd()

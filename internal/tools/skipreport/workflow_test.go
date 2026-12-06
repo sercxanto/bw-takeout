@@ -291,3 +291,25 @@ func TestDevcontainerWorkflow(t *testing.T) {
 		}
 	}
 }
+
+// mise runs the dependencies of a task in parallel. The task check runs
+// lint, test and race one after the other, so that their output stays apart
+// and the race run does not share the machine with the test run.
+func TestCheckRunsInOrder(t *testing.T) {
+	raw, err := os.ReadFile("../../../mise.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.ReplaceAll(string(raw), "\r\n", "\n")
+	_, section, ok := strings.Cut(text, "[tasks.check]\n")
+	if !ok {
+		t.Fatal("mise.toml has no task check")
+	}
+	if strings.Contains(section, "depends") {
+		t.Error("the task check lists dependencies, which mise runs in parallel")
+	}
+	want := `run = [{ task = "lint" }, { task = "test" }, { task = "race" }]`
+	if !strings.Contains(section, want) {
+		t.Errorf("the task check lacks %s", want)
+	}
+}
