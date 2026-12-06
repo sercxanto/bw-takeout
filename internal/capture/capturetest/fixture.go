@@ -30,7 +30,7 @@ import (
 	"strings"
 	"testing"
 
-	"bw-takeout/internal/capture"
+	"github.com/sercxanto/bw-takeout/internal/capture"
 )
 
 // Marker is part of every sentinel value.

@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"bw-takeout/internal/bwcli/bwclitest"
-	ct "bw-takeout/internal/capture/capturetest"
-	"bw-takeout/internal/profile"
-	"bw-takeout/internal/publish"
-	"bw-takeout/internal/report"
-	"bw-takeout/internal/run"
-	"bw-takeout/internal/verify"
+	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
+	ct "github.com/sercxanto/bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/profile"
+	"github.com/sercxanto/bw-takeout/internal/publish"
+	"github.com/sercxanto/bw-takeout/internal/report"
+	"github.com/sercxanto/bw-takeout/internal/run"
+	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
 // reported is a run wired through package report as the command wires it.

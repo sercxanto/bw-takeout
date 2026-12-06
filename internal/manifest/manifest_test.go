@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"bw-takeout/internal/capture/capturetest"
-	"bw-takeout/internal/verify"
+	"github.com/sercxanto/bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
 const hashA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"

@@ -13,9 +13,9 @@ import (
 
 	"filippo.io/age"
 
-	"bw-takeout/internal/capture"
-	"bw-takeout/internal/manifest"
-	"bw-takeout/internal/vaultid"
+	"github.com/sercxanto/bw-takeout/internal/capture"
+	"github.com/sercxanto/bw-takeout/internal/manifest"
+	"github.com/sercxanto/bw-takeout/internal/vaultid"
 )
 
 // Documents are the four captured documents and the documents of the

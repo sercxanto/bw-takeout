@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"bw-takeout/internal/vaultid"
+	"github.com/sercxanto/bw-takeout/internal/vaultid"
 )
 
 // maxVersionLength bounds the version line (design D5).

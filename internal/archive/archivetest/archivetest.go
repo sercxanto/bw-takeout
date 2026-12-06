@@ -12,10 +12,10 @@ import (
 
 	"filippo.io/age"
 
-	"bw-takeout/internal/archive"
-	"bw-takeout/internal/capture/capturetest"
-	"bw-takeout/internal/manifest"
-	"bw-takeout/internal/verify"
+	"github.com/sercxanto/bw-takeout/internal/archive"
+	"github.com/sercxanto/bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/manifest"
+	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
 // Created is the creation time of the archives this package builds.

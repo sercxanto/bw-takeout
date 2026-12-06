@@ -18,17 +18,17 @@ import (
 
 	"filippo.io/age"
 
-	"bw-takeout/internal/archive"
-	"bw-takeout/internal/archive/archivetest"
-	"bw-takeout/internal/bwcli"
-	"bw-takeout/internal/bwcli/bwclitest"
-	"bw-takeout/internal/capture"
-	ct "bw-takeout/internal/capture/capturetest"
-	"bw-takeout/internal/crashdump"
-	"bw-takeout/internal/manifest"
-	"bw-takeout/internal/profile"
-	"bw-takeout/internal/publish"
-	"bw-takeout/internal/run"
+	"github.com/sercxanto/bw-takeout/internal/archive"
+	"github.com/sercxanto/bw-takeout/internal/archive/archivetest"
+	"github.com/sercxanto/bw-takeout/internal/bwcli"
+	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
+	"github.com/sercxanto/bw-takeout/internal/capture"
+	ct "github.com/sercxanto/bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/crashdump"
+	"github.com/sercxanto/bw-takeout/internal/manifest"
+	"github.com/sercxanto/bw-takeout/internal/profile"
+	"github.com/sercxanto/bw-takeout/internal/publish"
+	"github.com/sercxanto/bw-takeout/internal/run"
 )
 
 // The tests run the real bwcli.Client against the fake bw of package

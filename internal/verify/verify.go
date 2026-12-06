@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"bw-takeout/internal/capture"
+	"github.com/sercxanto/bw-takeout/internal/capture"
 )
 
 // documentReasons maps each document problem to its reason code.

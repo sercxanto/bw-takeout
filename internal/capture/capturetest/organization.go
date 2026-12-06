@@ -3,7 +3,7 @@ package capturetest
 import (
 	"testing"
 
-	"bw-takeout/internal/capture"
+	"github.com/sercxanto/bw-takeout/internal/capture"
 )
 
 // IDs of the intact organization fixture (design D13 of the change

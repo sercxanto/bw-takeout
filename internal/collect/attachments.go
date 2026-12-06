@@ -7,10 +7,10 @@ import (
 	"errors"
 	"time"
 
-	"bw-takeout/internal/archive"
-	"bw-takeout/internal/bwcli"
-	"bw-takeout/internal/capture"
-	"bw-takeout/internal/vaultid"
+	"github.com/sercxanto/bw-takeout/internal/archive"
+	"github.com/sercxanto/bw-takeout/internal/bwcli"
+	"github.com/sercxanto/bw-takeout/internal/capture"
+	"github.com/sercxanto/bw-takeout/internal/vaultid"
 )
 
 // MaxAttempts is the number of attempts of one download that failed in a

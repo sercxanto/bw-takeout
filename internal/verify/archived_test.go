@@ -3,9 +3,9 @@ package verify_test
 import (
 	"testing"
 
-	"bw-takeout/internal/capture"
-	ct "bw-takeout/internal/capture/capturetest"
-	"bw-takeout/internal/verify"
+	"github.com/sercxanto/bw-takeout/internal/capture"
+	ct "github.com/sercxanto/bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
 // without returns the list elements whose ID differs from id.

@@ -24,8 +24,8 @@ import (
 
 	"filippo.io/age"
 
-	"bw-takeout/internal/archive"
-	"bw-takeout/internal/publish"
+	"github.com/sercxanto/bw-takeout/internal/archive"
+	"github.com/sercxanto/bw-takeout/internal/publish"
 )
 
 // The organization setup of design D12 of the change organization-export:

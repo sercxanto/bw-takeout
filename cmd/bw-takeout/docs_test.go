@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"bw-takeout/internal/archive"
+	"github.com/sercxanto/bw-takeout/internal/archive"
 )
 
 var flagPattern = regexp.MustCompile(`--[a-z][a-z-]*`)

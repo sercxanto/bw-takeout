@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"bw-takeout/internal/archive"
-	"bw-takeout/internal/archive/archivetest"
-	"bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/archive"
+	"github.com/sercxanto/bw-takeout/internal/archive/archivetest"
+	"github.com/sercxanto/bw-takeout/internal/capture/capturetest"
 )
 
 // TestRecoveryWithStandardTools decrypts an archive with the age command and

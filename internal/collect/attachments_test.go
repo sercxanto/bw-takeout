@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"bw-takeout/internal/bwcli"
-	"bw-takeout/internal/capture"
-	ct "bw-takeout/internal/capture/capturetest"
-	"bw-takeout/internal/collect"
+	"github.com/sercxanto/bw-takeout/internal/bwcli"
+	"github.com/sercxanto/bw-takeout/internal/capture"
+	ct "github.com/sercxanto/bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/collect"
 )
 
 // Synthetic IDs of the attachment tests.

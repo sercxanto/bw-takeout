@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"bw-takeout/internal/capture"
-	ct "bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/capture"
+	ct "github.com/sercxanto/bw-takeout/internal/capture/capturetest"
 )
 
 func itemIn(t *testing.T, items []any, id string) map[string]any {

@@ -12,8 +12,8 @@ import (
 
 	"filippo.io/age"
 
-	"bw-takeout/internal/capture"
-	"bw-takeout/internal/manifest"
+	"github.com/sercxanto/bw-takeout/internal/capture"
+	"github.com/sercxanto/bw-takeout/internal/manifest"
 )
 
 // maxManifestSize bounds the memory the manifest may take.

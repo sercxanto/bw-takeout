@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"bw-takeout/internal/bwcli/bwclitest"
+	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
 )
 
 // fakePath is the fake bw, built once per package run (design D12).

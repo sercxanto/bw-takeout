@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"bw-takeout/internal/vaultid"
+	"github.com/sercxanto/bw-takeout/internal/vaultid"
 )
 
 const (

@@ -5,12 +5,12 @@ import (
 	"strconv"
 	"strings"
 
-	"bw-takeout/internal/bwcli"
-	"bw-takeout/internal/collect"
-	"bw-takeout/internal/profile"
-	"bw-takeout/internal/publish"
-	"bw-takeout/internal/run"
-	"bw-takeout/internal/verify"
+	"github.com/sercxanto/bw-takeout/internal/bwcli"
+	"github.com/sercxanto/bw-takeout/internal/collect"
+	"github.com/sercxanto/bw-takeout/internal/profile"
+	"github.com/sercxanto/bw-takeout/internal/publish"
+	"github.com/sercxanto/bw-takeout/internal/run"
+	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
 // Exit statuses of a backup (design D7). 0, 1, 2 and 3 mean the same as

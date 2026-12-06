@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"bw-takeout/internal/bwcli/bwclitest"
+	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
 )
 
 // interruptAtPrompt waits until the fake has written its prompt, sends

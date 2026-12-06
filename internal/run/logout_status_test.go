@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"bw-takeout/internal/bwcli"
-	"bw-takeout/internal/bwcli/bwclitest"
-	ct "bw-takeout/internal/capture/capturetest"
-	"bw-takeout/internal/run"
+	"github.com/sercxanto/bw-takeout/internal/bwcli"
+	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
+	ct "github.com/sercxanto/bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/run"
 )
 
 // The tests of this file belong to the change logout-when-logged-out: a

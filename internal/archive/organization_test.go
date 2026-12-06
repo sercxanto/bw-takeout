@@ -10,9 +10,9 @@ import (
 
 	"filippo.io/age"
 
-	"bw-takeout/internal/archive"
-	"bw-takeout/internal/archive/archivetest"
-	"bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/archive"
+	"github.com/sercxanto/bw-takeout/internal/archive/archivetest"
+	"github.com/sercxanto/bw-takeout/internal/capture/capturetest"
 )
 
 // Tests of the organization documents (design D7 of the change

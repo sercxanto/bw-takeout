@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"testing"
 
-	"bw-takeout/internal/capture"
-	ct "bw-takeout/internal/capture/capturetest"
-	"bw-takeout/internal/verify"
+	"github.com/sercxanto/bw-takeout/internal/capture"
+	ct "github.com/sercxanto/bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
 // run verifies a fixture, with its reference inventory when withReference

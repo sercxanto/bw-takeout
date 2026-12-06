@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
-	"bw-takeout/internal/archive"
-	"bw-takeout/internal/bwcli"
-	"bw-takeout/internal/capture"
-	ct "bw-takeout/internal/capture/capturetest"
-	"bw-takeout/internal/collect"
-	"bw-takeout/internal/manifest"
-	"bw-takeout/internal/verify"
+	"github.com/sercxanto/bw-takeout/internal/archive"
+	"github.com/sercxanto/bw-takeout/internal/bwcli"
+	"github.com/sercxanto/bw-takeout/internal/capture"
+	ct "github.com/sercxanto/bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/collect"
+	"github.com/sercxanto/bw-takeout/internal/manifest"
+	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
 // The status the unit tests accept: unlocked, 40 milliseconds after the

@@ -187,7 +187,7 @@ func Build(dir string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("go command not found: %w", err)
 	}
-	cmd := exec.Command(goCmd, "build", "-o", abs, "bw-takeout/internal/bwcli/fakebw")
+	cmd := exec.Command(goCmd, "build", "-o", abs, "github.com/sercxanto/bw-takeout/internal/bwcli/fakebw")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("building the fake bw: %w\n%s", err, out)
 	}

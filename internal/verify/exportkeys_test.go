@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"bw-takeout/internal/capture"
-	ct "bw-takeout/internal/capture/capturetest"
-	"bw-takeout/internal/verify"
+	"github.com/sercxanto/bw-takeout/internal/capture"
+	ct "github.com/sercxanto/bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
 // The tests of this file cover the requirements "Export keys unknown to

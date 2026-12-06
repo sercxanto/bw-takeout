@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"bw-takeout/internal/bwcli/bwclitest"
+	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
 )
 
 var notLoggedIn = bwclitest.Behavior{Exit: 1, Stderr: "You are not logged in.\n"}

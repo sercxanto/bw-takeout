@@ -16,7 +16,7 @@ import (
 	"fmt"
 	"time"
 
-	"bw-takeout/internal/vaultid"
+	"github.com/sercxanto/bw-takeout/internal/vaultid"
 )
 
 // FormatName is the fixed value of the format key.

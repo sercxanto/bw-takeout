@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"bw-takeout/internal/bwcli/bwclitest"
-	"bw-takeout/internal/profile"
+	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
+	"github.com/sercxanto/bw-takeout/internal/profile"
 )
 
 var fakePath string

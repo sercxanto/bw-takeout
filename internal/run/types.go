@@ -6,13 +6,13 @@ import (
 	"os"
 	"time"
 
-	"bw-takeout/internal/bwcli"
-	"bw-takeout/internal/capture"
-	"bw-takeout/internal/crashdump"
-	"bw-takeout/internal/manifest"
-	"bw-takeout/internal/profile"
-	"bw-takeout/internal/publish"
-	"bw-takeout/internal/verify"
+	"github.com/sercxanto/bw-takeout/internal/bwcli"
+	"github.com/sercxanto/bw-takeout/internal/capture"
+	"github.com/sercxanto/bw-takeout/internal/crashdump"
+	"github.com/sercxanto/bw-takeout/internal/manifest"
+	"github.com/sercxanto/bw-takeout/internal/profile"
+	"github.com/sercxanto/bw-takeout/internal/publish"
+	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
 // DefaultLogoutLimit bounds the logout in teardown (design D5, maintainer

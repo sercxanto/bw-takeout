@@ -3,9 +3,9 @@ package run
 import (
 	"time"
 
-	"bw-takeout/internal/bwcli"
+	"github.com/sercxanto/bw-takeout/internal/bwcli"
 
-	"bw-takeout/internal/collect"
+	"github.com/sercxanto/bw-takeout/internal/collect"
 )
 
 // SetSnapshotHook lets the tests of package run_test see the snapshot of a

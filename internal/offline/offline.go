@@ -25,10 +25,10 @@ import (
 
 	"filippo.io/age"
 
-	"bw-takeout/internal/archive"
-	"bw-takeout/internal/manifest"
-	"bw-takeout/internal/printable"
-	"bw-takeout/internal/publish"
+	"github.com/sercxanto/bw-takeout/internal/archive"
+	"github.com/sercxanto/bw-takeout/internal/manifest"
+	"github.com/sercxanto/bw-takeout/internal/printable"
+	"github.com/sercxanto/bw-takeout/internal/publish"
 )
 
 // Exit statuses (design D10 of archive-generation).

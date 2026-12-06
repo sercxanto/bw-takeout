@@ -9,14 +9,14 @@ import (
 	"slices"
 	"testing"
 
-	"bw-takeout/internal/archive"
-	"bw-takeout/internal/bwcli/bwclitest"
-	ct "bw-takeout/internal/capture/capturetest"
-	"bw-takeout/internal/collect"
-	"bw-takeout/internal/manifest"
-	"bw-takeout/internal/publish"
-	"bw-takeout/internal/run"
-	"bw-takeout/internal/verify"
+	"github.com/sercxanto/bw-takeout/internal/archive"
+	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
+	ct "github.com/sercxanto/bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/collect"
+	"github.com/sercxanto/bw-takeout/internal/manifest"
+	"github.com/sercxanto/bw-takeout/internal/publish"
+	"github.com/sercxanto/bw-takeout/internal/run"
+	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
 // An intact run from the checks to a published generation that the archive

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"bw-takeout/internal/bwcli"
-	"bw-takeout/internal/collect"
+	"github.com/sercxanto/bw-takeout/internal/bwcli"
+	"github.com/sercxanto/bw-takeout/internal/collect"
 )
 
 // Method names of the in-memory vault, as recorded in its calls.

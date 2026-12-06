@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"io"
 
-	"bw-takeout/internal/vaultid"
+	"github.com/sercxanto/bw-takeout/internal/vaultid"
 )
 
 // Organization is one entry of bw list organizations (design D9 of the

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"bw-takeout/internal/archive/archivetest"
-	"bw-takeout/internal/bwcli/bwclitest"
+	"github.com/sercxanto/bw-takeout/internal/archive/archivetest"
+	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
 )
 
 // sandbox is the environment of a backup command run: a program search

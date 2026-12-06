@@ -14,8 +14,8 @@ import (
 
 	"filippo.io/age"
 
-	"bw-takeout/internal/archive"
-	"bw-takeout/internal/publish"
+	"github.com/sercxanto/bw-takeout/internal/archive"
+	"github.com/sercxanto/bw-takeout/internal/publish"
 )
 
 // seededServer starts a server, registers an account and seeds it.

@@ -5,12 +5,12 @@ import (
 	"strings"
 	"testing"
 
-	"bw-takeout/internal/archive"
-	"bw-takeout/internal/bwcli/bwclitest"
-	ct "bw-takeout/internal/capture/capturetest"
-	"bw-takeout/internal/publish"
-	"bw-takeout/internal/report"
-	"bw-takeout/internal/run"
+	"github.com/sercxanto/bw-takeout/internal/archive"
+	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
+	ct "github.com/sercxanto/bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/publish"
+	"github.com/sercxanto/bw-takeout/internal/report"
+	"github.com/sercxanto/bw-takeout/internal/run"
 )
 
 // Runs with chosen organizations (the backup-run delta of the change
