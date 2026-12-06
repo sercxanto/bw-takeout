@@ -1,6 +1,6 @@
 {
   "dependencies": {
     "@bitwarden/cli": "2026.11.1",
-    "@fission-ai/openspec": "2.0.0"
+    "@fission-ai/openspec": "2.3.0"
   }
 }
