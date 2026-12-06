@@ -1038,6 +1038,12 @@ The workflows ran on [pull request 8](https://github.com/sercxanto/bw-takeout/pu
 
 Evidence level: mock on three platforms for the regular suite, automated end-to-end against Vaultwarden 1.37.4 on Linux amd64 for `internal/e2e`.
 
+## CI Run of 6 December 2026, reuse-cli-profile
+
+The workflows ran on [pull request 17](https://github.com/sercxanto/bw-takeout/pull/17) of the branch `reuse-cli-profile` at commit `3e6a645`, the commit of the code of the change with the fixes of both review rounds. [Checks](https://github.com/sercxanto/bw-takeout/actions/runs/47688397553) passed. In [CI](https://github.com/sercxanto/bw-takeout/actions/runs/47688397509) the test matrix passed on `ubuntu-24.04`, `macos-26` and `windows-2025`. This is the first run of the profile lock on macOS (`flock`) and Windows (`LockFileEx`): the lock tests with a second lock in the same process and in a child process, a lock held by a killed child and the locks of two servers passed on all three systems, as did `profile.TestDefaultLocationOnMacOS` and `profile.TestDefaultLocationOnWindows`. On macOS the checks of a reused profile, `profile.TestReusedProfileIsReadableByTheOwnerOnly` and `profile.TestReusedProfileWithAForeignEntry`, passed; on Windows they are skipped as expected. The [run of `vaultwarden.yml`](#vaultwarden-ci-run-of-6-december-2026-reuse-cli-profile) on the same commit is recorded above.
+
+Evidence level: mock on three platforms for the regular suite, automated end-to-end against Vaultwarden 1.37.4 on Linux amd64 for `internal/e2e`.
+
 ## CI Run of 19 November 2026, memory-hardening
 
 The workflows ran on [pull request 4](https://github.com/sercxanto/bw-takeout/pull/4) of the branch `memory-hardening`. At the commit `d606198` [Checks](https://github.com/sercxanto/bw-takeout/actions/runs/44612109126) passed, and in [CI](https://github.com/sercxanto/bw-takeout/actions/runs/44612109122) the test matrix passed on `ubuntu-24.04`, `macos-26` and `windows-2025`. The skip report passed on each runner. The maintainer checked the test output of the macOS and the Windows job:
