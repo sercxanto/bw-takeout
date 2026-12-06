@@ -60,13 +60,30 @@ The run SHALL NOT create anything in the target before the forced sync, the fres
 - **AND** the target holds exactly the entries it held before the run
 
 ### Requirement: Logout after every login attempt
-Once the login was started, teardown SHALL call the logout, also when the login failed, because `bw` can be logged in although its session key was refused. Teardown SHALL remove the profile on every path of the run, including failures, a failed verdict and interrupts.
+Once the login was started, teardown SHALL call the logout, also when the login failed, because `bw` can be logged in although its session key was refused. A logout whose failure has the class not logged in SHALL count as not needed, because `bw` reported that no account was logged in. Teardown SHALL remove the profile on every path of the run, including failures, a failed verdict and interrupts.
 
 #### Scenario: Login refused
 - **WHEN** the login ends with an output that is not a session key
 - **THEN** the logout is called
 - **AND** the profile directory no longer exists
 - **AND** the run ends with the status for no generation
+
+#### Scenario: Login refused by the server
+- **WHEN** the login exits with code 1, the logout exits with code 1 and the status afterwards reports unauthenticated
+- **THEN** the logout is called once
+- **AND** the logout counts as not needed because `bw` reported no login
+- **AND** the profile directory no longer exists
+- **AND** the run ends with the status for no generation
+
+#### Scenario: bw logged itself out during the run
+- **WHEN** the login succeeded, a later command fails, `bw` is no longer logged in, the logout exits with code 1 and the status afterwards reports unauthenticated
+- **THEN** the logout counts as not needed because `bw` reported no login
+- **AND** the profile directory no longer exists
+
+#### Scenario: Logout refused while bw stays logged in
+- **WHEN** the logout exits with code 1 and the status afterwards reports locked
+- **THEN** the logout counts as failed with the class locked
+- **AND** the profile directory no longer exists
 
 #### Scenario: Failure before the login
 - **WHEN** the version query fails
@@ -173,6 +190,12 @@ The report SHALL name the published generation by its path, or state that none w
 - **WHEN** the run ends because the plaintext export of a chosen organization failed
 - **THEN** the report names the phase, the operation, its class and the organization ID
 
+#### Scenario: Logout without a login
+- **WHEN** the logout counts as not needed because `bw` reported no login
+- **THEN** the report line of the logout states that it was not needed because `bw` reported no login, with its duration
+- **AND** the report line does not state that the logout failed
+- **AND** it differs from the line of a run that started no login
+
 ### Requirement: Report holds no vault content and no bw text
 The report SHALL NOT contain item names, user names, passwords, notes, field values, key material, attachment file names, organization names, the session key or text that `bw` wrote, except the identifier-shaped key names that capture-verification "Reported key paths hold no content" allows in a key path. Characters that are not printable SHALL be replaced in every value it prints. The prompts of `bw` during the login reach the terminal directly and are not part of the report.
 
@@ -194,10 +217,14 @@ The report SHALL NOT contain item names, user names, passwords, notes, field val
 - **AND** no sentinel appears in the report on standard output or in the messages of the run on standard error
 
 ### Requirement: Exit status of a backup
-The exit status SHALL be 0 for a published generation with a verified capture and a complete teardown, 3 for a published generation with an unverified capture and a complete teardown, and 4 for a published generation whose logout was not successful or whose profile was not removed. It SHALL be 1 when no generation is published, and 2 for a usage error.
+The exit status SHALL be 0 for a published generation with a verified capture and a complete teardown, 3 for a published generation with an unverified capture and a complete teardown, and 4 for a published generation whose logout was not successful or whose profile was not removed. A logout that counts as not needed SHALL count as successful. It SHALL be 1 when no generation is published, and 2 for a usage error.
 
 #### Scenario: Verified backup
 - **WHEN** the capture is verified, the generation is published, the logout succeeds and the profile is removed
+- **THEN** the exit status is 0
+
+#### Scenario: Verified backup, bw reported no login at the logout
+- **WHEN** the capture is verified, the generation is published, the logout counts as not needed because `bw` reported no login, and the profile is removed
 - **THEN** the exit status is 0
 
 #### Scenario: Unverified backup
