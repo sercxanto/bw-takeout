@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"bw-takeout/internal/bwcli/bwclitest"
+	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
 )
 
 // The npm layout reaches bw.js through a symbolic link. The hash covers the

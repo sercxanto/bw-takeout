@@ -9,16 +9,16 @@ import (
 	"testing"
 	"time"
 
-	"bw-takeout/internal/bwcli"
-	"bw-takeout/internal/capture"
-	"bw-takeout/internal/collect"
-	"bw-takeout/internal/crashdump"
-	"bw-takeout/internal/manifest"
-	"bw-takeout/internal/profile"
-	"bw-takeout/internal/publish"
-	"bw-takeout/internal/report"
-	"bw-takeout/internal/run"
-	"bw-takeout/internal/verify"
+	"github.com/sercxanto/bw-takeout/internal/bwcli"
+	"github.com/sercxanto/bw-takeout/internal/capture"
+	"github.com/sercxanto/bw-takeout/internal/collect"
+	"github.com/sercxanto/bw-takeout/internal/crashdump"
+	"github.com/sercxanto/bw-takeout/internal/manifest"
+	"github.com/sercxanto/bw-takeout/internal/profile"
+	"github.com/sercxanto/bw-takeout/internal/publish"
+	"github.com/sercxanto/bw-takeout/internal/report"
+	"github.com/sercxanto/bw-takeout/internal/run"
+	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
 const (

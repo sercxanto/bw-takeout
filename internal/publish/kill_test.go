@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"bw-takeout/internal/archive"
-	"bw-takeout/internal/archive/archivetest"
-	"bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/archive"
+	"github.com/sercxanto/bw-takeout/internal/archive/archivetest"
+	"github.com/sercxanto/bw-takeout/internal/capture/capturetest"
 )
 
 const (

@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"bw-takeout/internal/archive"
-	"bw-takeout/internal/bwcli"
-	"bw-takeout/internal/capture"
-	"bw-takeout/internal/manifest"
+	"github.com/sercxanto/bw-takeout/internal/archive"
+	"github.com/sercxanto/bw-takeout/internal/bwcli"
+	"github.com/sercxanto/bw-takeout/internal/capture"
+	"github.com/sercxanto/bw-takeout/internal/manifest"
 )
 
 // Snapshot is the first phase of a collection: the four documents and the

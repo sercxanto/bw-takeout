@@ -11,12 +11,12 @@ import (
 	"strings"
 	"testing"
 
-	"bw-takeout/internal/bwcli"
-	"bw-takeout/internal/bwcli/bwclitest"
-	ct "bw-takeout/internal/capture/capturetest"
-	"bw-takeout/internal/crashdump"
-	"bw-takeout/internal/report"
-	"bw-takeout/internal/run"
+	"github.com/sercxanto/bw-takeout/internal/bwcli"
+	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
+	ct "github.com/sercxanto/bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/crashdump"
+	"github.com/sercxanto/bw-takeout/internal/report"
+	"github.com/sercxanto/bw-takeout/internal/run"
 )
 
 // The crash dump tests of the change memory-hardening (design D6). The

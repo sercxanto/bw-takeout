@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"bw-takeout/internal/capture"
+	"github.com/sercxanto/bw-takeout/internal/capture"
 )
 
 // Every variant differs from the intact fixture in the places it declares

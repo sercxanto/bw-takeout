@@ -21,10 +21,10 @@ import (
 
 	"filippo.io/age"
 
-	"bw-takeout/internal/archive"
-	"bw-takeout/internal/archive/archivetest"
-	"bw-takeout/internal/capture/capturetest"
-	"bw-takeout/internal/verify"
+	"github.com/sercxanto/bw-takeout/internal/archive"
+	"github.com/sercxanto/bw-takeout/internal/archive/archivetest"
+	"github.com/sercxanto/bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
 var testNow = time.Date(2026, 11, 14, 17, 0, 0, 0, time.UTC)

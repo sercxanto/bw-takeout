@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"bw-takeout/internal/bwcli"
+	"github.com/sercxanto/bw-takeout/internal/bwcli"
 )
 
 // Vault is what the collection needs from a logged-in client. The methods

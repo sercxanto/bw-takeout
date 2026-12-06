@@ -20,11 +20,11 @@ import (
 	"os/signal"
 	"strings"
 
-	"bw-takeout/internal/bwcli"
-	"bw-takeout/internal/offline"
-	"bw-takeout/internal/report"
-	"bw-takeout/internal/run"
-	"bw-takeout/internal/vaultid"
+	"github.com/sercxanto/bw-takeout/internal/bwcli"
+	"github.com/sercxanto/bw-takeout/internal/offline"
+	"github.com/sercxanto/bw-takeout/internal/report"
+	"github.com/sercxanto/bw-takeout/internal/run"
+	"github.com/sercxanto/bw-takeout/internal/vaultid"
 )
 
 // Exit statuses (design D10 of archive-generation, D7 of

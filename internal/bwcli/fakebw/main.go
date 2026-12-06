@@ -79,7 +79,7 @@ import (
 	"strings"
 	"time"
 
-	"bw-takeout/internal/bwcli/bwclitest"
+	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
 )
 
 func main() {

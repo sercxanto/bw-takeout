@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"bw-takeout/internal/capture"
-	ct "bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/capture"
+	ct "github.com/sercxanto/bw-takeout/internal/capture/capturetest"
 )
 
 // The tests of this file cover tasks 3.1 to 3.4 of the change

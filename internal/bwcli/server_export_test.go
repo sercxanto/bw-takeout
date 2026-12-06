@@ -3,7 +3,7 @@ package bwcli_test
 import (
 	"testing"
 
-	"bw-takeout/internal/bwcli"
+	"github.com/sercxanto/bw-takeout/internal/bwcli"
 )
 
 func TestValidServerAddressExported(t *testing.T) {

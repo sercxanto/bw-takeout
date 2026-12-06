@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"bw-takeout/internal/bwcli"
-	"bw-takeout/internal/bwcli/bwclitest"
-	"bw-takeout/internal/capture"
-	ct "bw-takeout/internal/capture/capturetest"
-	"bw-takeout/internal/collect"
-	"bw-takeout/internal/publish"
+	"github.com/sercxanto/bw-takeout/internal/bwcli"
+	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
+	"github.com/sercxanto/bw-takeout/internal/capture"
+	ct "github.com/sercxanto/bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/collect"
+	"github.com/sercxanto/bw-takeout/internal/publish"
 )
 
 // Tests of the chosen organizations against the fake bw (designs D2, D3,

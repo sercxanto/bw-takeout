@@ -18,8 +18,8 @@ import (
 
 	"filippo.io/age"
 
-	"bw-takeout/internal/manifest"
-	"bw-takeout/internal/vaultid"
+	"github.com/sercxanto/bw-takeout/internal/manifest"
+	"github.com/sercxanto/bw-takeout/internal/vaultid"
 )
 
 // Fixed entry names of the layout (design D2).

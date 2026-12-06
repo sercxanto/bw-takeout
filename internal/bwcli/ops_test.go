@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"bw-takeout/internal/bwcli/bwclitest"
+	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
 )
 
 const testServer = "https://localhost:8087"

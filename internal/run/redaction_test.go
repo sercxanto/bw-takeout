@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"bw-takeout/internal/bwcli/bwclitest"
-	ct "bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
+	ct "github.com/sercxanto/bw-takeout/internal/capture/capturetest"
 )
 
 // leaks returns every secret value that appears in the two output streams

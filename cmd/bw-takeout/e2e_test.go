@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"bw-takeout/internal/archive"
-	"bw-takeout/internal/archive/archivetest"
-	"bw-takeout/internal/capture"
-	"bw-takeout/internal/capture/capturetest"
-	"bw-takeout/internal/manifest"
-	"bw-takeout/internal/publish"
-	"bw-takeout/internal/verify"
+	"github.com/sercxanto/bw-takeout/internal/archive"
+	"github.com/sercxanto/bw-takeout/internal/archive/archivetest"
+	"github.com/sercxanto/bw-takeout/internal/capture"
+	"github.com/sercxanto/bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/manifest"
+	"github.com/sercxanto/bw-takeout/internal/publish"
+	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
 // backup runs the whole chain the later backup command will run: parse the

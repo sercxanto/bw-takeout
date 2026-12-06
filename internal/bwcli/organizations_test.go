@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"bw-takeout/internal/bwcli/bwclitest"
+	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
 )
 
 const (

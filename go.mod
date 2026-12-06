@@ -1,4 +1,4 @@
-module bw-takeout
+module github.com/sercxanto/bw-takeout
 
 go 1.27.3
 

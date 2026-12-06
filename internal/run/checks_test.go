@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"bw-takeout/internal/archive"
-	ct "bw-takeout/internal/capture/capturetest"
-	"bw-takeout/internal/run"
+	"github.com/sercxanto/bw-takeout/internal/archive"
+	ct "github.com/sercxanto/bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/run"
 )
 
 // wantCheckFailure checks a run that ended in the checks before the first

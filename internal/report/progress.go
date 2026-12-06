@@ -18,11 +18,11 @@ import (
 	"sync"
 	"time"
 
-	"bw-takeout/internal/capture"
-	"bw-takeout/internal/crashdump"
-	"bw-takeout/internal/manifest"
-	"bw-takeout/internal/printable"
-	"bw-takeout/internal/run"
+	"github.com/sercxanto/bw-takeout/internal/capture"
+	"github.com/sercxanto/bw-takeout/internal/crashdump"
+	"github.com/sercxanto/bw-takeout/internal/manifest"
+	"github.com/sercxanto/bw-takeout/internal/printable"
+	"github.com/sercxanto/bw-takeout/internal/run"
 )
 
 // Writer implements run.Progress and writes the final report. It is safe

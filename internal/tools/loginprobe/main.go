@@ -31,8 +31,8 @@ import (
 	"strings"
 	"time"
 
-	"bw-takeout/internal/bwcli"
-	"bw-takeout/internal/profile"
+	"github.com/sercxanto/bw-takeout/internal/bwcli"
+	"github.com/sercxanto/bw-takeout/internal/profile"
 )
 
 func main() {
