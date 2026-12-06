@@ -76,6 +76,25 @@ go build -o .local/bin/bw-takeout ./cmd/bw-takeout
 
 The command has two subcommands, the interactive backup of one account and the offline check of a backup generation, described in [usage](../user/usage.md). A backup needs a server with an account; the [manual backup exercise](testing.md#manual-backup-exercise) sets up a local Vaultwarden instance. `.local/` is ignored by git. A synthetic generation to try it on can be left by an opt-in test, see [testing](testing.md#archive-and-publishing-tests).
 
+### Installing an unreleased commit on another machine
+
+To try a branch on a machine without a checkout, install the command from GitHub with Go, at present Go 1.27.3 or later, as `go.mod` names it:
+
+```sh
+go install github.com/sercxanto/bw-takeout/cmd/bw-takeout@<commit-hash>
+```
+
+Go puts the binary into `$(go env GOBIN)`, or `$(go env GOPATH)/bin` when `GOBIN` is empty. A branch name works in place of the hash, but right after a push the Go module proxy may still resolve it to an older commit; the hash is unambiguous. The binary records the module version, a pseudo-version such as `v0.0.0-20261206153350-d506a90a90df` that ends in the commit, and writes it into the manifest as the tool version; `go version -m <binary>` shows it. A build from a checkout records `(devel)` instead.
+
+With mise, which then also provides Go, the same works through its Go backend:
+
+```sh
+mise use -g go@1.27.3
+mise use -g go:github.com/sercxanto/bw-takeout/cmd/bw-takeout@<commit-hash>
+```
+
+mise keeps each version in a directory named after the given string. With a branch name it does not notice later commits on that branch; `mise install --force` fetches again. If mise reports that resolving the version list timed out, set `MISE_FETCH_REMOTE_VERSIONS_TIMEOUT=60s` and repeat. Either way, the command still needs the `bw` version of `.devcontainer/package.json`, installed separately, see [ADR 0007](../decisions/0007-bw-versions.md). Tested on Linux with Go 1.27.3 and mise 2026.12.3.
+
 ## OpenSpec setup
 
 OpenSpec was initialized with `openspec init --tools claude,agents`. The generated skills are checked in. Further clients can be connected as needed following the [official CLI reference](https://github.com/Fission-AI/OpenSpec/blob/v2.3.0/docs/cli.md).
