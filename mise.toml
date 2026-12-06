@@ -1,0 +1,53 @@
+min_version = "2026.12.3"
+
+[settings]
+# go.mod names the exact Go release, so it stays the only place for it.
+idiomatic_version_file_enable_tools = ["go"]
+lockfile = true
+lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "windows-x64"]
+
+[tools]
+node = "24"
+age = "1.3.2"
+
+[env]
+# bw and openspec come from .devcontainer/package-lock.json through the task setup.
+_.path = [".devcontainer/node_modules/.bin"]
+
+[tasks.setup]
+description = "Install bw and openspec from the lockfile of .devcontainer"
+run = "npm ci --no-audit --no-fund --prefix .devcontainer"
+
+[tasks.build]
+description = "Build the command into .local/bin"
+run = "go build -o .local/bin/bw-takeout ./cmd/bw-takeout"
+
+[tasks.fmt]
+description = "Fail when a Go file is not formatted"
+run = "go run ./internal/tools/repocheck fmt"
+
+[tasks.vet]
+description = "Vet all packages, also the Vaultwarden tests behind their build tag"
+run = ["go vet ./...", "go vet -tags vaultwarden ./..."]
+
+[tasks.lint]
+description = "Formatting, vet, module tidiness and the key-material search"
+depends = ["fmt", "vet"]
+run = ["go mod tidy -diff", "go run ./internal/tools/repocheck keys"]
+
+[tasks.test]
+description = "Run the tests with the skip report"
+run = "go test -count=1 -json ./... | go run ./internal/tools/skipreport"
+
+[tasks.race]
+description = "Run the tests with the race detector"
+env = { CGO_ENABLED = "1" }
+run = "go test -count=1 -race ./..."
+
+[tasks.vaultwarden]
+description = "Run the end-to-end tests against Vaultwarden (Linux only, needs network)"
+run = "go test -count=1 -tags vaultwarden -v ./internal/e2e/"
+
+[tasks.check]
+description = "Everything a change needs before review"
+depends = ["lint", "test", "race"]
