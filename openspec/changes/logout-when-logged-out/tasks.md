@@ -26,7 +26,7 @@ Model Sonnet, effort high. The code change is small and fully designed, but it s
 
 - [x] 4.1 In `internal/e2e/login_failure_test.go`, require the `Logout:` line to start with `not needed, bw reported no login` in both login failure scenarios, replacing the check that it is not `not needed, no login was started`. Update the description of the two scenarios in `docs/development/testing.md`. Verify: `go vet -tags vaultwarden ./internal/e2e/` passes.
 - [x] 4.2 Run `go test -count=1 -tags vaultwarden -v ./internal/e2e/` in the dev container. Verify: all tests pass, and the `Logout:` lines of both login failure scenarios read `not needed, bw reported no login`. If either reads `failed`, record the class and stop for a maintainer decision (design, Risks).
-- [ ] 4.3 Ask the maintainer to start `vaultwarden.yml` on the commit of this change and record the run in `docs/development/testing.md` with the commit, the duration and the `Logout:` lines. Verify: the record names a passing run.
+- [x] 4.3 Ask the maintainer to start `vaultwarden.yml` on the commit of this change and record the run in `docs/development/testing.md` with the commit, the duration and the `Logout:` lines. Verify: the record names a passing run.
 
 ## 5. Roadmap and checks
 

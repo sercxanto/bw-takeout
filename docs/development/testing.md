@@ -874,7 +874,17 @@ In the dev container on Linux aarch64 with Go 1.27.3, `bw` 2026.11.1 (npm layout
 
 This is the observation that the [code notes of 6 December 2026](../research/bw-cli-code-notes-2026-12-06.md) left open: after a login that the server refused, `bw logout` exits with code 1, and `bw status` without a session key reports unauthenticated, so the client classifies the logout as not logged in. The class `exit` of the earlier runs ("Logout: failed (exit)", runs of 21 and 24 November 2026) is gone because of the status query, not because of a change in `bw`.
 
-Not run here: Linux amd64, which the run of the workflow `vaultwarden.yml` on the commit of this change covers; that run is not recorded yet (task 4.3 of the change), macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
+Not run here: Linux amd64, which the [run of the workflow `vaultwarden.yml`](#vaultwarden-ci-run-of-6-december-2026-logout-when-logged-out) on the commit of this change covers, macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
+
+### Vaultwarden CI Run of 6 December 2026, logout-when-logged-out
+
+The maintainer let the workflow `vaultwarden.yml` run by hand on the branch `logout-when-logged-out`, on the commit `08f6b06` (run 47661385212, ubuntu-24.04, Linux amd64, Go 1.27.3, `bw` 2026.11.1 with the SHA-256 of `bw.js` `5fdd56c7497a68ef3ec782f709df6409eae9167e5babdd65747cf02e394068d3`). The run succeeded in 2 minutes 25 seconds, and all 38 tests of `internal/e2e` passed. The commit holds the code of the change and its review fixes.
+
+- Wrong master password: `Logout:      not needed, bw reported no login (1 s)`.
+- Wrong two-step code: `Logout:      not needed, bw reported no login (1 s)`.
+- The intact, tampered and organization backups ended with `Logout:      ok` after 0.6 to 1.3 seconds.
+
+This confirms on Linux amd64 the observation of the [local run](#vaultwarden-test-run-of-6-december-2026-logout-when-logged-out): after a login that the server refused, `bw` refuses the logout and reports unauthenticated. Not run: macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
 
 ## Skip Report
 
