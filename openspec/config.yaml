@@ -13,6 +13,7 @@ rules:
   tasks:
     - Plan affected user and developer documentation as well as concrete failure-case tests.
     - Plan an ADR only if the ADR criteria are met.
+    - Plan a manual task only when no automated test and no earlier research can answer its question, and state what it adds. Write it as numbered steps with the exact commands, what to look at and what to record (CONTRIBUTING.md).
     - Start tasks.md with a section "Recommended apply setup" without checkboxes that names a model and an effort level for the apply session, with a one-sentence reason based on the size and risk of the tasks. Repeat the recommendation when presenting the finished artifacts.
 operations:
   apply:

@@ -44,7 +44,8 @@ Backs up one account interactively. The login and its two-step code are
 typed at the terminal.
 
 Flags:
-  --server <https-url>      HTTPS address of the server (required)
+  --server <https-url>      HTTPS address of the server (required); for
+                            Bitwarden Cloud (US) https://vault.bitwarden.com
   --target <dir>            existing directory for the generation (required)
   --recipients-file <file>  age recipients, one per line (required)
   --bw <path>               bw executable (default: bw on the search path)

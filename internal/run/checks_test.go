@@ -21,8 +21,8 @@ func wantCheckFailure(t *testing.T, e *env, o *run.Outcome, want error) {
 	if o.Published != nil {
 		t.Errorf("published %v", o.Published)
 	}
-	if o.ProfileCreated || o.Logout.Result != "" {
-		t.Errorf("profile created %v, logout %q", o.ProfileCreated, o.Logout.Result)
+	if o.ProfileOpened || o.Logout.Result != "" {
+		t.Errorf("profile created %v, logout %q", o.ProfileOpened, o.Logout.Result)
 	}
 	e.wantNoProcessNoProfile()
 	if names := e.targetEntries(); len(names) != 0 && e.cfg.Target == e.target {

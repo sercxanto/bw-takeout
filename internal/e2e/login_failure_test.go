@@ -38,7 +38,7 @@ const loginRefusedLogout = "not needed, bw reported no login"
 // The logout line must say that bw reported no login: after a refused login
 // bw holds no access token, so it refuses the logout and the status is
 // unauthenticated.
-func wantLoginRefused(t *testing.T, r *backupRun, a *account) {
+func wantLoginRefused(t *testing.T, s *vaultServer, r *backupRun, a *account) {
 	t.Helper()
 	failed, _ := r.reportLine("Failed:")
 	logout, _ := r.reportLine("Logout:")
@@ -56,8 +56,10 @@ func wantLoginRefused(t *testing.T, r *backupRun, a *account) {
 	if !strings.HasPrefix(logout, loginRefusedLogout) {
 		t.Errorf("logout line %q, want one that starts with %q", logout, loginRefusedLogout)
 	}
-	if p, _ := r.reportLine("Profile:"); p != "removed" {
-		t.Errorf("profile line %q, want removed", p)
+	// The logout counts as not needed, so the profile is kept (change
+	// reuse-cli-profile).
+	if p := lastReportLine(r.Report, "Profile:"); p != "kept" {
+		t.Errorf("profile line %q, want kept", p)
 	}
 	entries, err := os.ReadDir(r.Target)
 	if err != nil {
@@ -66,7 +68,7 @@ func wantLoginRefused(t *testing.T, r *backupRun, a *account) {
 	if len(entries) != 0 {
 		t.Errorf("the target holds %d entries, want none", len(entries))
 	}
-	r.wantEmptyProfileLocation(t)
+	r.wantKeptProfile(t, s)
 }
 
 // TestWrongPasswordFailsLogin types a wrong master password. bw must not
@@ -83,7 +85,7 @@ func TestWrongPasswordFailsLogin(t *testing.T) {
 	if got, want := promptNames(r.Prompts), "Email address, Master password"; got != want {
 		t.Errorf("bw showed the prompts %q, want %q", got, want)
 	}
-	wantLoginRefused(t, r, a)
+	wantLoginRefused(t, s, r, a)
 }
 
 // wrongCode returns a code that is wrong by construction (design D5): the
@@ -116,5 +118,5 @@ func TestWrongTwoStepCodeFailsLogin(t *testing.T) {
 	if got, want := promptNames(r.Prompts), "Email address, Master password, "+codePrompt; got != want {
 		t.Errorf("bw showed the prompts %q, want %q in this order", got, want)
 	}
-	wantLoginRefused(t, r, a)
+	wantLoginRefused(t, s, r, a)
 }

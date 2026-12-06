@@ -95,7 +95,7 @@ func TestIntactVaultIsVerified(t *testing.T) {
 		t.Errorf("the plaintext export holds %d passkeys, want the seeded one", len(got.passkeys))
 	}
 	r.wantNoUnknownExportKeys(t)
-	r.wantEmptyProfileLocation(t)
+	r.wantKeptProfile(t, s)
 }
 
 // TestTamperedPasskeyFails is the tampered scenario of design D8: the
@@ -144,7 +144,7 @@ func TestTamperedPasskeyFails(t *testing.T) {
 	if len(entries) != 0 {
 		t.Errorf("the target holds %d entries, want none", len(entries))
 	}
-	r.wantEmptyProfileLocation(t)
+	r.wantKeptProfile(t, s)
 }
 
 // generationContent is what the scenario reads from a generation: the

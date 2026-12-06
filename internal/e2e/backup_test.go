@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"filippo.io/age"
+
+	"github.com/sercxanto/bw-takeout/internal/profile"
 )
 
 // backupLimit bounds one backup under the pseudo-terminal (design D6).
@@ -26,7 +28,8 @@ type backupRun struct {
 	Report   string   // standard output, which holds no vault content
 	Prompts  []string // names of the prompts bw showed
 	Target   string
-	Cache    string // XDG_CACHE_HOME of the run
+	Cache    string // XDG_CACHE_HOME of the run, the former profile location
+	State    string // XDG_STATE_HOME of the run, which holds the kept profile
 	Identity string // age identity file, mode 0600
 	Duration time.Duration
 }
@@ -35,7 +38,8 @@ type backupRun struct {
 // answers at the prompts of bw (design D6), by default the address and the
 // password of the account (design D3). The age identity is
 // generated for the run, and the profile location is isolated under a
-// temporary XDG_CACHE_HOME.
+// temporary XDG_STATE_HOME, the former one under a temporary
+// XDG_CACHE_HOME.
 func runBackup(t *testing.T, s *vaultServer, a *account, answers map[string]answerFunc) *backupRun {
 	t.Helper()
 	return runBackupLimit(t, s, a, answers, backupLimit)
@@ -51,14 +55,28 @@ func runBackupLimit(t *testing.T, s *vaultServer, a *account, answers map[string
 // extra flags, such as --organization.
 func runBackupWith(t *testing.T, s *vaultServer, a *account, answers map[string]answerFunc, limit time.Duration, bw string, extra ...string) *backupRun {
 	t.Helper()
+	return runBackupIn(t, s, a, answers, limit, bw, "", extra...)
+}
+
+// runBackupIn is runBackupWith with a given XDG_STATE_HOME, so that a
+// later run finds the profile an earlier one kept. An empty state takes a
+// new temporary directory.
+func runBackupIn(t *testing.T, s *vaultServer, a *account, answers map[string]answerFunc, limit time.Duration, bw, state string, extra ...string) *backupRun {
+	t.Helper()
 	root := t.TempDir()
 	r := &backupRun{
 		Target:   filepath.Join(root, "target"),
 		Cache:    filepath.Join(root, "cache"),
+		State:    state,
 		Identity: filepath.Join(root, "identity.txt"),
 	}
+	dirs := []string{r.Target, r.Cache}
+	if r.State == "" {
+		r.State = filepath.Join(root, "state")
+		dirs = append(dirs, r.State)
+	}
 	home := filepath.Join(root, "home")
-	for _, d := range []string{r.Target, r.Cache, home} {
+	for _, d := range append(dirs, home) {
 		if err := os.Mkdir(d, 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -87,6 +105,7 @@ func runBackupWith(t *testing.T, s *vaultServer, a *account, answers map[string]
 		"PATH=" + os.Getenv("PATH"),
 		"HOME=" + home,
 		"XDG_CACHE_HOME=" + r.Cache,
+		"XDG_STATE_HOME=" + r.State,
 	}
 	if answers == nil {
 		answers = map[string]answerFunc{
@@ -135,6 +154,19 @@ func (r *backupRun) reportLine(label string) (string, bool) {
 	return "", false
 }
 
+// lastReportLine returns the value of the last line of the report with
+// the given label, or "". The report has two lines "Profile:", the state
+// before the login and the end.
+func lastReportLine(report, label string) string {
+	var last string
+	for _, l := range strings.Split(report, "\n") {
+		if v, ok := strings.CutPrefix(l, label); ok {
+			last = strings.TrimSpace(v)
+		}
+	}
+	return last
+}
+
 // decryptionErrorCount returns the count of the finding
 // "unverified document_decryption_errors" for the personal document, and
 // whether the report holds it (design D3 of the change bw-version-2026-11).
@@ -166,29 +198,46 @@ func (r *backupRun) wantNoUnknownExportKeys(t *testing.T) {
 	}
 }
 
-// wantEmptyProfileLocation checks that the profile location under the
-// temporary XDG_CACHE_HOME of the run exists and is empty.
-func (r *backupRun) wantEmptyProfileLocation(t *testing.T) {
+// wantKeptProfile checks that the profile location under the temporary
+// XDG_STATE_HOME of the run holds exactly the kept profile of the server
+// and its lock file, and that nothing was created in the former location
+// under the temporary XDG_CACHE_HOME (change reuse-cli-profile).
+func (r *backupRun) wantKeptProfile(t *testing.T, s *vaultServer) {
 	t.Helper()
-	if err := profileLocationError(r.Cache); err != nil {
+	if err := profileLocationError(r.State, r.Cache, s.URL); err != nil {
 		t.Error(err)
 	}
 }
 
-// profileLocationError checks the profile location under cache. The run
-// creates the location and leaves it in place, so a missing location means
-// that the run did not use the isolated one (review of 21 November 2026,
-// R2).
-func profileLocationError(cache string) error {
-	entries, err := os.ReadDir(filepath.Join(cache, "bw-takeout", "profiles"))
+// profileLocationError checks the profile location under state and the
+// former one under cache. The run creates the location and leaves it in
+// place, so a missing location means that the run did not use the
+// isolated one (review of 21 November 2026, R2).
+func profileLocationError(state, cache, server string) error {
+	name, err := profile.Name(server)
+	if err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(filepath.Join(state, "bw-takeout", "profiles"))
 	if errors.Is(err, os.ErrNotExist) {
-		return errors.New("the run did not use the profile location under the temporary XDG_CACHE_HOME")
+		return errors.New("the run did not use the profile location under the temporary XDG_STATE_HOME")
 	}
 	if err != nil {
 		return err
 	}
-	if len(entries) != 0 {
-		return fmt.Errorf("the profile location holds %d entries", len(entries))
+	want := map[string]bool{name: true, name + profile.LockSuffix: false}
+	for _, e := range entries {
+		isDir, ok := want[e.Name()]
+		if !ok || isDir != e.IsDir() {
+			return fmt.Errorf("the profile location holds the unexpected entry %q", e.Name())
+		}
+		delete(want, e.Name())
+	}
+	if len(want) != 0 {
+		return fmt.Errorf("the profile location lacks the kept profile %s or its lock file", name)
+	}
+	if _, err := os.Lstat(filepath.Join(cache, "bw-takeout")); !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("the run created bw-takeout under the temporary XDG_CACHE_HOME (%v)", err)
 	}
 	return nil
 }

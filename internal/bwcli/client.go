@@ -70,6 +70,13 @@ type Config struct {
 	DataDir string
 	// WorkDir is the empty working directory of every bw process.
 	WorkDir string
+	// KeptServer is set when the data directory was kept from an earlier
+	// run. It is the server address of the run. Version then no longer
+	// confirms on its own that bw uses the data directory, because
+	// data.json existed before the query: ConfirmKeptProfile must also
+	// find this server in the status (design D6 of the change
+	// reuse-cli-profile).
+	KeptServer string
 	// CAFile is an optional absolute path of an additional certificate
 	// authority file. It is given to bw in NODE_EXTRA_CA_CERTS.
 	CAFile string
@@ -92,8 +99,11 @@ type Client struct {
 	cfg     Config
 	session []byte
 	// profileUsed records that Version found data.json in the data
-	// directory. The login does not start without it.
+	// directory and, for a kept data directory, that ConfirmKeptProfile
+	// found the server of the run. The login does not start without it.
 	profileUsed bool
+	// dataFound records that Version found data.json.
+	dataFound bool
 }
 
 // New checks the configuration and returns a client. It starts no process.

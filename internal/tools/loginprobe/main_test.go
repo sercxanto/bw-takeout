@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
-	"github.com/sercxanto/bw-takeout/internal/profile"
 )
 
 var fakePath string
@@ -52,14 +52,23 @@ func statusDoc(state string) bwclitest.Behavior {
 
 // probeWith runs the tool against the fake with the scenario and returns
 // its exit status and everything it wrote.
-func probeWith(t *testing.T, s bwclitest.Scenario) (int, string, *profile.Profile) {
+func probeWith(t *testing.T, s bwclitest.Scenario) (int, string, *probeProfile) {
 	t.Helper()
 	loc := filepath.Join(t.TempDir(), "profiles")
-	var created *profile.Profile
-	newProfile := func() (*profile.Profile, error) {
-		p, err := (&profile.Creator{Location: loc}).Create()
+	if err := os.Mkdir(loc, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	var created *probeProfile
+	newProfile := func() (*probeProfile, error) {
+		dir, err := os.MkdirTemp(loc, "probe-")
 		if err != nil {
 			return nil, err
+		}
+		p := &probeProfile{Path: dir, DataDir: filepath.Join(dir, "data"), WorkDir: filepath.Join(dir, "work")}
+		for _, d := range []string{p.DataDir, p.WorkDir} {
+			if err := os.Mkdir(d, 0o700); err != nil {
+				return nil, err
+			}
 		}
 		created = p
 		return p, bwclitest.WriteScenario(p.DataDir, s)
@@ -193,5 +202,26 @@ func TestUsage(t *testing.T) {
 	var out bytes.Buffer
 	if code := run(nil, &out, &out, deps{}); code != 2 {
 		t.Errorf("exit status %d", code)
+	}
+}
+
+func TestNewProbeProfile(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	p, err := newProbeProfile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(p.Path)
+	for _, d := range []string{p.Path, p.DataDir, p.WorkDir} {
+		fi, err := os.Stat(d)
+		if err != nil || !fi.IsDir() {
+			t.Fatalf("%s: %v", d, err)
+		}
+		if runtime.GOOS != "windows" && fi.Mode().Perm() != 0o700 {
+			t.Errorf("%s has mode %v", d, fi.Mode().Perm())
+		}
+	}
+	if p.DataDir == p.WorkDir || filepath.Dir(p.DataDir) != p.Path || filepath.Dir(p.WorkDir) != p.Path {
+		t.Errorf("got %+v", p)
 	}
 }

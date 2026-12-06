@@ -427,3 +427,158 @@ func TestFakeBehaviorWithoutASessionKey(t *testing.T) {
 		t.Errorf("without a session key: %d %q", r.exit, r.stdout)
 	}
 }
+
+// starter starts the fake in a fixed data and working directory, as the
+// runs of a kept profile do.
+func starter(t *testing.T, data, work string) func(session bool, args ...string) (int, string) {
+	return func(session bool, args ...string) (int, string) {
+		t.Helper()
+		cmd := exec.Command(fakePath, args...)
+		cmd.Dir = work
+		cmd.Env = []string{"BITWARDENCLI_APPDATA_DIR=" + data, "BW_NOINTERACTION=true"}
+		if session {
+			cmd.Env = append(cmd.Env, "BW_SESSION=x")
+		}
+		if runtime.GOOS == "windows" {
+			cmd.Env = append(cmd.Env, "SystemRoot="+os.Getenv("SystemRoot"))
+		}
+		cmd.Stdin = strings.NewReader("")
+		var stdout bytes.Buffer
+		cmd.Stdout = &stdout
+		_ = cmd.Run()
+		return cmd.ProcessState.ExitCode(), stdout.String()
+	}
+}
+
+const (
+	keptUnauthenticated = `{"serverUrl":"https://vault.example.test","status":"unauthenticated"}`
+	keptLocked          = `{"serverUrl":"https://vault.example.test","status":"locked"}`
+	keptUnlocked        = `{"serverUrl":"https://vault.example.test","status":"unlocked"}`
+)
+
+// keptScenario answers the status by the login state, as bw does for a
+// kept profile.
+func keptScenario(version string) bwclitest.Scenario {
+	return bwclitest.Scenario{Commands: map[string]bwclitest.Behavior{
+		"--version": {Stdout: version + "\n"},
+		"login":     {Stdout: "key"},
+		"logout":    {Stdout: "You have logged out.\n"},
+		"status": {Stdout: keptUnlocked,
+			NoSession: &bwclitest.Behavior{Stdout: keptLocked},
+			LoggedOut: &bwclitest.Behavior{Stdout: keptUnauthenticated}},
+	}}
+}
+
+// A second run in the same data directory sees the login state the first
+// left, logged in or logged out, takes the scenario written for it, and
+// finds data.json as it was.
+func TestFakeKeepsTheLoginStateAcrossRuns(t *testing.T) {
+	data, work := t.TempDir(), t.TempDir()
+	dataFile := filepath.Join(data, bwclitest.DataFile)
+	if err := os.WriteFile(dataFile, []byte(`{"appId":"kept"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.Stat(dataFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := starter(t, data, work)
+
+	// First run: logged out before the login, logged in after it, logged
+	// out after the logout.
+	if err := bwclitest.WriteScenario(data, keptScenario("2026.11.1")); err != nil {
+		t.Fatal(err)
+	}
+	steps := []struct {
+		session bool
+		args    []string
+		want    string
+	}{
+		{false, []string{"--version"}, "2026.11.1\n"},
+		{false, []string{"status"}, keptUnauthenticated},
+		{false, []string{"login", "--raw"}, "key"},
+		{true, []string{"status"}, keptUnlocked},
+		{false, []string{"status"}, keptLocked},
+		{true, []string{"logout"}, "You have logged out.\n"},
+		{false, []string{"status"}, keptUnauthenticated},
+	}
+	for _, s := range steps {
+		if code, out := start(s.session, s.args...); code != 0 || out != s.want {
+			t.Fatalf("first run, %v: %d %q, want %q", s.args, code, out, s.want)
+		}
+	}
+
+	// Second run with a new scenario: still logged out.
+	if err := bwclitest.WriteScenario(data, keptScenario("2026.12.0")); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := start(false, "--version"); code != 0 || out != "2026.12.0\n" {
+		t.Fatalf("second run takes the old scenario: %d %q", code, out)
+	}
+	if code, out := start(false, "status"); code != 0 || out != keptUnauthenticated {
+		t.Fatalf("second run before the login: %d %q", code, out)
+	}
+	// The second run is killed after its login.
+	if code, _ := start(false, "login", "--raw"); code != 0 {
+		t.Fatal("login failed")
+	}
+
+	// Third run: the profile is still logged in, and bw reports it locked
+	// without the session key.
+	if err := bwclitest.WriteScenario(data, keptScenario("2026.12.0")); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := start(false, "status"); code != 0 || out != keptLocked {
+		t.Fatalf("third run before the login: %d %q", code, out)
+	}
+	// A failed logout keeps the login.
+	failing := keptScenario("2026.12.0")
+	failing.Commands["logout"] = bwclitest.Behavior{Exit: 1}
+	if err := bwclitest.WriteScenario(data, failing); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := start(false, "logout"); code != 1 {
+		t.Fatalf("failing logout exit code %d", code)
+	}
+	if _, out := start(false, "status"); out != keptLocked {
+		t.Fatalf("status after a failed logout: %q", out)
+	}
+
+	after, err := os.Stat(dataFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(dataFile); string(b) != `{"appId":"kept"}` || !os.SameFile(before, after) {
+		t.Errorf("data.json recreated or changed: %q", b)
+	}
+}
+
+// A login that the server refused records no login, and a later login
+// ends the state of a LogOut behavior.
+func TestFakeLoginStateAfterARefusedLogin(t *testing.T) {
+	data, work := t.TempDir(), t.TempDir()
+	start := starter(t, data, work)
+	s := keptScenario("2026.11.1")
+	s.Commands["login"] = bwclitest.Behavior{Exit: 1}
+	if err := bwclitest.WriteScenario(data, s); err != nil {
+		t.Fatal(err)
+	}
+	start(false, "login", "--raw")
+	if _, out := start(false, "status"); out != keptUnauthenticated {
+		t.Fatalf("status after a refused login: %q", out)
+	}
+	s.Commands["login"] = bwclitest.Behavior{Stdout: "key"}
+	s.Commands["list"] = bwclitest.Behavior{Exit: 1, LogOut: true}
+	if err := bwclitest.WriteScenario(data, s); err != nil {
+		t.Fatal(err)
+	}
+	start(false, "login", "--raw")
+	start(true, "list", "items")
+	if _, out := start(true, "status"); out != bwclitest.StatusUnauthenticated {
+		t.Fatalf("status after LogOut: %q", out)
+	}
+	start(false, "login", "--raw")
+	if _, out := start(true, "status"); out != keptUnlocked {
+		t.Fatalf("status after a new login: %q", out)
+	}
+}

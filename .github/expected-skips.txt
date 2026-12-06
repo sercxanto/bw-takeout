@@ -22,5 +22,7 @@ windows github.com/sercxanto/bw-takeout/internal/run       TestBWInheritsTheLimi
 windows github.com/sercxanto/bw-takeout/internal/run       TestLimitSetBeforeTheFirstBWProcess     # Windows has no core file size limit, crashdump.Limit changes nothing there
 windows github.com/sercxanto/bw-takeout/internal/publish   TestPermissionsOnLinux                  # Windows has no POSIX permissions, access control lists are a non-goal
 windows github.com/sercxanto/bw-takeout/internal/profile   TestPermissionsOnLinuxAndMacOS          # Windows has no POSIX permissions, access control lists are a non-goal
+windows github.com/sercxanto/bw-takeout/internal/profile   TestReusedProfileIsReadableByTheOwnerOnly # Windows has no POSIX permissions, access control lists are a non-goal
+windows github.com/sercxanto/bw-takeout/internal/profile   TestReusedProfileWithAForeignEntry      # Windows has no POSIX owners, access control lists are a non-goal
 windows github.com/sercxanto/bw-takeout/cmd/bw-takeout     TestSystemWithoutBW                     # the empty search path is tested on Unix only
 windows github.com/sercxanto/bw-takeout/internal/offline   TestPartialGenerationByAnotherPath      # needs symbolic links, which an unprivileged Windows user may not create

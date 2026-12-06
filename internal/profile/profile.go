@@ -1,18 +1,17 @@
-// Package profile holds the CLI data directory of a run. Each run gets a
-// fresh profile directory under the profile location of this project, with
-// one directory for the CLI data and one empty working directory for bw
-// processes. Teardown removes the profile also when the logout fails.
-// Profiles of other runs are listed as leftovers and never touched. See the
-// design of the change bw-process-adapter, decision D9, and the
-// specification bw-profile.
+// Package profile holds the CLI profile of a run: the kept profile of the
+// server, with one directory for the CLI data and one empty working
+// directory for bw processes. A run opens the profile of its server under
+// an exclusive lock, creates it when it is missing, keeps it after a
+// logout that left bw logged out and removes it otherwise. Profile
+// directories of earlier versions, one per run, are listed as leftovers and
+// never touched. See the design of the change reuse-cli-profile, decisions
+// D2 to D8, and the specification bw-profile.
 //
 // The package knows nothing about bw. It receives the logout as a function
 // and never reads the content of a profile.
 package profile
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -20,39 +19,67 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
+	"sync"
 	"time"
 )
 
-// Names inside the profile location.
+// Names inside a profile and the profile location.
 const (
-	// NamePrefix starts every profile name.
+	// NamePrefix starts the name of a profile of the per-run form of
+	// earlier versions.
 	NamePrefix = "profile-"
 	// DataDirName is the directory for the CLI data inside a profile.
 	DataDirName = "data"
 	// WorkDirName is the working directory of bw processes inside a
 	// profile.
 	WorkDirName = "work"
-	timeLayout  = "20060102T150405Z"
+	// LockSuffix ends the name of the lock file beside a profile
+	// directory.
+	LockSuffix = ".lock"
+	timeLayout = "20060102T150405Z"
 )
 
 // dirMode is the mode of the location, the profile and its subdirectories.
 const dirMode fs.FileMode = 0o700
 
-// maxAttempts bounds how often a new random part is drawn on a collision.
-const maxAttempts = 16
-
-var namePattern = regexp.MustCompile(`^` + NamePrefix + `(\d{8}T\d{6}Z)-[0-9a-f]{8}$`)
+var perRunPattern = regexp.MustCompile(`^` + NamePrefix + `(\d{8}T\d{6}Z)-[0-9a-f]{8}$`)
 
 // Errors of the package.
 var (
-	ErrNoFreeName = errors.New("no free profile name found")
+	// ErrInUse is returned by Open when another run holds the lock of
+	// the profile.
+	ErrInUse = errors.New("another run is using the profile of this server")
+	// ErrReplaced is returned by Replace for a profile that was replaced
+	// once already in this run.
+	ErrReplaced = errors.New("the profile was replaced once already")
+	// ErrForeignEntry is returned by Open for a kept profile that holds an
+	// entry that is not the user's own: owned by another user, a link,
+	// or a file with a second hard link. The run then ends before bw.
+	ErrForeignEntry = errors.New("profile entry not owned by this user alone")
+	// ErrReleased is returned for a profile whose lock was released.
+	ErrReleased = errors.New("the profile is no longer locked by this run")
+	errLocked   = errors.New("locked")
 )
 
-// ParseName returns the creation time in a profile name. ok is false for a
-// name that is not a profile name.
+// InUseError is the error of Open for a profile that another run holds.
+// It names the server the run was given.
+type InUseError struct {
+	Server string
+}
+
+func (e *InUseError) Error() string {
+	return "another run is using the profile of server " + e.Server
+}
+
+// Is makes errors.Is(err, ErrInUse) true.
+func (e *InUseError) Is(target error) bool { return target == ErrInUse }
+
+// ParseName returns the creation time in the name of a profile of the
+// per-run form. ok is false for any other name.
 func ParseName(name string) (created time.Time, ok bool) {
-	m := namePattern.FindStringSubmatch(name)
+	m := perRunPattern.FindStringSubmatch(name)
 	if m == nil {
 		return time.Time{}, false
 	}
@@ -63,53 +90,106 @@ func ParseName(name string) (created time.Time, ok bool) {
 	return t, true
 }
 
-// DefaultLocation returns bw-takeout/profiles under the user cache
-// directory of the system.
-func DefaultLocation() (string, error) {
+// FormerLocation returns bw-takeout/profiles under the user cache
+// directory of the system, where earlier versions created one profile per
+// run.
+func FormerLocation() (string, error) {
 	dir, err := os.UserCacheDir()
 	if err != nil {
-		return "", fmt.Errorf("profile location: %w", err)
+		return "", fmt.Errorf("former profile location: %w", err)
 	}
 	return filepath.Join(dir, "bw-takeout", "profiles"), nil
 }
 
-// Creator creates profiles and lists leftovers. The zero value uses the
-// default location, the system clock and the system random source.
-type Creator struct {
-	// Location is the directory that holds the profiles. Empty takes
-	// DefaultLocation.
+// Store opens the kept profiles of servers and lists leftovers. The zero
+// value uses the default locations and the system clock.
+type Store struct {
+	// Location is the directory that holds the kept profiles. Empty
+	// takes DefaultLocation.
 	Location string
-	// Now returns the creation time. Tests force collisions with it.
+	// FormerLocation is the directory in which earlier versions created
+	// one profile per run. Empty takes the function FormerLocation.
+	FormerLocation string
+	// Now returns the time against which the age of a leftover is
+	// measured. Nil takes time.Now.
 	Now func() time.Time
-	// Rand supplies the random part of names.
-	Rand io.Reader
+	// RemoveAll removes a profile directory. Nil takes os.RemoveAll.
+	// Tests keep what the fake bw recorded with it.
+	RemoveAll func(path string) error
+	// Created is called after a profile directory was created, new or as
+	// a replacement, while the lock is held. Nil does nothing. Tests write
+	// the scenario of the fake bw with it. An error ends Open or Replace.
+	Created func(p *Profile) error
 
-	// removeAll replaces os.RemoveAll in tests.
-	removeAll func(path string) error
+	// chmod replaces os.Chmod in the tests of this package.
+	chmod func(name string, mode fs.FileMode) error
 }
 
-func (c *Creator) now() time.Time {
-	if c.Now != nil {
-		return c.Now()
+func (s *Store) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
 	}
 	return time.Now()
 }
 
-func (c *Creator) rand() io.Reader {
-	if c.Rand != nil {
-		return c.Rand
+func (s *Store) location() (string, error) {
+	loc := s.Location
+	if loc == "" {
+		var err error
+		if loc, err = DefaultLocation(); err != nil {
+			return "", err
+		}
 	}
-	return rand.Reader
+	abs, err := filepath.Abs(loc)
+	if err != nil {
+		return "", fmt.Errorf("profile location: %w", err)
+	}
+	return abs, nil
 }
 
-func (c *Creator) location() (string, error) {
-	if c.Location != "" {
-		return c.Location, nil
+func (s *Store) formerLocation() (string, error) {
+	loc := s.FormerLocation
+	if loc == "" {
+		var err error
+		if loc, err = FormerLocation(); err != nil {
+			return "", err
+		}
 	}
-	return DefaultLocation()
+	abs, err := filepath.Abs(loc)
+	if err != nil {
+		return "", fmt.Errorf("former profile location: %w", err)
+	}
+	return abs, nil
 }
 
-// Profile is the profile directory of one run.
+// State says how a run came to its profile.
+type State string
+
+// The states of a profile before the login (design D9).
+const (
+	// StateNew: the run created the profile.
+	StateNew State = "new"
+	// StateReused: the run uses the profile an earlier run kept.
+	StateReused State = "reused"
+	// StateReplaced: the run removed the kept profile and created a new
+	// one with the same name.
+	StateReplaced State = "replaced"
+)
+
+// Reason says why a kept profile was replaced (design D8).
+type Reason string
+
+// The reasons of a replacement.
+const (
+	ReasonIncomplete    Reason = "the profile directory was incomplete"
+	ReasonWorkDir       Reason = "the working directory was not empty"
+	ReasonVersion       Reason = "the version query failed with it"
+	ReasonStatus        Reason = "the status query failed with it"
+	ReasonStillLoggedIn Reason = "it stayed logged in after the logout"
+)
+
+// Profile is the profile of the server of one run. It holds the lock of
+// the profile until Teardown or Release.
 type Profile struct {
 	// Name is the name of the profile directory.
 	Name string
@@ -119,65 +199,184 @@ type Profile struct {
 	DataDir string
 	// WorkDir is the empty working directory of bw processes.
 	WorkDir string
-	// Created is the time in the name.
-	Created time.Time
+	// LockPath is the absolute path of the lock file beside the profile
+	// directory.
+	LockPath string
+	// State is StateNew, StateReused or StateReplaced.
+	State State
+	// Reason is the reason of a replacement.
+	Reason Reason
 
-	removeAll func(path string) error
+	store *Store
+	mu    sync.Mutex
+	lock  *os.File
+	// removeFailed is set when a removal of the replacement failed. The
+	// directory is then in an unknown state and is not kept.
+	removeFailed bool
 }
 
-// Create creates the profile location if it is missing and a new profile
-// inside it with an empty data directory and an empty working directory,
-// each with mode 0700. A name that exists is never used: the profile
-// directory is created with a call that fails on an existing name, and
-// another random part is drawn on a collision.
-func (c *Creator) Create() (*Profile, error) {
-	loc, err := c.location()
+// Open takes the lock of the profile of server and opens the profile
+// (design D4 and D8). It creates the profile location when it is missing,
+// with mode 0700. A missing profile is created with an empty data
+// directory and an empty working directory, each with mode 0700. A kept
+// profile keeps its data directory; one whose working directory is not
+// empty or that lacks one of its directories is replaced. A lock that
+// another run holds gives an *InUseError at once, before anything in the
+// profile is read or changed.
+func (s *Store) Open(server string) (*Profile, error) {
+	name, err := Name(server)
 	if err != nil {
 		return nil, err
 	}
-	loc, err = filepath.Abs(loc)
+	loc, err := s.location()
 	if err != nil {
-		return nil, fmt.Errorf("profile location: %w", err)
+		return nil, err
 	}
 	if err := os.MkdirAll(loc, dirMode); err != nil {
 		return nil, fmt.Errorf("create profile location: %w", err)
 	}
-	created := c.now().UTC().Truncate(time.Second)
-	for range maxAttempts {
-		var b [4]byte
-		if _, err := io.ReadFull(c.rand(), b[:]); err != nil {
-			return nil, fmt.Errorf("random part of profile name: %w", err)
-		}
-		name := NamePrefix + created.Format(timeLayout) + "-" + hex.EncodeToString(b[:])
-		path := filepath.Join(loc, name)
-		if err := os.Mkdir(path, dirMode); err != nil {
-			if errors.Is(err, fs.ErrExist) {
-				continue
-			}
-			return nil, fmt.Errorf("create profile: %w", err)
-		}
-		p := &Profile{
-			Name:      name,
-			Path:      path,
-			DataDir:   filepath.Join(path, DataDirName),
-			WorkDir:   filepath.Join(path, WorkDirName),
-			Created:   created,
-			removeAll: c.removeAll,
-		}
-		for _, dir := range []string{p.DataDir, p.WorkDir} {
-			if err := os.Mkdir(dir, dirMode); err != nil {
-				// The directory was created by this call and holds
-				// nothing but what it created, so it can be removed.
-				_ = os.RemoveAll(path)
-				return nil, fmt.Errorf("create profile: %w", err)
-			}
-		}
-		return p, nil
+	path := filepath.Join(loc, name)
+	p := &Profile{
+		Name:     name,
+		Path:     path,
+		DataDir:  filepath.Join(path, DataDirName),
+		WorkDir:  filepath.Join(path, WorkDirName),
+		LockPath: path + LockSuffix,
+		store:    s,
 	}
-	return nil, ErrNoFreeName
+	f, err := os.OpenFile(p.LockPath, os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("open profile lock: %w", err)
+	}
+	if err := tryLock(f); err != nil {
+		f.Close()
+		if errors.Is(err, errLocked) {
+			return nil, &InUseError{Server: server}
+		}
+		return nil, fmt.Errorf("lock profile: %w", err)
+	}
+	p.lock = f
+	if err := p.open(); err != nil {
+		p.Release()
+		return nil, err
+	}
+	return p, nil
 }
 
-// RemoveError reports a profile directory that teardown could not remove.
+func (p *Profile) open() error {
+	fi, err := os.Lstat(p.Path)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		p.State = StateNew
+		return p.create()
+	case err != nil:
+		return fmt.Errorf("open profile: %w", err)
+	case !fi.IsDir() || !isDir(p.DataDir) || !isDir(p.WorkDir):
+		p.State = StateReused
+		return p.Replace(ReasonIncomplete)
+	}
+	empty, err := emptyDir(p.WorkDir)
+	if err != nil {
+		return fmt.Errorf("open profile: %w", err)
+	}
+	p.State = StateReused
+	if !empty {
+		return p.Replace(ReasonWorkDir)
+	}
+	if err := checkOwned(p.Path); err != nil {
+		return err
+	}
+	return p.restrict()
+}
+
+// restrict sets a reused profile back to mode 0700 on systems with POSIX
+// permissions, because every login writes tokens into it and its mode may
+// have been widened since it was created (review of 6 December 2026,
+// finding S1). A mode that cannot be set ends the open with the path.
+func (p *Profile) restrict() error {
+	if runtime.GOOS == "windows" {
+		return nil
+	}
+	chmod := p.store.chmod
+	if chmod == nil {
+		chmod = os.Chmod
+	}
+	for _, dir := range []string{p.Path, p.DataDir, p.WorkDir} {
+		if err := chmod(dir, dirMode); err != nil {
+			return fmt.Errorf("set mode of profile %s: %w", dir, err)
+		}
+	}
+	return nil
+}
+
+// create creates the profile directory and its two directories. A profile
+// directory that this call created is removed again on a failure.
+func (p *Profile) create() error {
+	if err := os.Mkdir(p.Path, dirMode); err != nil {
+		return fmt.Errorf("create profile: %w", err)
+	}
+	for _, dir := range []string{p.DataDir, p.WorkDir} {
+		if err := os.Mkdir(dir, dirMode); err != nil {
+			_ = os.RemoveAll(p.Path)
+			return fmt.Errorf("create profile: %w", err)
+		}
+	}
+	if p.store.Created != nil {
+		if err := p.store.Created(p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Replace removes the profile directory with everything in it and creates
+// a new, empty one with the same name, while the lock is held (design D8).
+// The lock file stays. A profile is replaced at most once: a second call
+// returns ErrReplaced and changes nothing. A failed removal is a
+// *RemoveError that names the directory.
+func (p *Profile) Replace(reason Reason) error {
+	p.mu.Lock()
+	locked := p.lock != nil
+	p.mu.Unlock()
+	if !locked {
+		return ErrReleased
+	}
+	if p.State == StateReplaced {
+		return ErrReplaced
+	}
+	p.State, p.Reason = StateReplaced, reason
+	if err := p.remove(); err != nil {
+		p.removeFailed = true
+		return err
+	}
+	return p.create()
+}
+
+func (p *Profile) remove() error {
+	remove := p.store.RemoveAll
+	if remove == nil {
+		remove = os.RemoveAll
+	}
+	if err := remove(p.Path); err != nil {
+		return &RemoveError{Path: p.Path, Err: err}
+	}
+	return nil
+}
+
+// Release releases the lock of the profile. It is safe to call more than
+// once.
+func (p *Profile) Release() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.lock == nil {
+		return
+	}
+	_ = unlock(p.lock)
+	_ = p.lock.Close()
+	p.lock = nil
+}
+
+// RemoveError reports a profile directory that could not be removed.
 type RemoveError struct {
 	Path string
 	Err  error
@@ -189,25 +388,31 @@ func (e *RemoveError) Error() string {
 
 func (e *RemoveError) Unwrap() error { return e.Err }
 
-// Teardown calls logout if it is not nil, then removes the profile
-// directory with everything in it, also when the logout failed. The caller
-// passes nil when no login was attempted. Both errors are returned separately.
-// A removal error is a *RemoveError that names the directory.
-func (p *Profile) Teardown(logout func() error) (logoutErr, removeErr error) {
+// Teardown calls logout if it is not nil, keeps or removes the profile and
+// then releases the lock (design D7). The caller passes nil when no login
+// was started. logout reports whether bw is logged out afterwards: the
+// logout succeeded or bw reported that no login was left. The profile is
+// kept when logout is nil or reported true, and its working directory is
+// empty; otherwise it is removed with everything in it. A profile whose
+// replacement could not be removed is removed again and never kept. kept
+// reports the result. A removal error is a *RemoveError that names the
+// directory.
+func (p *Profile) Teardown(logout func() (loggedOut bool)) (kept bool, removeErr error) {
+	defer p.Release()
+	clean := true
 	if logout != nil {
-		logoutErr = logout()
+		clean = logout()
 	}
-	remove := p.removeAll
-	if remove == nil {
-		remove = os.RemoveAll
+	if clean && !p.removeFailed {
+		if empty, err := emptyDir(p.WorkDir); err == nil && empty {
+			return true, nil
+		}
 	}
-	if err := remove(p.Path); err != nil {
-		removeErr = &RemoveError{Path: p.Path, Err: err}
-	}
-	return logoutErr, removeErr
+	return false, p.remove()
 }
 
-// Leftover is the profile directory of another run.
+// Leftover is a profile directory of the per-run form of an earlier
+// version.
 type Leftover struct {
 	Name string
 	// Path is the absolute path of the directory.
@@ -216,43 +421,74 @@ type Leftover struct {
 	Age time.Duration
 }
 
-// Leftovers returns the profile directories in the location other than
-// own, sorted by name, with their age. own may be nil. Only directories
-// whose name has the form of a profile name are listed. A missing location
-// gives no leftovers. The listing reads only the directory entries and
-// changes nothing: a leftover of an ended run cannot be told from the
-// profile of a running one, so the caller must not remove it.
-func (c *Creator) Leftovers(own *Profile) ([]Leftover, error) {
-	loc, err := c.location()
-	if err != nil {
-		return nil, err
+// Leftovers returns the profile directories of the per-run form in the
+// profile location and in the former location, with their age, sorted by
+// name and then by path. Kept profiles, lock files and any other entry are
+// not listed. A missing location gives no leftovers. The listing reads only
+// the directory entries and changes nothing. An error names the location
+// that could not be listed; the leftovers of the other one are still
+// returned.
+func (s *Store) Leftovers() ([]Leftover, error) {
+	var locs []string
+	var errs []error
+	for _, f := range []func() (string, error){s.location, s.formerLocation} {
+		loc, err := f()
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if len(locs) == 1 && locs[0] == loc {
+			// On Windows the former location is the profile location.
+			continue
+		}
+		locs = append(locs, loc)
 	}
-	loc, err = filepath.Abs(loc)
-	if err != nil {
-		return nil, fmt.Errorf("profile location: %w", err)
-	}
-	entries, err := os.ReadDir(loc)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("list profile location: %w", err)
-	}
-	now := c.now()
+	now := s.now()
 	var out []Leftover
-	for _, e := range entries {
-		if !e.IsDir() {
+	for _, loc := range locs {
+		entries, err := os.ReadDir(loc)
+		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
-		if own != nil && filepath.Join(loc, e.Name()) == own.Path {
+		if err != nil {
+			errs = append(errs, fmt.Errorf("list profile location %s: %w", loc, err))
 			continue
 		}
-		created, ok := ParseName(e.Name())
-		if !ok {
-			continue
+		for _, e := range entries {
+			if !e.IsDir() {
+				continue
+			}
+			created, ok := ParseName(e.Name())
+			if !ok {
+				continue
+			}
+			out = append(out, Leftover{Name: e.Name(), Path: filepath.Join(loc, e.Name()), Age: now.Sub(created)})
 		}
-		out = append(out, Leftover{Name: e.Name(), Path: filepath.Join(loc, e.Name()), Age: now.Sub(created)})
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out, nil
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Name != out[j].Name {
+			return out[i].Name < out[j].Name
+		}
+		return out[i].Path < out[j].Path
+	})
+	return out, errors.Join(errs...)
+}
+
+func isDir(path string) bool {
+	fi, err := os.Lstat(path)
+	return err == nil && fi.IsDir()
+}
+
+// emptyDir reports whether the directory holds no entry.
+func emptyDir(path string) (bool, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+	_, err = f.Readdirnames(1)
+	if errors.Is(err, io.EOF) {
+		return true, nil
+	}
+	return false, err
 }

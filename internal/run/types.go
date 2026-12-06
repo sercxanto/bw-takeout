@@ -51,8 +51,9 @@ type Publisher interface {
 // D1). Interrupted is called from the goroutine that reads the signals, so
 // an implementation must be safe for concurrent use.
 type Progress interface {
-	// Setup is called once the version of bw was queried, also when the
-	// query failed.
+	// Setup is called once the profile is ready for the login: after the
+	// version query and, for a kept profile, its status and a logout of a
+	// login left behind. It is also called when one of these steps failed.
 	Setup(Setup)
 	// Leftovers is called after Setup.
 	Leftovers(Leftovers)
@@ -77,10 +78,14 @@ type Interrupt struct {
 
 // Deps are the parts of the environment a run uses. Tests replace them.
 type Deps struct {
-	// NewProfile creates the profile of the run.
-	NewProfile func() (*profile.Profile, error)
-	// Leftovers lists the profiles of other runs.
-	Leftovers func(own *profile.Profile) ([]profile.Leftover, error)
+	// OpenProfile opens the kept profile of the server under its lock and
+	// creates it when it is missing (design D4 of the change
+	// reuse-cli-profile). Nil takes the Open method of a zero
+	// profile.Store.
+	OpenProfile func(server string) (*profile.Profile, error)
+	// Leftovers lists the profiles of the per-run form of earlier
+	// versions. Nil takes the Leftovers method of a zero profile.Store.
+	Leftovers func() ([]profile.Leftover, error)
 	// Terminal, Stdin and Stderr are given to the login. Nil takes the
 	// defaults of bwcli.
 	Terminal      bwcli.Terminal
@@ -110,18 +115,22 @@ type Phase string
 
 // The phases of design D4.
 const (
-	PhaseChecks       Phase = "checks"
-	PhaseProfile      Phase = "profile"
-	PhaseVersion      Phase = "version"
-	PhaseServer       Phase = "server"
-	PhaseLogin        Phase = "login"
-	PhaseSnapshot     Phase = "snapshot"
-	PhaseBegin        Phase = "begin"
-	PhaseArchive      Phase = "archive"
-	PhaseAttachments  Phase = "attachments"
-	PhaseVerification Phase = "verification"
-	PhaseCommit       Phase = "commit"
-	PhaseTeardown     Phase = "teardown"
+	PhaseChecks  Phase = "checks"
+	PhaseProfile Phase = "profile"
+	PhaseVersion Phase = "version"
+	// PhaseProfileStatus is the status query of a kept profile and the
+	// logout of a login left behind (design D5 of the change
+	// reuse-cli-profile).
+	PhaseProfileStatus Phase = "profile_status"
+	PhaseServer        Phase = "server"
+	PhaseLogin         Phase = "login"
+	PhaseSnapshot      Phase = "snapshot"
+	PhaseBegin         Phase = "begin"
+	PhaseArchive       Phase = "archive"
+	PhaseAttachments   Phase = "attachments"
+	PhaseVerification  Phase = "verification"
+	PhaseCommit        Phase = "commit"
+	PhaseTeardown      Phase = "teardown"
 )
 
 // Errors of the checks before the first bw process (design D3). They
@@ -152,13 +161,32 @@ type Setup struct {
 	Organizations []string
 	// CrashDumps is the crash dump protection of the run.
 	CrashDumps crashdump.Protection
+	// Profile is the state of the profile before the login. Its Path is
+	// empty until the profile was opened.
+	Profile ProfileSetup
 }
 
-// Leftovers are the profiles of other runs and the partial generations in
-// the target. Neither is modified.
+// ProfileSetup is the state of the profile before the login (design D9 of
+// the change reuse-cli-profile).
+type ProfileSetup struct {
+	// Path is the absolute path of the profile directory.
+	Path string
+	// State is new, reused or replaced.
+	State profile.State
+	// Reason is the reason of a replacement.
+	Reason profile.Reason
+	// FoundLoggedIn is set when the kept profile was not unauthenticated
+	// before the login, and LoggedOutFirst when the logout before the
+	// login left it unauthenticated.
+	FoundLoggedIn, LoggedOutFirst bool
+}
+
+// Leftovers are the profiles of the per-run form of earlier versions and
+// the partial generations in the target. Neither is modified.
 type Leftovers struct {
 	Profiles []profile.Leftover
-	// ProfilesErr is set when the profile location could not be listed.
+	// ProfilesErr is set when a profile location could not be listed.
+	// Profiles still holds the leftovers of the other one.
 	ProfilesErr error
 	// Partials are named relative to Target.
 	Partials []publish.Leftover
@@ -234,16 +262,20 @@ type Outcome struct {
 	// InterruptedIn is the phase the first signal arrived in.
 	Interrupted   bool
 	InterruptedIn Phase
-	// ProfileCreated is set once the profile of the run exists.
-	ProfileCreated bool
-	Logout         Logout
-	// RemoveErr is a *profile.RemoveError when the profile could not be
-	// removed.
+	// ProfileOpened is set once the run holds the lock of its profile.
+	ProfileOpened bool
+	Logout        Logout
+	// ProfileKept is set when teardown kept the profile for the next run.
+	ProfileKept bool
+	// RemoveErr is a *profile.RemoveError when the profile had to be
+	// removed and could not be.
 	RemoveErr error
 }
 
 // TeardownComplete reports whether the logout was not needed, succeeded or
-// found that bw held no login, and the profile was removed (design D7).
+// found that bw held no login, and the profile was kept or removed without
+// an error (design D7 of the changes interactive-backup-run and
+// reuse-cli-profile).
 func (o *Outcome) TeardownComplete() bool {
 	switch o.Logout.Result {
 	case LogoutNotNeeded, LogoutOK, LogoutNotLoggedIn:

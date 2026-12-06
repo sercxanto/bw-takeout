@@ -46,19 +46,35 @@ The login prints a session key that unlocks the vault for later `bw` commands. I
 
 Only a fixed list of environment variables is passed to `bw`. Variables such as `BW_CLEANEXIT` or `NODE_OPTIONS` in your own environment have no effect on the commands this program starts.
 
-## The CLI Profile of a Run
+## The CLI Profile of a Server
 
-Each run uses its own CLI profile, a new directory that is separate from your own `bw` profile. It is created under the user cache directory with mode 0700 on Linux and macOS:
+The program keeps one CLI profile per server, separate from your own `bw` profile. The first run against a server creates it, and later runs against the same server use it again, so that the server lists one device for this program instead of one per run. Addresses that differ only in the case of the host, a trailing slash or the port 443 use the same profile. Several accounts on one server share the profile, and each account sees one device. The profiles live in a directory for lasting application state, not in a cache, because a cache cleaner that removed a profile would cost a new device entry:
 
 | System | Location |
 |---|---|
-| Linux | `$XDG_CACHE_HOME/bw-takeout/profiles`, by default `~/.cache/bw-takeout/profiles` |
-| macOS | `~/Library/Caches/bw-takeout/profiles` |
+| Linux | `$XDG_STATE_HOME/bw-takeout/profiles` when `XDG_STATE_HOME` is an absolute path, by default `~/.local/state/bw-takeout/profiles` |
+| macOS | `~/Library/Application Support/bw-takeout/profiles` |
 | Windows | `%LocalAppData%\bw-takeout\profiles` |
 
-Each profile is a directory `profile-<time>-<random>` with a data directory and an empty working directory. The data directory holds the file `bw` keeps: a device ID and the server configuration from the first start, and after a login the access tokens and the encrypted vault cache. At the end of a run the program logs out and removes the whole profile, also when the logout fails. In a manual exercise against Vaultwarden, the data file still held 12 account entries after `bw logout`. Whether they still hold values was not examined, so treat a profile as sensitive until it is removed.
+The location and each profile are created with mode 0700 on Linux and macOS, and a run that reuses a profile sets the profile and its two directories back to 0700 before it starts `bw`; a run that cannot ends before `bw` and names the path. Before that, the run requires that everything in a reused profile belongs to you and is a directory or a regular file without a second hard link. Otherwise another user could have placed a file there while the mode was wider, and `bw` would write the tokens of the login into it. Such a run ends before `bw` with the path of the entry; remove the profile by hand after you have checked it. On Windows no access control lists are set. Each profile is a directory `<host>-<hash>`, such as `vault.example.org-3f9a0c1b2d4e5f60`, with a data directory and an empty working directory. Beside it lies a lock file `<host>-<hash>.lock`, which is empty and stays.
 
-On Windows no access control lists are set for the profile.
+**What stays on disk between runs.** Every run logs out at its end. After a logout that succeeded, or that `bw` refused because no login was left, the profile is kept. A logged-out profile was measured on Vaultwarden 1.37.4 and on Bitwarden Cloud with `bw` 2026.11.1 ([Cloud spike, addendum](../research/bitwarden-cloud-spike-2026-12-06.md#addendum-of-the-same-day-reusing-one-profile)): it holds the device ID, the server configuration and address, the state version, the account ID of each account that used it with an empty address, and two vault timeout settings. It holds no access or refresh token, no key material and no vault cache. None of these values unlocks anything. The measurement covered successful runs of a personal vault; whether `bw logout` clears the same entries after a refused login, a run with organizations or another version of `bw` was not measured.
+
+**After a logout that did not succeed.** When the logout failed, was stopped at its limit or was skipped by a second Ctrl-C, the program removes the whole profile, as the tokens may still be in it. The next run against that server creates a new profile, and the server lists a new device. The report says so.
+
+**Backups of your home directory.** The state directory is not a cache, so backup tools that skip caches, such as Time Machine with `~/Library/Caches` or many Linux home backups with `~/.cache`, usually copy it. A logged-out profile holds nothing that unlocks the vault. During a run, and after a killed run until the next one, the profile holds the access and refresh token and the encrypted vault cache, so a backup taken at that moment can contain them. Whether `bw logout` revokes the refresh token on the server is not known. Exclude the profile location from your backups if you back up your home directory while a backup runs. This program sets no exclusion marker.
+
+**One run per server at a time.** A run holds an exclusive lock on the lock file of its profile from before the first `bw` process until its end. A second run against the same server does not wait: it ends at once with no generation, before it starts `bw`, and the report says `Failed:      profile: another run is using the profile of server <address>`. The system releases the lock when a run ends, also when it is killed, so a lock is never left behind. A run killed with SIGKILL, which cannot be caught, cannot stop its `bw` processes: a long command such as an export or an attachment download can go on in the profile after the lock is free, and a run started in that time could use the profile at the same time. Wait until no `bw` process of the killed run is left before you start the next run. Whether the lock works across machines on a network file system was not tested.
+
+**A run that was killed.** A run killed after its login leaves its profile logged in, with the access tokens and the encrypted vault cache on disk, until the next run against that server. That run finds the profile logged in, says so in the report and logs it out before its own login. If the profile stays logged in, the run removes it and continues with a new profile. Remove the profile by hand if you do not run against that server again.
+
+**A profile that `bw` cannot use** is replaced: when `bw --version` or `bw status` fails with it, when its status names no server, or when a file was left in its working directory, such as a core file. The report names the reason and that the server will list a new device. A kept profile whose status names another server than the run was given ends the run before the login, because `bw` then did not use the profile.
+
+To remove a kept profile, for example before you stop using this program, make sure no run is active and delete its directory, for example on Linux:
+
+```sh
+rm -r -- ~/.local/state/bw-takeout/profiles/<host>-<hash>
+```
 
 ## Organizations
 
@@ -86,7 +102,7 @@ Recipient encryption does not authenticate the sender. Anyone who knows a recipi
 
 An aborted run leaves a directory with the `.partial` marker that holds ciphertext only. It is never removed automatically, because it may belong to a run that is still in progress. Remove it by hand once you know that no run is active.
 
-A run that is killed before its end can also leave its CLI profile behind. Such a profile can hold access tokens and the encrypted vault cache. The next run lists every profile directory of another run with its path and age, and never removes it, for the same reason as above. Once you know that no run is active, delete the listed directory with everything in it, for example on Linux or macOS:
+Earlier versions of this program created one CLI profile per run, named `profile-<time>-<random>`, under the user cache directory: `$XDG_CACHE_HOME/bw-takeout/profiles` or `~/.cache/bw-takeout/profiles` on Linux, `~/Library/Caches/bw-takeout/profiles` on macOS and `%LocalAppData%\bw-takeout\profiles` on Windows. A run of such a version that was killed before its end could leave its profile behind, with access tokens and the encrypted vault cache. Each run lists every profile directory of this form, in that location and in the current one, with its path and age, and never removes it. The kept profiles of servers and their lock files are not listed. Once you know that no run of an earlier version is active, delete the listed directory with everything in it, for example on Linux or macOS:
 
 ```sh
 rm -r -- "<listed path>"

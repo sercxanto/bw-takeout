@@ -4,6 +4,13 @@
 //
 // The fake finds its scenario through BITWARDENCLI_APPDATA_DIR, so a test
 // that sees the fake follow its scenario has also seen that variable arrive.
+//
+// The data directory also keeps the state of the fake across runs, as a
+// kept profile keeps the state of bw: data.json is created only when it is
+// missing, a successful login is recorded in LoginFile until a logout
+// succeeds, and Behavior.LoggedOut answers while no login is recorded.
+// WriteScenario may replace the scenario between two runs (design D11 of
+// the change reuse-cli-profile).
 package bwclitest
 
 import (
@@ -26,6 +33,10 @@ const (
 	DataFile = "data.json"
 	// LoggedOutFile marks a fake that Behavior.LogOut has logged out.
 	LoggedOutFile = "fakebw-logged-out"
+	// LoginFile marks a data directory in which a login succeeded and no
+	// logout succeeded since. It stays across runs, as the tokens of bw
+	// stay in data.json.
+	LoginFile = "fakebw-logged-in"
 )
 
 // ListOrganizations is the argument list of the organization list, as a
@@ -80,6 +91,13 @@ type Behavior struct {
 	// as locked once no session key is given (design D2 of the change
 	// logout-when-logged-out). Its own NoSession is ignored.
 	NoSession *Behavior `json:"noSession,omitempty"`
+	// LoggedOut replaces this behavior when the data directory records no
+	// login: no login has succeeded in it, or a logout or a LogOut
+	// behavior succeeded after the last one. It models the status of a
+	// kept profile, which bw reports as unauthenticated after a logout
+	// (design D6 of the change reuse-cli-profile). It takes precedence
+	// over NoSession, and its own LoggedOut and NoSession are ignored.
+	LoggedOut *Behavior `json:"loggedOut,omitempty"`
 	// DelayMillis delays the answer.
 	DelayMillis int `json:"delayMillis,omitempty"`
 	// Hang makes the fake sleep until it is killed.

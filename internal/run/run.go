@@ -57,13 +57,13 @@ func Run(cfg Config, d Deps) *Outcome {
 }
 
 func (d Deps) withDefaults() Deps {
-	if d.NewProfile == nil || d.Leftovers == nil {
-		c := &profile.Creator{}
-		if d.NewProfile == nil {
-			d.NewProfile = c.Create
+	if d.OpenProfile == nil || d.Leftovers == nil {
+		s := &profile.Store{}
+		if d.OpenProfile == nil {
+			d.OpenProfile = s.Open
 		}
 		if d.Leftovers == nil {
-			d.Leftovers = c.Leftovers
+			d.Leftovers = s.Leftovers
 		}
 	}
 	if d.Now == nil {
@@ -106,6 +106,10 @@ type runner struct {
 	recipients []string
 	bwPath     string
 	caFile     string
+
+	// loginLeft is set while the kept profile may hold a login that an
+	// earlier run left behind. Teardown then removes the profile.
+	loginLeft bool
 }
 
 // watchSignals starts the goroutine of design D6 and returns the function
@@ -196,14 +200,17 @@ func (r *runner) run() {
 		r.fail(PhaseChecks, ErrInterrupted)
 		return
 	}
+	// The lock comes before anything of the profile is read or changed,
+	// and a lock held by another run ends the run before any bw process
+	// (design D4 and D5 of the change reuse-cli-profile).
 	r.at(PhaseProfile)
-	p, err := r.d.NewProfile()
+	p, err := r.d.OpenProfile(r.cfg.Server)
 	if err != nil {
 		r.fail(PhaseProfile, err)
 		return
 	}
-	r.o.ProfileCreated = true
-	r.o.Leftovers.Profiles, r.o.Leftovers.ProfilesErr = r.d.Leftovers(p)
+	r.o.ProfileOpened = true
+	r.o.Leftovers.Profiles, r.o.Leftovers.ProfilesErr = r.d.Leftovers()
 
 	var client *bwcli.Client
 	loginStarted := false
@@ -214,17 +221,123 @@ func (r *runner) run() {
 		}
 		r.teardown(p, client, loginStarted)
 	}()
-	client, err = bwcli.New(bwcli.Config{
-		Executable: r.bwPath, DataDir: p.DataDir, WorkDir: p.WorkDir, CAFile: r.caFile,
-		Stdin: r.d.Stdin, Stderr: r.d.Stderr, Terminal: r.d.Terminal,
-	})
+	var phase Phase
+	client, phase, err = r.prepare(p)
+	ps := &r.o.Setup.Profile
+	ps.Path, ps.State, ps.Reason = p.Path, p.State, p.Reason
+	r.d.Progress.Setup(r.o.Setup)
+	r.d.Progress.Leftovers(r.o.Leftovers)
 	if err != nil {
-		r.d.Progress.Setup(r.o.Setup)
-		r.d.Progress.Leftovers(r.o.Leftovers)
-		r.fail(PhaseVersion, err)
-	} else {
-		r.session(client, &loginStarted)
+		r.fail(phase, err)
+		return
 	}
+	r.session(client, &loginStarted)
+}
+
+// prepare makes the profile ready for the login (design D5, D6 and D8 of
+// the change reuse-cli-profile): the version query, and for a kept
+// profile the status query that confirms the server, a logout of a login
+// left behind and a replacement of a profile that bw cannot use or that
+// stays logged in. A profile is replaced at most once; a new or replaced
+// profile needs only the version query. It returns the client of the
+// profile, also on a failure, and the phase of a failure.
+func (r *runner) prepare(p *profile.Profile) (*bwcli.Client, Phase, error) {
+	for {
+		kept := p.State == profile.StateReused
+		cfg := bwcli.Config{
+			Executable: r.bwPath, DataDir: p.DataDir, WorkDir: p.WorkDir, CAFile: r.caFile,
+			Stdin: r.d.Stdin, Stderr: r.d.Stderr, Terminal: r.d.Terminal,
+		}
+		if kept {
+			cfg.KeptServer = r.cfg.Server
+		}
+		client, err := bwcli.New(cfg)
+		if err != nil {
+			return nil, PhaseVersion, err
+		}
+		r.at(PhaseVersion)
+		id, err := client.Version(r.ctx)
+		r.o.Setup.BWVersion, r.o.Setup.BWSHA256 = id.Version, id.SHA256
+		if err != nil {
+			if kept && r.replaceable(err) {
+				if err := r.replace(p, profile.ReasonVersion); err != nil {
+					return client, PhaseProfile, err
+				}
+				continue
+			}
+			return client, PhaseVersion, err
+		}
+		if !kept {
+			return client, "", nil
+		}
+
+		r.at(PhaseProfileStatus)
+		st, err := client.ConfirmKeptProfile(r.ctx)
+		if err != nil {
+			if bwcli.ClassOf(err) != bwcli.ClassProfileNotUsed && r.replaceable(err) {
+				if err := r.replace(p, profile.ReasonStatus); err != nil {
+					return client, PhaseProfile, err
+				}
+				continue
+			}
+			return client, PhaseProfileStatus, err
+		}
+		if st.State == bwcli.StateUnauthenticated {
+			return client, "", nil
+		}
+		// Only a run that was killed after its login leaves a kept
+		// profile logged in. Its session key is not known and not
+		// needed: the logout runs with the limit and the classes of the
+		// logout of teardown.
+		r.o.Setup.Profile.FoundLoggedIn = true
+		r.loginLeft = true
+		r.logoutLeft(client)
+		if r.ctx.Err() != nil {
+			return client, PhaseProfileStatus, ErrInterrupted
+		}
+		after, err := client.Status(r.ctx)
+		if err == nil && after.State == bwcli.StateUnauthenticated {
+			r.loginLeft = false
+			r.o.Setup.Profile.LoggedOutFirst = true
+			return client, "", nil
+		}
+		if r.ctx.Err() != nil {
+			return client, PhaseProfileStatus, ErrInterrupted
+		}
+		if err := r.replace(p, profile.ReasonStillLoggedIn); err != nil {
+			return client, PhaseProfile, err
+		}
+		r.loginLeft = false
+	}
+}
+
+// logoutLeft logs out a login that an earlier run left in the kept
+// profile, bounded by the logout limit. Its result is judged by the status
+// query that follows.
+func (r *runner) logoutLeft(client *bwcli.Client) {
+	ctx, cancel := context.WithTimeoutCause(r.ctx, r.d.LogoutLimit, errLogoutLimit)
+	defer cancel()
+	_ = client.Logout(ctx)
+}
+
+// replaceable reports whether a failure with a kept profile lets the run
+// replace it: the run was not interrupted and did not end the command
+// itself, and bw started, so that it could have read the profile. A bw
+// that cannot start fails with a new profile as well (review of 6
+// December 2026, finding C3).
+func (r *runner) replaceable(err error) bool {
+	switch bwcli.ClassOf(err) {
+	case bwcli.ClassCancelled, bwcli.ClassStart:
+		return false
+	}
+	return r.ctx.Err() == nil
+}
+
+// replace replaces the kept profile once (design D8 of the change
+// reuse-cli-profile).
+func (r *runner) replace(p *profile.Profile, reason profile.Reason) error {
+	r.at(PhaseProfile)
+	return p.Replace(reason)
 }
 
 // check runs the checks of design D3. It starts no process and creates
@@ -315,18 +428,9 @@ func regularFile(path string) (string, error) {
 	return abs, nil
 }
 
-// session runs the steps from the version query to the published
+// session runs the steps from the server address to the published
 // generation (design D4).
 func (r *runner) session(client *bwcli.Client, loginStarted *bool) {
-	r.at(PhaseVersion)
-	id, err := client.Version(r.ctx)
-	r.o.Setup.BWVersion, r.o.Setup.BWSHA256 = id.Version, id.SHA256
-	r.d.Progress.Setup(r.o.Setup)
-	r.d.Progress.Leftovers(r.o.Leftovers)
-	if err != nil {
-		r.fail(PhaseVersion, err)
-		return
-	}
 	r.at(PhaseServer)
 	if err := client.SetServer(r.ctx, r.cfg.Server); err != nil {
 		r.fail(PhaseServer, err)
@@ -354,7 +458,7 @@ func (r *runner) session(client *bwcli.Client, loginStarted *bool) {
 	r.d.Progress.Snapshot(source, len(snap.Plan))
 
 	tool := manifest.Tool{Name: "bw-takeout", Version: toolVersion()}
-	bw := manifest.BW{Version: id.Version}
+	bw := manifest.BW{Version: r.o.Setup.BWVersion}
 	r.at(PhaseBegin)
 	var writeErr error
 	written := false
@@ -443,7 +547,10 @@ func (r *runner) write(w io.Writer, created time.Time, collector *collect.Collec
 }
 
 // teardown logs out after every login attempt, within the logout limit,
-// and removes the profile (design D5).
+// and keeps the profile after a logout that left bw logged out or removes
+// it otherwise (design D5, and D7 of the change reuse-cli-profile). A
+// profile in which a login of an earlier run may be left is removed as
+// well.
 func (r *runner) teardown(p *profile.Profile, client *bwcli.Client, loginStarted bool) {
 	r.mu.Lock()
 	r.inTeardown = true
@@ -451,31 +558,31 @@ func (r *runner) teardown(p *profile.Profile, client *bwcli.Client, loginStarted
 	r.phase = PhaseTeardown
 	r.mu.Unlock()
 
-	var logout func() error
-	// cause is the cause of the end of ctx as it stood when the logout
-	// returned. A signal or the deadline during the removal of the
-	// profile does not change the result of a logout that has ended.
-	var cause error
+	var logout func() bool
 	ctx, cancel := context.WithTimeoutCause(r.teardownBase, r.d.LogoutLimit, errLogoutLimit)
 	defer cancel()
-	if loginStarted {
-		logout = func() error {
+	switch {
+	case loginStarted:
+		logout = func() bool {
 			start := time.Now()
 			err := client.Logout(ctx)
 			r.o.Logout.Duration = time.Since(start)
-			cause = context.Cause(ctx)
+			// The cause as it stood when the logout returned. A signal
+			// or the deadline during the removal of the profile does not
+			// change the result of a logout that has ended.
+			r.o.Logout.Result, r.o.Logout.Class = logoutResult(err, context.Cause(ctx))
 			r.mu.Lock()
 			r.logoutDone = true
 			r.mu.Unlock()
 			logoutReturned(r)
-			return err
+			return r.o.Logout.Result == LogoutOK || r.o.Logout.Result == LogoutNotLoggedIn
 		}
+	case r.loginLeft:
+		// The login of an earlier run may still be in the profile.
+		logout = func() bool { return false }
 	}
-	logoutErr, removeErr := p.Teardown(logout)
-	r.o.RemoveErr = removeErr
-	if loginStarted {
-		r.o.Logout.Result, r.o.Logout.Class = logoutResult(logoutErr, cause)
-	} else {
+	r.o.ProfileKept, r.o.RemoveErr = p.Teardown(logout)
+	if !loginStarted {
 		r.o.Logout.Result = LogoutNotNeeded
 	}
 	if client != nil {

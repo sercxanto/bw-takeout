@@ -67,7 +67,7 @@ func TestLoginRefusedByTheServer(t *testing.T) {
 	if o.Published != nil || len(e.targetEntries()) != 0 || r.status != 1 {
 		t.Errorf("published %v, target %v, status %d", o.Published, e.targetEntries(), r.status)
 	}
-	e.wantProfileRemoved()
+	e.wantProfileKept()
 	r.want(t, notNeededLine)
 	if strings.Contains(r.stdout, "Logout:      failed") {
 		t.Errorf("the report calls the logout failed\n%s", r.stdout)
@@ -88,7 +88,7 @@ func TestPublishedGenerationLogoutReportsNoLogin(t *testing.T) {
 		t.Errorf("logout %+v", r.o.Logout)
 	}
 	r.want(t, "Generation:  "+r.o.Published.Path+"\n", notNeededLine)
-	e.wantProfileRemoved()
+	e.wantProfileKept()
 }
 
 // Scenario "Logout refused while bw stays logged in".
