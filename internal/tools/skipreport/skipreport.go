@@ -31,7 +31,8 @@ func main() {
 }
 
 // run returns the exit status: 0 when all tests passed and every skip is
-// expected, 1 when a test failed or a skip is unexpected, 2 on a usage or
+// expected, 1 when a test failed, a skip is unexpected or the input holds no
+// test result, 2 on a usage or
 // input error such as a malformed list of expected skips.
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer, getenv func(string) string) int {
 	fs := flag.NewFlagSet("skipreport", flag.ContinueOnError)
@@ -58,6 +59,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, getenv func(s
 	if err != nil {
 		fmt.Fprintf(stderr, "skipreport: reading test output: %v\n", err)
 		return 2
+	}
+	if rep.events == 0 {
+		// go test could not run, and a pipe hides its exit status.
+		fmt.Fprintln(stderr, "skipreport: no test results in the input")
+		return 1
 	}
 	rep.classify(expected, *goos)
 
@@ -177,6 +183,7 @@ type report struct {
 	skips   []skip
 	unused  []expectedSkip // entries that did not skip
 	skipSet map[key]bool
+	events  int // test events read, to tell an empty stream from a pass
 }
 
 // readStream copies the test output to w and collects skips and failures.
@@ -204,6 +211,7 @@ func readStream(r io.Reader, w io.Writer) (*report, error) {
 }
 
 func (rep *report) add(ev event, w io.Writer) {
+	rep.events++
 	k := key{ev.Package, ev.Test}
 	switch ev.Action {
 	case "output":

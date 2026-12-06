@@ -212,3 +212,16 @@ func TestNonJSONLinePassesThrough(t *testing.T) {
 		t.Errorf("stdout: %q", r.stdout)
 	}
 }
+
+// go test prints nothing but an error to standard error, and no event, when
+// it cannot start at all, for example with a broken go.mod. The pipe of the
+// mise task test hides the exit status of go test, so an empty stream must
+// not count as a pass.
+func TestNoTestEvents(t *testing.T) {
+	for name, in := range map[string]string{"empty": "", "text only": "go: errors parsing go.mod\n"} {
+		r := runWith(t, list, "linux", in, nil)
+		if r.status != 1 || !strings.Contains(r.stderr, "no test results") {
+			t.Errorf("%s: status %d, stderr %q, want 1 and a message", name, r.status, r.stderr)
+		}
+	}
+}

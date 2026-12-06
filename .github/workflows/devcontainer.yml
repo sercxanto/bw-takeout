@@ -1,0 +1,79 @@
+name: Dev container
+
+# Builds the dev container image and runs its start script in it, because no
+# other workflow does: the Dockerfile holds the mise binary only, and
+# setup.sh installs the tools when the container starts. Runs when the dev
+# container, mise.toml or mise.lock change, and by hand. The paths under
+# push and pull_request are the same list.
+#
+# External contacts: the registry of the base image, GitHub for the mise
+# release and the tool downloads of mise.lock, and the npm registry. No
+# secrets, no caches, nothing uploaded. Pins as in ci.yml, see
+# docs/development/integrations.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .devcontainer/**
+      - mise.toml
+      - mise.lock
+      - .github/workflows/devcontainer.yml
+  pull_request:
+    # Keep this list equal to the one under push.
+    paths:
+      - .devcontainer/**
+      - mise.toml
+      - mise.lock
+      - .github/workflows/devcontainer.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devcontainer-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  devcontainer:
+    name: devcontainer (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build -t bw-takeout-dev .devcontainer
+
+      # Programs a contributor uses in the container. git pushes over SSH
+      # with the keys of the host agent, which needs the client.
+      - name: Check the programs of the image
+        run: docker run --rm bw-takeout-dev bash -c 'ssh -V && git --version'
+
+      # The runner's user owns the checkout, and the image has no entry for
+      # it, so HOME and the tool directories point to writable places under
+      # /tmp, as the Vaultwarden workflow did before. The token is the
+      # read-only token of the run, so that the downloads of mise are not
+      # limited as anonymous requests.
+      - name: Run the start script in the image
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --volume "$PWD:/workspace" \
+            --workdir /workspace \
+            --env HOME=/tmp/home \
+            --env MISE_DATA_DIR=/tmp/tools/mise \
+            --env MISE_CACHE_DIR=/tmp/mise-cache \
+            --env GITHUB_TOKEN \
+            bw-takeout-dev \
+            bash -c 'mkdir -p "$HOME" /tmp/tools && bash .devcontainer/setup.sh'

@@ -1,14 +1,36 @@
 # Getting Started with Explore
 
-1. Open the repository folder containing the top-level README in VS Code. Docker must be running and the Dev Containers extension installed.
+1. Open the repository folder containing the top-level README in VS Code. Docker must be running and the Dev Containers extension installed. Without a dev container, see [setup outside the dev container](#setup-outside-the-dev-container).
 2. Choose **Dev Containers: Reopen in Container**. The first build needs network access. The personal VS Code feature provides Claude Code.
 3. In the container terminal, inside the repository, run `go version`, `bw --version`, `age --version`, `openspec --version` and `openspec list`.
 4. Start `claude`. Input: `/openspec-explore Read docs/development/first-explore-prompt.md and work on the brief.`
 5. Review the results and choose a scope. Only then run, for example, `/openspec-propose Plan a synthetic regression test for attachments with the same name but different IDs.` Review the proposal, design, spec delta and tasks under openspec/changes/. Run `openspec validate <change-name> --strict` before the next step.
 
+## Setup outside the dev container
+
+The tools are the same on Linux, macOS and Windows. Install [mise](https://mise.jdx.dev/) at version 2026.12.3 or later, then run these commands in the repository root:
+
+```sh
+mise install
+mise run setup
+mise run check
+```
+
+`mise install` installs Go, Node and age from `mise.toml` and `mise.lock`, and fails when a checksum does not match. `mise run setup` installs `bw` and OpenSpec from `.devcontainer/package-lock.json` into `.devcontainer/node_modules`; mise puts that directory on the `PATH` of its tasks. Run `mise tasks` for the list: `setup`, `build`, `fmt`, `vet`, `lint`, `test`, `race`, `vaultwarden` and `check`. Only the continuous integration runs on macOS and Windows runners; the setup on these systems has not been tried by hand.
+
+## Dev container start and offline work
+
+The image holds the system packages, among them git and the SSH client that pushes with the keys of the host agent, and the mise binary. Go, Node, age, `bw` and OpenSpec are installed when the container starts, by `.devcontainer/setup.sh`, into the Docker volume `bw-takeout-tools` and into `.devcontainer/node_modules`. The first start needs network access. Later starts and rebuilds of the container find the tools in the volume and need none. If the volume is removed, for example by `docker volume prune`, or on another machine, the next start downloads the tools again. If the start failed because the network was missing, run `bash .devcontainer/setup.sh` in the container terminal when it is back. The checkout is shared between the container and the host, so `.devcontainer/node_modules` holds the packages of the last system that ran the setup; `setup.sh` repeats the installation when the system changed.
+
 ## Checking the Go code
 
-Run these commands in the container terminal at the repository root:
+Run this command in the terminal at the repository root. It runs `lint`, `test` and `race`:
+
+```sh
+mise run check
+```
+
+The tasks run these commands, which you can also run directly:
 
 ```sh
 gofmt -l .
@@ -16,7 +38,7 @@ go vet ./...
 go test ./...
 ```
 
-`gofmt -l .` prints the files that need formatting and prints nothing when all files are formatted. The tests need no network, no login and no `bw` installation. A few tests start the built command, the `age` and `tar` commands, a helper copy of the test binary or a fake `bw` that the tests build from this repository. Run `go test -race ./...` as well before a review. The [test strategy](testing.md) describes the fixtures and their evidence level.
+`gofmt -l .` prints the files that need formatting and prints nothing when all files are formatted. The tests need no network, no login and no `bw` installation. A few tests start the built command, the `age` and `tar` commands, a helper copy of the test binary or a fake `bw` that the tests build from this repository. Run `go test -race ./...` (`mise run race`) as well before a review. The [test strategy](testing.md) describes the fixtures and their evidence level.
 
 ### Tests with the real bw
 

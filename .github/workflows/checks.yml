@@ -2,7 +2,7 @@ name: Checks
 
 # Checks that cover every file of the repository, so they run on every
 # change, also one that touches documentation only. One Linux job, no age.
-# Pins as in ci.yml, see docs/development/integrations.md.
+# The lint task of mise.toml holds the checks. Pins as in ci.yml, see docs/development/integrations.md.
 
 on:
   push:
@@ -32,33 +32,18 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - name: Set up tools with mise
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          go-version-file: go.mod
-          check-latest: false
+          version: 2026.12.3
+          install_args: --locked
           cache: false
 
-      - name: Format
-        run: |
-          files="$(gofmt -l .)"
-          if [ -n "$files" ]; then
-            echo "These files are not formatted:"
-            echo "$files"
-            exit 1
-          fi
+      # mise.lock must hold what mise.toml asks for, for every platform.
+      - name: Lockfile
+        run: mise lock --check
 
-      # The Vaultwarden tests are behind a build tag that no regular run
-      # compiles, so vet them here on every change.
-      - name: Vet the Vaultwarden tests
-        run: go vet -tags vaultwarden ./...
-
-      - name: Module tidiness
-        run: go mod tidy -diff
-
-      - name: Key material
-        run: |
-          if git grep --untracked -I -E 'BEGIN [A-Z ]*PRIVATE KEY|MIGHAgEAMBMGByqGSM49|MC4CAQAwBQYDK2Vw|AGE-SECRET-KEY-1' -- . ':!docs/development/testing.md' ':!.github/workflows/checks.yml'; then
-            echo "Key material found in the repository."
-            exit 1
-          fi
+      # Formatting, vet (also the Vaultwarden tests behind their build tag),
+      # module tidiness and the key-material search.
+      - name: Lint
+        run: mise run lint

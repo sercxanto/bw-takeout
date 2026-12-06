@@ -1,0 +1,122 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// The key strings are built from pieces, so that the key-material search of
+// this repository does not find this file.
+var keyLine = "-----BEGIN " + "PRIVATE KEY-----"
+
+func writeFile(t *testing.T, dir, name, content string) {
+	t.Helper()
+	path := filepath.Join(dir, name)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func gitRepo(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	if out, err := exec.Command("git", "-C", dir, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	return dir
+}
+
+func runTool(dir string, args ...string) (int, string, string) {
+	var stdout, stderr bytes.Buffer
+	code := run(args, dir, &stdout, &stderr)
+	return code, stdout.String(), stderr.String()
+}
+
+func TestFmtCleanTree(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "x.go", "package x\n\nfunc F() {}\n")
+	code, out, _ := runTool(dir, "fmt")
+	if code != 0 || out != "" {
+		t.Errorf("got exit %d with output %q, want 0 and none", code, out)
+	}
+}
+
+func TestFmtListsUnformattedFile(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "x.go", "package x;func  F(){}\n")
+	code, out, _ := runTool(dir, "fmt")
+	if code != 1 || !strings.Contains(out, "x.go") {
+		t.Errorf("got exit %d with output %q, want 1 naming x.go", code, out)
+	}
+}
+
+func TestKeysFindsKeyMaterial(t *testing.T) {
+	dir := gitRepo(t)
+	writeFile(t, dir, "notes.txt", keyLine+"\n")
+	code, out, _ := runTool(dir, "keys")
+	if code != 1 || !strings.Contains(out, "notes.txt") || !strings.Contains(out, "Key material found in the repository.") {
+		t.Errorf("got exit %d with output %q, want 1 naming notes.txt and the message", code, out)
+	}
+}
+
+func TestKeysCleanTree(t *testing.T) {
+	dir := gitRepo(t)
+	writeFile(t, dir, "notes.txt", "nothing secret here\n")
+	code, out, _ := runTool(dir, "keys")
+	if code != 0 || out != "" {
+		t.Errorf("got exit %d with output %q, want 0 and none", code, out)
+	}
+}
+
+// The test strategy page names the patterns on purpose. No other file is
+// excluded, the workflow files included: checks.yml no longer holds them.
+func TestKeysSkipsOnlyTheTestStrategy(t *testing.T) {
+	dir := gitRepo(t)
+	writeFile(t, dir, "docs/development/testing.md", keyLine+"\n")
+	code, out, _ := runTool(dir, "keys")
+	if code != 0 || out != "" {
+		t.Errorf("testing.md: got exit %d with output %q, want 0 and none", code, out)
+	}
+	writeFile(t, dir, ".github/workflows/checks.yml", keyLine+"\n")
+	code, out, _ = runTool(dir, "keys")
+	if code != 1 || !strings.Contains(out, "checks.yml") {
+		t.Errorf("checks.yml: got exit %d with output %q, want 1 naming the file", code, out)
+	}
+}
+
+func TestKeysOutsideGitRepository(t *testing.T) {
+	code, _, errOut := runTool(t.TempDir(), "keys")
+	if code != 2 || errOut == "" {
+		t.Errorf("got exit %d with stderr %q, want 2 and a message", code, errOut)
+	}
+}
+
+func TestUsage(t *testing.T) {
+	for _, args := range [][]string{nil, {"other"}, {"fmt", "extra"}} {
+		code, _, errOut := runTool(t.TempDir(), args...)
+		if code != 2 || !strings.Contains(errOut, "usage") {
+			t.Errorf("args %v: got exit %d with stderr %q, want 2 and usage", args, code, errOut)
+		}
+	}
+}
+
+// gofmt lists a Go file with CRLF line endings. A Windows checkout with
+// core.autocrlf=true would make every Go file fail the formatting check, so
+// the repository fixes the line endings of Go files.
+func TestGitattributesKeepsGoFilesLF(t *testing.T) {
+	raw, err := os.ReadFile("../../../.gitattributes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n*.go text eol=lf\n") &&
+		!strings.HasPrefix(string(raw), "*.go text eol=lf\n") {
+		t.Errorf(".gitattributes lacks the line %q", "*.go text eol=lf")
+	}
+}

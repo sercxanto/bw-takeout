@@ -23,9 +23,18 @@ func readWorkflow(t *testing.T, name string) string {
 	return strings.ReplaceAll(string(raw), "\r\n", "\n")
 }
 
-// checkCommon checks what every workflow must hold and returns the number
-// of its uses lines.
+// checkCommon checks what every workflow that sets up tools with mise must
+// hold and returns the number of its uses lines.
 func checkCommon(t *testing.T, text string) int {
+	t.Helper()
+	n := checkStructure(t, text)
+	checkMiseSetup(t, text)
+	return n
+}
+
+// checkStructure checks what every workflow must hold, whether it sets up
+// tools with mise or not, and returns the number of its uses lines.
+func checkStructure(t *testing.T, text string) int {
 	t.Helper()
 	if strings.Contains(text, "\t") {
 		t.Error("the file contains a tab")
@@ -63,16 +72,33 @@ func checkCommon(t *testing.T, text string) int {
 			t.Errorf("missing %q", need)
 		}
 	}
-	// The Go cache of setup-go stays off, so that no run restores a cache
-	// another run wrote. A workflow without setup-go has nothing to turn
-	// off.
-	if strings.Contains(text, "actions/setup-go@") && !strings.Contains(text, "cache: false") {
-		t.Error(`missing "cache: false" for setup-go`)
-	}
 	if strings.Contains(text, "secrets.") || strings.Contains(text, "pull_request_target") {
 		t.Error("the workflow names a secret or pull_request_target")
 	}
 	return n
+}
+
+// checkMiseSetup checks the setup of the tools in a workflow that uses
+// mise-action.
+func checkMiseSetup(t *testing.T, text string) {
+	t.Helper()
+	// The tools come from mise.toml and mise.lock, so setup-go has no place
+	// here, and the cache of mise-action stays off, so that no run restores
+	// a cache another run wrote.
+	if strings.Contains(text, "actions/setup-go") {
+		t.Error("the workflow sets up Go with setup-go instead of mise")
+	}
+	if !strings.Contains(text, "cache: false") {
+		t.Error(`missing "cache: false" for mise-action`)
+	}
+	if !regexp.MustCompile(`(?m)^          version: \d{4}\.\d+\.\d+$`).MatchString(text) {
+		t.Error("mise-action is not pinned to an exact mise version")
+	}
+	// Every tool is installed with --locked. A subset would leave the other
+	// tools to the first mise run, which installs them without the lockfile.
+	if !regexp.MustCompile(`(?m)^          install_args: --locked$`).MatchString(text) {
+		t.Error("mise-action does not install every tool with --locked")
+	}
 }
 
 // pathLists returns the path filter lists of the workflow, one per trigger
@@ -129,25 +155,22 @@ func TestWorkflowStructure(t *testing.T) {
 }
 
 // checkVaultwarden checks the workflow of the Vaultwarden tests: it starts
-// by hand only, holds the common checks, and runs in the dev container
-// image instead of setting up Go on the runner.
+// by hand only, holds the common checks, and runs the suite with the tools
+// of mise.toml on the runner.
 func checkVaultwarden(t *testing.T, text string) {
 	t.Helper()
-	if n := checkCommon(t, text); n != 1 {
-		t.Errorf("%d uses lines, want only the checkout", n)
+	if n := checkCommon(t, text); n != 2 {
+		t.Errorf("%d uses lines, want the checkout and mise-action", n)
 	}
 	if got := triggers(text); strings.Join(got, " ") != "workflow_dispatch" {
 		t.Errorf("triggers %v, want only workflow_dispatch", got)
 	}
-	if strings.Contains(text, "actions/setup-go") {
-		t.Error("the workflow sets up Go on the runner")
-	}
-	for _, need := range []string{"docker build -t bw-takeout-dev .devcontainer", "go test -count=1 -tags vaultwarden -v ./internal/e2e/", "timeout-minutes: 30"} {
+	for _, need := range []string{"mise run setup", "mise run vaultwarden", "timeout-minutes: 30"} {
 		if !strings.Contains(text, need) {
 			t.Errorf("missing %q", need)
 		}
 	}
-	for _, never := range []string{"upload-artifact", "actions/cache"} {
+	for _, never := range []string{"upload-artifact", "actions/cache", "docker build", "docker run"} {
 		if strings.Contains(text, never) {
 			t.Errorf("the workflow uses %s", never)
 		}
@@ -187,7 +210,7 @@ func TestTestPathsFilter(t *testing.T) {
 	if lists[0] != lists[1] {
 		t.Errorf("path lists differ:\n%s\n---\n%s", lists[0], lists[1])
 	}
-	for _, need := range []string{`- "**.go"`, "- go.mod", "- go.sum", "- .github/workflows/ci.yml", "- .github/expected-skips.txt"} {
+	for _, need := range []string{`- "**.go"`, "- go.mod", "- go.sum", "- mise.toml", "- mise.lock", "- .github/workflows/ci.yml", "- .github/expected-skips.txt"} {
 		if !strings.Contains(lists[0]+"\n", need+"\n") {
 			t.Errorf("path list lacks %s", need)
 		}
@@ -201,11 +224,95 @@ func TestChecksRunOnEveryChange(t *testing.T) {
 	if lists := pathLists(text); len(lists) != 0 || strings.Contains(text, "paths-ignore") {
 		t.Error("checks.yml filters by path")
 	}
-	// The key-material step is found by its message. Naming one of its
-	// patterns here would make the search find this file.
-	for _, need := range []string{"gofmt -l .", "go vet -tags vaultwarden ./...", "go mod tidy -diff", "git grep --untracked", "Key material found in the repository."} {
+	// Formatting, vet (also with the Vaultwarden tag), module tidiness and the
+	// key-material search are tasks of mise.toml, run through the lint task.
+	// The lockfile check keeps mise.lock equal to mise.toml.
+	for _, need := range []string{"mise run lint", "mise lock --check"} {
 		if !strings.Contains(text, need) {
 			t.Errorf("checks.yml lacks %q", need)
 		}
+	}
+}
+
+// With locked = true mise refuses to resolve a tool that mise.lock does not
+// pin, and it does not rewrite the lockfile on its own. Without it, a changed
+// version in mise.toml installs without a checksum and the lockfile check
+// passes.
+func TestMiseRefusesUnlockedTools(t *testing.T) {
+	raw, err := os.ReadFile("../../../mise.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !regexp.MustCompile(`(?m)^locked = true$`).MatchString(strings.ReplaceAll(string(raw), "\r\n", "\n")) {
+		t.Error("mise.toml lacks locked = true under [settings]")
+	}
+}
+
+// The lockfile check runs right after the tools are set up, before any task
+// can change the lockfile.
+func TestLockfileCheckComesFirst(t *testing.T) {
+	text := readWorkflow(t, "checks.yml")
+	lock := strings.Index(text, "run: mise lock --check")
+	lint := strings.Index(text, "run: mise run lint")
+	if lock < 0 || lint < 0 || lock > lint {
+		t.Errorf("lockfile check at %d, lint at %d, want the check first", lock, lint)
+	}
+}
+
+// The workflow of the dev container builds the image and runs its start
+// script in it, because no other workflow does. It runs when the dev
+// container or what its start script installs changes.
+func TestDevcontainerWorkflow(t *testing.T) {
+	text := readWorkflow(t, "devcontainer.yml")
+	if n := checkStructure(t, text); n != 1 {
+		t.Errorf("%d uses lines, want only the checkout", n)
+	}
+	got := triggers(text)
+	if strings.Join(got, " ") != "push pull_request workflow_dispatch" {
+		t.Errorf("triggers %v, want push, pull_request and workflow_dispatch", got)
+	}
+	lists := pathLists(text)
+	if len(lists) != 2 || lists[0] != lists[1] {
+		t.Fatalf("want one equal path list under push and pull_request, got %q", lists)
+	}
+	for _, need := range []string{"- .devcontainer/**", "- mise.toml", "- mise.lock", "- .github/workflows/devcontainer.yml"} {
+		if !strings.Contains(lists[0]+"\n", need+"\n") {
+			t.Errorf("path list lacks %s", need)
+		}
+	}
+	// The old image came from the Go image and held an SSH client, which git
+	// needs to push with the keys of the host agent. The slim Debian base
+	// does not, so the workflow checks the programs a contributor uses.
+	for _, need := range []string{"docker build -t bw-takeout-dev .devcontainer", "bash .devcontainer/setup.sh", "timeout-minutes: 30", "ssh -V", "git --version"} {
+		if !strings.Contains(text, need) {
+			t.Errorf("missing %q", need)
+		}
+	}
+	for _, never := range []string{"upload-artifact", "actions/cache", "--privileged", "docker.sock"} {
+		if strings.Contains(text, never) {
+			t.Errorf("the workflow uses %s", never)
+		}
+	}
+}
+
+// mise runs the dependencies of a task in parallel. The task check runs
+// lint, test and race one after the other, so that their output stays apart
+// and the race run does not share the machine with the test run.
+func TestCheckRunsInOrder(t *testing.T) {
+	raw, err := os.ReadFile("../../../mise.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.ReplaceAll(string(raw), "\r\n", "\n")
+	_, section, ok := strings.Cut(text, "[tasks.check]\n")
+	if !ok {
+		t.Fatal("mise.toml has no task check")
+	}
+	if strings.Contains(section, "depends") {
+		t.Error("the task check lists dependencies, which mise runs in parallel")
+	}
+	want := `run = [{ task = "lint" }, { task = "test" }, { task = "race" }]`
+	if !strings.Contains(section, want) {
+		t.Errorf("the task check lacks %s", want)
 	}
 }

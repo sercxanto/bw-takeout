@@ -1,0 +1,3 @@
+# gofmt lists a file with CRLF line endings, and a Windows checkout with
+# core.autocrlf=true would turn every Go file into one.
+*.go text eol=lf
