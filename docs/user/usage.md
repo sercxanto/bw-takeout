@@ -63,7 +63,12 @@ In this order, it shows:
 - the verdict with its scope statement, its standing limits, and every finding and warning, one per line with severity, reason code and IDs. A finding about an organization names it with `organization=<id>`. A warning about an export key unknown to this project names its key path with `field=`, for example `field=items[].login.newKey`, and a warning about an unknown item type its number with `item_type=` ([key names in the report](security.md#key-names-in-the-report)). This is shown for every verdict, also when no generation is published,
 - the path of the published generation, with a warning when the target directory could not be flushed to storage afterwards, or that none was published. When a partial generation of this run could not be removed, the report says that it stays in the target,
 - what ended the run: a failure with its phase, its `bw` operation and class, for an organization command its organization ID, for a refused organization its ID and the reason, or the phase in which it was interrupted,
-- the result of the logout with its duration, and whether the profile was removed. A profile that was not removed is named by its path.
+- the result of the logout with its duration, and whether the profile was removed. A profile that was not removed is named by its path. The logout line reads one of these:
+  - `ok (<duration>)`: `bw logout` succeeded,
+  - `not needed, bw reported no login (<duration>)`: `bw` refused the logout because no account was logged in, and a status query afterwards, run without the session key, reported the state unauthenticated. This is the usual line after a login that the server refused, and after a run in which `bw` logged itself out. It is not an error,
+  - `failed (<class>) (<duration>)`: the logout failed and `bw` may still hold a login. The class is `locked` when the status query afterwards reports a locked vault, and `exit` for any other failure,
+  - `stopped at the limit (<duration>)` and `skipped by the interrupt (<duration>)`: see [limitations](limitations.md#interrupting-a-backup),
+  - `not needed, no login was started`: the run ended before the login.
 
 For a failed verdict the report is the only record, because no generation is published.
 
@@ -73,11 +78,11 @@ For a failed verdict the report is the only record, because no generation is pub
 |---:|---|
 | 0 | Generation published, capture verified, teardown complete |
 | 3 | Generation published, capture unverified, teardown complete |
-| 4 | Generation published, but the logout did not succeed or the profile was not removed |
+| 4 | Generation published, but the logout failed, was stopped or skipped, or the profile was not removed |
 | 1 | No generation: a failed check, login, sync, organization check, export or download, a failed verdict or an interrupt |
 | 2 | Usage error: a missing required flag, an unknown flag, an extra argument, a server address that is not HTTPS, or an organization ID that is not a UUID or is given twice |
 
-Teardown is complete when the logout succeeded, or no login was started, and the profile was removed. 0, 1, 2 and 3 mean the same as for `verify`. See [limitations](limitations.md#interrupting-a-backup) for interrupts.
+Teardown is complete when the logout succeeded, `bw` reported no login at the logout, or no login was started, and the profile was removed. 0, 1, 2 and 3 mean the same as for `verify`. See [limitations](limitations.md#interrupting-a-backup) for interrupts.
 
 To check a generation later, on this or another system, use `bw-takeout verify` below.
 

@@ -1,6 +1,7 @@
 package bwcli
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"bw-takeout/internal/bwcli/bwclitest"
 )
@@ -489,12 +491,145 @@ func TestFailedLogoutOverwritesTheSessionKey(t *testing.T) {
 	}
 }
 
+// Requirement: A failed logout is classified by the status.
+
+func TestFailedLogoutIsClassifiedByTheStatus(t *testing.T) {
+	for name, tc := range map[string]struct {
+		status bwclitest.Behavior
+		want   Class
+	}{
+		"unauthenticated": {statusUnauthenticated, ClassNotLoggedIn},
+		"locked":          {statusLocked, ClassLocked},
+		"unlocked":        {statusUnlocked, ClassExit},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t, scenario("logout", notLoggedIn, "status", tc.status))
+			login(f)
+			err := f.client.Logout(bg)
+			e := wantClass(t, err, tc.want)
+			if e.Op != OpLogout || e.ExitCode != 1 {
+				t.Errorf("got %v, want the failure of the logout with exit code 1", e)
+			}
+			recs := f.records()
+			if len(recs) != 2 || !slices.Equal(recs[0].Args, []string{"logout"}) || !slices.Equal(recs[1].Args, []string{"status"}) {
+				t.Fatalf("started %d processes, want the logout and one status query", len(recs))
+			}
+			if v, _ := recs[0].Lookup("BW_SESSION"); v != testKey {
+				t.Error("the logout did not receive the session key")
+			}
+			if _, ok := recs[1].Lookup("BW_SESSION"); ok {
+				t.Error("the status query after the logout received a session key")
+			}
+			if f.client.LoggedIn() {
+				t.Error("session key kept")
+			}
+			wantNoKeyInArguments(t, recs)
+		})
+	}
+}
+
+func TestStatusQueryAfterAFailedLogoutFails(t *testing.T) {
+	for name, status := range map[string]bwclitest.Behavior{
+		"exit code":      {Exit: 1, Stderr: "You are not logged in.\n", Stdout: statusUnauthenticated.Stdout},
+		"not a document": {Stdout: "unauthenticated"},
+		"empty output":   {},
+		"unknown state":  {Stdout: `{"status":"logged_out"}`},
+		"stray file":     {Stdout: statusUnauthenticated.Stdout, WriteFile: "status.json"},
+		"does not end":   {Hang: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t, scenario("logout", notLoggedIn, "status", status),
+				func(c *Config) { c.Timeouts.Short = 300 * time.Millisecond })
+			login(f)
+			e := wantClass(t, f.client.Logout(bg), ClassExit)
+			if e.Op != OpLogout || e.ExitCode != 1 {
+				t.Errorf("got %v, want the failure of the logout with exit code 1", e)
+			}
+			if n := len(f.records()); n != 2 {
+				t.Errorf("%d processes started, want the logout and one status query", n)
+			}
+		})
+	}
+}
+
+func TestLogoutOfAnAccountThatStaysLoggedIn(t *testing.T) {
+	f := newFixture(t, scenario("logout", notLoggedIn, "status", statusLocked))
+	login(f)
+	e := wantClass(t, f.client.Logout(bg), ClassLocked)
+	if e.Op != OpLogout {
+		t.Errorf("got %v, want the failure of the logout", e)
+	}
+}
+
 func TestLogoutWithoutLogin(t *testing.T) {
-	f := newFixture(t, scenario("logout", bwclitest.Behavior{Exit: 1, Stderr: "You are not logged in.\n"}))
+	f := newFixture(t, scenario("logout", notLoggedIn, "status", statusUnauthenticated))
 	err := f.client.Logout(bg)
-	wantClass(t, err, ClassExit)
-	if rec := f.lastRecord(); !slices.Equal(rec.Args, []string{"logout"}) {
-		t.Errorf("arguments %q", rec.Args)
+	wantClass(t, err, ClassNotLoggedIn)
+	recs := f.records()
+	if len(recs) != 2 || !slices.Equal(recs[0].Args, []string{"logout"}) {
+		t.Errorf("started %d processes", len(recs))
+	}
+}
+
+func TestSuccessfulLogoutStartsNoStatusQuery(t *testing.T) {
+	f := newFixture(t, scenario("logout", bwclitest.Behavior{Stdout: "You have logged out.\n"}, "status", statusUnauthenticated))
+	login(f)
+	if err := f.client.Logout(bg); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(f.records()); n != 1 {
+		t.Errorf("%d processes started, want the logout only", n)
+	}
+}
+
+func TestOtherLogoutFailuresStartNoStatusQuery(t *testing.T) {
+	for name, tc := range map[string]struct {
+		b    bwclitest.Behavior
+		want Class
+	}{
+		"stray file": {bwclitest.Behavior{Exit: 1, WriteFile: "logout.txt"}, ClassStrayFile},
+		"timeout":    {bwclitest.Behavior{Hang: true}, ClassTimeout},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t, scenario("logout", tc.b, "status", statusUnauthenticated),
+				func(c *Config) { c.Timeouts.Short = 300 * time.Millisecond })
+			wantClass(t, f.client.Logout(bg), tc.want)
+			if n := len(f.records()); n != 1 {
+				t.Errorf("%d processes started, want the logout only", n)
+			}
+		})
+	}
+}
+
+func TestLogoutCancelled(t *testing.T) {
+	for name, tc := range map[string]struct {
+		logout, status bwclitest.Behavior
+		records        int
+	}{
+		"during the logout":       {bwclitest.Behavior{Hang: true, SpawnChild: spawnChild}, statusUnauthenticated, 1},
+		"during the status query": {notLoggedIn, bwclitest.Behavior{Hang: true, SpawnChild: spawnChild}, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t, scenario("logout", tc.logout, "status", tc.status))
+			login(f)
+			ctx, cancel := context.WithCancel(bg)
+			go func() {
+				for len(f.records()) < tc.records {
+					time.Sleep(20 * time.Millisecond)
+				}
+				cancel()
+			}()
+			err := f.client.Logout(ctx)
+			e := wantClass(t, err, ClassCancelled)
+			if e.Op != OpLogout {
+				t.Errorf("got %v, want the failure of the logout", e)
+			}
+			if n := len(f.records()); n != tc.records {
+				t.Errorf("%d processes started, want %d", n, tc.records)
+			}
+			rec := f.lastRecord()
+			assertStopped(t, rec.PID, rec.ChildPID)
+		})
 	}
 }
 

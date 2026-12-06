@@ -29,9 +29,15 @@ func twoStepServer(t *testing.T) (*vaultServer, *account) {
 	return s, a
 }
 
-// wantLoginRefused checks what both failure scenarios assert (design D5).
-// The class after "login:" and the result of the logout are logged, not
-// asserted.
+// loginRefusedLogout is the start of the logout line after a refused login.
+const loginRefusedLogout = "not needed, bw reported no login"
+
+// wantLoginRefused checks what both failure scenarios assert (design D5 of
+// the change vaultwarden-totp-login, and the change
+// logout-when-logged-out). The class after "login:" is logged, not asserted.
+// The logout line must say that bw reported no login: after a refused login
+// bw holds no access token, so it refuses the logout and the status is
+// unauthenticated.
 func wantLoginRefused(t *testing.T, r *backupRun, a *account) {
 	t.Helper()
 	failed, _ := r.reportLine("Failed:")
@@ -47,8 +53,8 @@ func wantLoginRefused(t *testing.T, r *backupRun, a *account) {
 	if !strings.HasPrefix(failed, "login:") {
 		t.Errorf("failed line %q, want a login failure", failed)
 	}
-	if logout == "" || logout == "not needed, no login was started" {
-		t.Errorf("logout line %q, want a logout that was attempted", logout)
+	if !strings.HasPrefix(logout, loginRefusedLogout) {
+		t.Errorf("logout line %q, want one that starts with %q", logout, loginRefusedLogout)
 	}
 	if p, _ := r.reportLine("Profile:"); p != "removed" {
 		t.Errorf("profile line %q, want removed", p)

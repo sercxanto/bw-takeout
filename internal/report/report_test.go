@@ -269,12 +269,12 @@ func TestExitStatusTable(t *testing.T) {
 		return &publish.Published{Name: "g", Path: "/t/g", Verdict: verdict}
 	}
 	removeErr := &profile.RemoveError{Path: "/p", Err: errors.New("busy")}
-	logouts := []run.LogoutResult{run.LogoutNotNeeded, run.LogoutOK, run.LogoutFailed, run.LogoutLimit, run.LogoutSkipped}
+	logouts := []run.LogoutResult{run.LogoutNotNeeded, run.LogoutOK, run.LogoutNotLoggedIn, run.LogoutFailed, run.LogoutLimit, run.LogoutSkipped}
 	for _, pub := range []*publish.Published{nil, published(publish.VerdictVerified), published(publish.VerdictUnverified)} {
 		for _, l := range logouts {
 			for _, rerr := range []error{nil, removeErr} {
 				o := &run.Outcome{Published: pub, Logout: run.Logout{Result: l}, RemoveErr: rerr, ProfileCreated: true}
-				complete := (l == run.LogoutNotNeeded || l == run.LogoutOK) && rerr == nil
+				complete := (l == run.LogoutNotNeeded || l == run.LogoutOK || l == run.LogoutNotLoggedIn) && rerr == nil
 				var want int
 				switch {
 				case pub == nil:
@@ -374,6 +374,36 @@ func TestEndingLines(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Every logout result has its own line, compared exactly (design D5 of the
+// change logout-when-logged-out). The line of a run that started no login is
+// not the line of a run in which bw reported no login.
+func TestLogoutLines(t *testing.T) {
+	for _, c := range []struct {
+		l    run.Logout
+		want string
+	}{
+		{run.Logout{Result: run.LogoutNotNeeded}, "Logout:      not needed, no login was started\n"},
+		{run.Logout{Result: run.LogoutOK, Duration: 1400 * time.Millisecond}, "Logout:      ok (1.4 s)\n"},
+		{run.Logout{Result: run.LogoutNotLoggedIn, Duration: 600 * time.Millisecond}, "Logout:      not needed, bw reported no login (0.6 s)\n"},
+		{run.Logout{Result: run.LogoutFailed, Class: bwcli.ClassLocked, Duration: time.Second}, "Logout:      failed (locked) (1 s)\n"},
+		{run.Logout{Result: run.LogoutLimit, Duration: 10 * time.Second}, "Logout:      stopped at the limit (10 s)\n"},
+		{run.Logout{Result: run.LogoutSkipped, Duration: 200 * time.Millisecond}, "Logout:      skipped by the interrupt (0.2 s)\n"},
+	} {
+		o := exampleOutcome()
+		o.Logout = c.l
+		stdout, _ := render(o)
+		var got string
+		for _, line := range strings.SplitAfter(stdout, "\n") {
+			if strings.HasPrefix(line, "Logout:") {
+				got += line
+			}
+		}
+		if got != c.want {
+			t.Errorf("%s: got %q, want %q", c.l.Result, got, c.want)
+		}
 	}
 }
 

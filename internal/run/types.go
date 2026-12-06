@@ -180,13 +180,18 @@ type Failure struct {
 // LogoutResult is the outcome of the logout (design D5).
 type LogoutResult string
 
-// The five logout outcomes.
+// The six logout outcomes.
 const (
+	// LogoutNotNeeded: no login was started, so no logout ran.
 	LogoutNotNeeded LogoutResult = "not_needed"
 	LogoutOK        LogoutResult = "ok"
 	LogoutFailed    LogoutResult = "failed"
 	LogoutLimit     LogoutResult = "stopped_at_limit"
 	LogoutSkipped   LogoutResult = "skipped"
+	// LogoutNotLoggedIn: the logout ran and failed with the class not
+	// logged in, so bw reported that no login was left. It counts as not
+	// needed (design D3 and D4 of the change logout-when-logged-out).
+	LogoutNotLoggedIn LogoutResult = "not_logged_in"
 )
 
 // Logout is the logout of teardown.
@@ -237,8 +242,12 @@ type Outcome struct {
 	RemoveErr error
 }
 
-// TeardownComplete reports whether the logout was not needed or
-// succeeded, and the profile was removed (design D7).
+// TeardownComplete reports whether the logout was not needed, succeeded or
+// found that bw held no login, and the profile was removed (design D7).
 func (o *Outcome) TeardownComplete() bool {
-	return (o.Logout.Result == LogoutNotNeeded || o.Logout.Result == LogoutOK) && o.RemoveErr == nil
+	switch o.Logout.Result {
+	case LogoutNotNeeded, LogoutOK, LogoutNotLoggedIn:
+		return o.RemoveErr == nil
+	}
+	return false
 }

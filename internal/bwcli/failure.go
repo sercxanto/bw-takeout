@@ -47,7 +47,9 @@ const (
 	ClassCancelled Class = "cancelled"
 	// ClassNotLoggedIn and ClassLocked: a non-zero exit code of a vault
 	// command, and a status query afterwards reports unauthenticated or
-	// locked.
+	// locked. The logout takes the same classes from a status query that
+	// runs after the session key was overwritten, so ClassNotLoggedIn
+	// there means that bw reported no login.
 	ClassNotLoggedIn Class = "not_logged_in"
 	ClassLocked      Class = "locked"
 	// ClassPremiumRequired: a non-zero exit code of an attachment download

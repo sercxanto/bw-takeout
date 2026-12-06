@@ -62,6 +62,11 @@
 //     every later command printed "You are not logged in." while bw status
 //     reported unauthenticated. Spike of 21 November 2026
 //     (docs/research/organization-export-spike-2026-11-21.md).
+//   - A different answer without a session key (NoSession): bw reports an
+//     account that holds an access token as locked when BW_SESSION is not
+//     set, and one without an access token as unauthenticated. Code notes
+//     of 6 December 2026 (docs/research/bw-cli-code-notes-2026-12-06.md),
+//     code reading only.
 package main
 
 import (
@@ -100,6 +105,9 @@ func run() int {
 	if !ok {
 		fmt.Fprintln(os.Stderr, "fakebw: no behavior for the arguments")
 		return 96
+	}
+	if _, hasKey := os.LookupEnv("BW_SESSION"); !hasKey && b.NoSession != nil {
+		b = *b.NoSession
 	}
 	login := len(args) > 0 && args[0] == "login"
 

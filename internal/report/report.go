@@ -186,6 +186,8 @@ func (w *Writer) teardown(o *run.Outcome) {
 		w.line("Logout:      not needed, no login was started")
 	case run.LogoutOK:
 		w.line("Logout:      ok (%s)", Seconds(l.Duration))
+	case run.LogoutNotLoggedIn:
+		w.line("Logout:      not needed, bw reported no login (%s)", Seconds(l.Duration))
 	case run.LogoutFailed:
 		w.line("Logout:      failed (%s) (%s)", clean(string(l.Class)), Seconds(l.Duration))
 	case run.LogoutLimit:

@@ -75,6 +75,11 @@ type Behavior struct {
 	// once.
 	Stderr       string `json:"stderr,omitempty"`
 	StderrRepeat int    `json:"stderrRepeat,omitempty"`
+	// NoSession replaces this behavior when the environment of the fake
+	// holds no BW_SESSION. It models bw, which reports a logged-in account
+	// as locked once no session key is given (design D2 of the change
+	// logout-when-logged-out). Its own NoSession is ignored.
+	NoSession *Behavior `json:"noSession,omitempty"`
 	// DelayMillis delays the answer.
 	DelayMillis int `json:"delayMillis,omitempty"`
 	// Hang makes the fake sleep until it is killed.

@@ -183,6 +183,33 @@ func TestLogoutResultByCause(t *testing.T) {
 	}
 }
 
+// The class not_logged_in of a failed logout counts as not needed, unless
+// the limit or an interrupt ended the logout first (design D4 of the change
+// logout-when-logged-out). Every other class stays failed.
+func TestLogoutResultOfNotLoggedIn(t *testing.T) {
+	failure := func(class bwcli.Class) error {
+		return &bwcli.Error{Op: bwcli.OpLogout, Class: class, ExitCode: 1}
+	}
+	for _, c := range []struct {
+		err   error
+		ended string
+		want  run.LogoutResult
+		class bwcli.Class
+	}{
+		{failure(bwcli.ClassNotLoggedIn), "", run.LogoutNotLoggedIn, ""},
+		{failure(bwcli.ClassNotLoggedIn), "skipped", run.LogoutSkipped, ""},
+		{failure(bwcli.ClassNotLoggedIn), "limit", run.LogoutLimit, ""},
+		{failure(bwcli.ClassLocked), "", run.LogoutFailed, bwcli.ClassLocked},
+		{failure(bwcli.ClassPremiumRequired), "", run.LogoutFailed, bwcli.ClassPremiumRequired},
+		{failure(bwcli.ClassCancelled), "", run.LogoutFailed, bwcli.ClassCancelled},
+	} {
+		got, class := run.LogoutResultOf(c.err, c.ended)
+		if got != c.want || class != c.class {
+			t.Errorf("%v with %q: %s %q, want %s %q", c.err, c.ended, got, class, c.want, c.class)
+		}
+	}
+}
+
 // Review fix 9.9 (R2-C1): a failure before the first signal stays in the
 // report when the signal arrives during teardown.
 func TestFailureBeforeAnInterruptDuringTheLogout(t *testing.T) {
