@@ -124,6 +124,33 @@ func TestFailedAnswerNamesOnlyThePrompt(t *testing.T) {
 	}
 }
 
+// TestPromptsAnsweredAgainAfterTheRetryQuestion checks that the question
+// after a failed login is answered by its name and that the prompts of the
+// next attempt are answered again.
+func TestPromptsAnsweredAgainAfterTheRetryQuestion(t *testing.T) {
+	passwords := []string{"wrong", childPassword}
+	answers := map[string]answerFunc{
+		"Email address": fixed(childEmail),
+		"Master password": func() (string, error) {
+			p := passwords[0]
+			passwords = passwords[1:]
+			return p, nil
+		},
+		retryPrompt: fixed(""),
+	}
+	run, err := runWithPrompts(childCommand(t, "retry"), answers, 30*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.ExitCode != 0 || strings.TrimSpace(string(run.Stdout)) != "true true true" {
+		t.Fatalf("exit %d, stdout %q", run.ExitCode, run.Stdout)
+	}
+	want := "Email address,Master password,Login failed. Try again?,Email address,Master password"
+	if got := strings.Join(run.Prompts, ","); got != want {
+		t.Fatalf("prompts %q, want %q", got, want)
+	}
+}
+
 func TestUnknownPromptFails(t *testing.T) {
 	_, err := runWithPrompts(childCommand(t, "unknown"), childAnswers, 30*time.Second)
 	if err == nil {

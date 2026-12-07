@@ -54,9 +54,10 @@
 //   - A child process that sleeps (SpawnChild): the npm layout starts bw
 //     through a script and Node; the fake uses it to show that a timeout
 //     stops more than the first process.
-//   - An end by an interrupt signal (Interrupt): what the terminal does to
-//     bw when the user presses the interrupt key at the password prompt. Not
-//     observed from a Go parent.
+//   - An end by an interrupt signal (Interrupt): bw 2026.11.1 ends itself
+//     that way when the user presses the interrupt key at one of its login
+//     prompts, observed on Linux against Vaultwarden on 7 December 2026
+//     (internal/e2e, TestCtrlCAtAPromptEndsTheRun).
 //   - A logout after one answer (LogOut): an organization export without
 //     the owner or admin role got 401 from Vaultwarden, bw logged out, and
 //     every later command printed "You are not logged in." while bw status
@@ -77,6 +78,11 @@
 //     server address and a second login kept the device: Cloud spike of 6
 //     December 2026, addendum
 //     (docs/research/bitwarden-cloud-spike-2026-12-06.md).
+//   - A different answer per start (First): a wrong master password and a
+//     wrong two-step code gave exit code 1, and bw did not ask again: login
+//     exercise of 15 November 2026
+//     (docs/research/login-exercise-2026-11-15.md) and the Vaultwarden
+//     suite. The next login in the same profile is a new start.
 package main
 
 import (
@@ -86,6 +92,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -115,6 +122,16 @@ func run() int {
 	if !ok {
 		fmt.Fprintln(os.Stderr, "fakebw: no behavior for the arguments")
 		return 96
+	}
+	if len(b.First) > 0 {
+		n, err := earlierStarts(dataDir, args)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "fakebw: records not read:", err)
+			return 86
+		}
+		if n < len(b.First) {
+			b = b.First[n]
+		}
 	}
 	_, hasKey := os.LookupEnv("BW_SESSION")
 	switch {
@@ -211,6 +228,18 @@ func run() int {
 		return 87
 	}
 	return exitCode(b.Exit)
+}
+
+// earlierStarts counts the recorded starts with the same argument list.
+func earlierStarts(dataDir string, args []string) (int, error) {
+	records, err := bwclitest.ReadRecords(dataDir)
+	n := 0
+	for _, r := range records {
+		if slices.Equal(r.Args, args) {
+			n++
+		}
+	}
+	return n, err
 }
 
 // recordLogin keeps the login state in the data directory: a login with

@@ -52,6 +52,7 @@ func TestLoginRefusedByTheServer(t *testing.T) {
 	s := scenarioOf(t, ct.Intact(t))
 	s.Commands["login"] = bwclitest.Behavior{Exit: 1, Stderr: stderrSentinel, LogOut: true}
 	e := newEnv(t, s)
+	e.answers("n\n")
 	r := e.runReported()
 	o := r.o
 	if o.Failure == nil || o.Failure.Phase != run.PhaseLogin || bwcli.ClassOf(o.Failure.Err) != bwcli.ClassExit {

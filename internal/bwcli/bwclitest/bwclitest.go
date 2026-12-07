@@ -10,7 +10,8 @@
 // missing, a successful login is recorded in LoginFile until a logout
 // succeeds, and Behavior.LoggedOut answers while no login is recorded.
 // WriteScenario may replace the scenario between two runs (design D11 of
-// the change reuse-cli-profile).
+// the change reuse-cli-profile). The records also count the starts for
+// Behavior.First.
 package bwclitest
 
 import (
@@ -69,12 +70,20 @@ const SleepArg = "--fakebw-sleep"
 type Scenario struct {
 	// Commands maps a command to its behavior. The fake looks up the full
 	// argument list joined by single spaces first, then the first argument,
-	// then "*".
+	// then "*". Behavior.First lets the answer differ from start to start.
 	Commands map[string]Behavior `json:"commands"`
 }
 
 // Behavior is the answer of the fake to one command.
 type Behavior struct {
+	// First answers the first starts of one argument list, one entry per
+	// start, and this behavior answers every later one. The fake counts the
+	// starts from the records of the data directory, so they add up across
+	// runs and rewritten scenarios until the record file is gone. An entry
+	// replaces this behavior as a whole, and its own First is ignored. It
+	// models a login that is refused before it succeeds (design D7 of the
+	// change login-retry).
+	First []Behavior `json:"first,omitempty"`
 	// Exit is the exit code. Any non-empty BW_CLEANEXIT turns a non-zero
 	// code into 0, as in bw.
 	Exit int `json:"exit,omitempty"`

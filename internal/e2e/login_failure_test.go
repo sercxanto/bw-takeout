@@ -3,7 +3,9 @@
 package e2e
 
 import (
+	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -32,7 +34,7 @@ func twoStepServer(t *testing.T) (*vaultServer, *account) {
 // loginRefusedLogout is the start of the logout line after a refused login.
 const loginRefusedLogout = "not needed, bw reported no login"
 
-// wantLoginRefused checks what both failure scenarios assert (design D5 of
+// wantLoginRefused checks what the failure scenarios assert (design D5 of
 // the change vaultwarden-totp-login, and the change
 // logout-when-logged-out). The class after "login:" is logged, not asserted.
 // The logout line must say that bw reported no login: after a refused login
@@ -42,7 +44,13 @@ func wantLoginRefused(t *testing.T, s *vaultServer, r *backupRun, a *account) {
 	t.Helper()
 	failed, _ := r.reportLine("Failed:")
 	logout, _ := r.reportLine("Logout:")
+	login, tried := r.reportLine("Login:")
 	t.Logf("duration %v, Failed: %s, Logout: %s", r.Duration.Round(time.Second), failed, logout)
+
+	// No question, or the answer no: one attempt.
+	if tried {
+		t.Errorf("login line %q, want none", login)
+	}
 
 	if r.ExitCode != 1 {
 		t.Errorf("exit status %d, want 1", r.ExitCode)
@@ -79,11 +87,12 @@ func TestWrongPasswordFailsLogin(t *testing.T) {
 	r := runBackupLimit(t, s, a, map[string]answerFunc{
 		"Email address":   fixed(a.Email),
 		"Master password": fixed(wrong.Password),
+		retryPrompt:       fixed("n"),
 	}, loginFailureLimit)
 	t.Logf("report:\n%s", r.redacted(a))
 
-	if got, want := promptNames(r.Prompts), "Email address, Master password"; got != want {
-		t.Errorf("bw showed the prompts %q, want %q", got, want)
+	if got, want := promptNames(r.Prompts), "Email address, Master password, "+retryPrompt; got != want {
+		t.Errorf("the prompts were %q, want %q in this order", got, want)
 	}
 	wantLoginRefused(t, s, r, a)
 }
@@ -112,11 +121,118 @@ func TestWrongTwoStepCodeFailsLogin(t *testing.T) {
 		"Email address":   fixed(a.Email),
 		"Master password": fixed(a.Password),
 		codePrompt:        func() (string, error) { return a.wrongCode(), nil },
+		retryPrompt:       fixed("n"),
 	}, loginFailureLimit)
 	t.Logf("report:\n%s", r.redacted(a))
 
-	if got, want := promptNames(r.Prompts), "Email address, Master password, "+codePrompt; got != want {
-		t.Errorf("bw showed the prompts %q, want %q in this order", got, want)
+	if got, want := promptNames(r.Prompts), "Email address, Master password, "+codePrompt+", "+retryPrompt; got != want {
+		t.Errorf("the prompts were %q, want %q in this order", got, want)
 	}
 	wantLoginRefused(t, s, r, a)
+}
+
+// TestCtrlCAtAPromptEndsTheRun presses Ctrl-C at each prompt of bw. bw ends
+// itself with an interrupt signal there, which gives the class exit without
+// an exit code, and the run must not ask whether to try again (design D1 of
+// the change login-retry, review of 7 December 2026, finding C1).
+func TestCtrlCAtAPromptEndsTheRun(t *testing.T) {
+	s, a := twoStepServer(t)
+	for _, c := range []struct {
+		name    string
+		answers map[string]answerFunc
+		prompts string
+	}{
+		{"email", map[string]answerFunc{
+			"Email address": fixed(ctrlC),
+		}, "Email address"},
+		{"password", map[string]answerFunc{
+			"Email address":   fixed(a.Email),
+			"Master password": fixed(ctrlC),
+		}, "Email address, Master password"},
+		{"code", map[string]answerFunc{
+			"Email address":   fixed(a.Email),
+			"Master password": fixed(a.Password),
+			codePrompt:        fixed(ctrlC),
+		}, "Email address, Master password, " + codePrompt},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			// A question would be answered, so that the run still ends and
+			// the prompts show it.
+			c.answers[retryPrompt] = fixed("n")
+			r := runBackupLimit(t, s, a, c.answers, loginFailureLimit)
+			t.Logf("report:\n%s", r.redacted(a))
+
+			if got := promptNames(r.Prompts); got != c.prompts {
+				t.Errorf("the prompts were %q, want %q in this order", got, c.prompts)
+			}
+			if failed, _ := r.reportLine("Failed:"); failed != "login: bw login failed: exit" {
+				t.Errorf("failed line %q, want the class exit without an exit code", failed)
+			}
+			wantLoginRefused(t, s, r, a)
+		})
+	}
+}
+
+// TestSecondLoginAttemptSucceeds types a wrong master password, answers the
+// question with an empty line and then logs in with the right password and
+// code (design D7 of the change login-retry). A wrong password is used
+// rather than a wrong code, so that the TOTP replay rule of the server
+// cannot interfere. The server must list one device for the run.
+func TestSecondLoginAttemptSucceeds(t *testing.T) {
+	s, a, _ := seededServer(t)
+	// The API login comes first, because a password grant needs a code
+	// once two-step login is enabled.
+	api, err := a.login(s.Client, s.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enableTwoStepChecked(t, s, a)
+	before := api.deviceIDs(t)
+
+	wrong := newAccount(t) // a second random password of the same form
+	passwords := []string{wrong.Password, a.Password}
+	answers := twoStepAnswers(t, a)
+	answers["Master password"] = func() (string, error) {
+		if len(passwords) == 0 {
+			return "", errors.New("a third password prompt")
+		}
+		p := passwords[0]
+		passwords = passwords[1:]
+		return p, nil
+	}
+	answers[retryPrompt] = fixed("")
+	r := runBackup(t, s, a, answers)
+	t.Logf("report:\n%s", r.redacted(a))
+	login, _ := r.reportLine("Login:")
+	logout, _ := r.reportLine("Logout:")
+	t.Logf("duration %v, Login: %s, Logout: %s", r.Duration.Round(time.Second), login, logout)
+
+	want := "Email address, Master password, " + retryPrompt + ", Email address, Master password, " + codePrompt
+	if got := promptNames(r.Prompts); got != want {
+		t.Errorf("the prompts were %q, want %q in this order", got, want)
+	}
+	if r.ExitCode != 0 {
+		t.Fatalf("exit status %d, want 0", r.ExitCode)
+	}
+	if v, _ := r.reportLine("Verdict:"); v != "verified" {
+		t.Errorf("verdict %q, want verified", v)
+	}
+	if login != "2 attempts" {
+		t.Errorf("login line %q, want 2 attempts", login)
+	}
+	gen, _ := r.reportLine("Generation:")
+	entries, err := os.ReadDir(r.Target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || filepath.Join(r.Target, entries[0].Name()) != gen {
+		t.Errorf("the target holds %d entries, want the generation %q", len(entries), gen)
+	}
+	if p := lastReportLine(r.Report, "Profile:"); p != "kept" {
+		t.Errorf("profile line %q, want kept", p)
+	}
+	r.wantKeptProfile(t, s)
+	if n := len(added(before, api.deviceIDs(t))); n != 1 {
+		t.Errorf("the run added %d devices, want 1", n)
+	}
 }

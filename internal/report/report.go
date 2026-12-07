@@ -42,8 +42,8 @@ func ExitStatus(o *run.Outcome) int {
 }
 
 // Final writes the part of the report that follows the progress lines:
-// the verdict in full, the generation, a failure that ended the run, the
-// logout and the profile (design D8).
+// the verdict in full, the login attempts, the generation, a failure that
+// ended the run, the logout and the profile (design D8).
 func (w *Writer) Final(o *run.Outcome) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -110,8 +110,13 @@ func Finding(f verify.Finding) string {
 	return line
 }
 
-// ending writes the generation line and the line of what ended the run.
+// ending writes the number of login attempts of a run that made more than
+// one (design D5 of the change login-retry), the generation line and the
+// line of what ended the run.
 func (w *Writer) ending(o *run.Outcome) {
+	if o.LoginAttempts > 1 {
+		w.line("Login:       %d attempts", o.LoginAttempts)
+	}
 	switch {
 	case o.Published != nil:
 		w.line("Generation:  %s", clean(o.Published.Path))

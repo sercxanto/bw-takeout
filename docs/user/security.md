@@ -68,6 +68,8 @@ The location and each profile are created with mode 0700 on Linux and macOS, and
 
 **A run that was killed.** A run killed after its login leaves its profile logged in, with the access tokens and the encrypted vault cache on disk, until the next run against that server. That run finds the profile logged in, says so in the report and logs it out before its own login. If the profile stays logged in, the run removes it and continues with a new profile. Remove the profile by hand if you do not run against that server again.
 
+**While the run asks to try a failed login again.** The run logs out after the answer, not before the question. A wrong master password or two-step code leaves no login behind. A `bw login` that fails after the server has accepted the login can leave `bw` logged in, and the profile then holds the tokens as long as the question waits. Every answer and every interrupt is followed by a logout; a run killed at the question is a killed run as above. This comes from reading the code of `bw` 2026.11.1 and was not observed.
+
 **A profile that `bw` cannot use** is replaced: when `bw --version` or `bw status` fails with it, when its status names no server, or when a file was left in its working directory, such as a core file. The report names the reason and that the server will list a new device. A kept profile whose status names another server than the run was given ends the run before the login, because `bw` then did not use the profile.
 
 To remove a kept profile, for example before you stop using this program, make sure no run is active and delete its directory, for example on Linux:

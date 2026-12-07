@@ -86,7 +86,8 @@ type Deps struct {
 	// Leftovers lists the profiles of the per-run form of earlier
 	// versions. Nil takes the Leftovers method of a zero profile.Store.
 	Leftovers func() ([]profile.Leftover, error)
-	// Terminal, Stdin and Stderr are given to the login. Nil takes the
+	// Terminal, Stdin and Stderr are given to the login, and Stdin and
+	// Stderr also carry the question after a refused one. Nil takes the
 	// defaults of bwcli.
 	Terminal      bwcli.Terminal
 	Stdin, Stderr *os.File
@@ -222,6 +223,9 @@ const (
 	LogoutNotLoggedIn LogoutResult = "not_logged_in"
 )
 
+// loggedOut reports whether a logout left bw logged out.
+func (r LogoutResult) loggedOut() bool { return r == LogoutOK || r == LogoutNotLoggedIn }
+
 // Logout is the logout of teardown.
 type Logout struct {
 	Result LogoutResult
@@ -264,6 +268,10 @@ type Outcome struct {
 	InterruptedIn Phase
 	// ProfileOpened is set once the run holds the lock of its profile.
 	ProfileOpened bool
+	// LoginAttempts is the number of login attempts: 0 when the run did
+	// not reach the login, and at most 3 (design D4 and D5 of the change
+	// login-retry).
+	LoginAttempts int
 	Logout        Logout
 	// ProfileKept is set when teardown kept the profile for the next run.
 	ProfileKept bool

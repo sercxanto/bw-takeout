@@ -1,6 +1,8 @@
 // Package report renders the outcome of a backup run as line-oriented
 // English text and computes its exit status (designs D7 and D8 of the change
-// interactive-backup-run). It is the only package that writes run output.
+// interactive-backup-run). It is the only package that writes run output,
+// apart from the question after a refused login, which package run asks on
+// standard error.
 //
 // The progress lines and the final report go to standard output. The
 // interrupt messages go to standard error, where the login prompts of bw

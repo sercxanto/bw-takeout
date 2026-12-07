@@ -21,7 +21,10 @@
 //     the run; a login an earlier run left behind is logged out first. A
 //     kept profile that bw cannot use or that stays logged in is replaced
 //     once by a new one.
-//  3. Server and login.
+//  3. Server and login. After a login that bw refused with an exit code,
+//     the user is asked whether to try again, up to three attempts in all,
+//     with a logout before each further one (design D1 to D4 of the change
+//     login-retry).
 //  4. The snapshot, while the target is still untouched.
 //  5. Inside the publishing step: the archive writer, the attachments, the
 //     capture, the wipe of the four documents, the verification and the
@@ -42,9 +45,9 @@
 //
 // # Output
 //
-// The package writes nothing itself. The lines that appear while the run
-// goes on go to Deps.Progress. The login process of bw prompts on
-// Deps.Stderr.
+// The one thing the package writes itself is the question after a refused
+// login, on Deps.Stderr, where the login process of bw prompts. The lines
+// that appear while the run goes on go to Deps.Progress.
 //
 // # Evidence level
 //
