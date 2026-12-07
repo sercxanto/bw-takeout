@@ -21,6 +21,24 @@ One run backs up one account. You type the login, the master password and the tw
 
 Before it starts `bw`, the command first limits crash dumps: on Linux and macOS it sets the core file size limit of its process to zero, which every `bw` process inherits, and on Linux it also marks its own process as not dumpable, see [security](security.md#swap-hibernation-and-core-dumps). On Linux and macOS a run whose limit or mark cannot be set ends here with `Failed:      checks:` and the part that failed, and exit status 1. On Windows crash dumps are not limited, and the run continues. Then the command checks that the target is an existing directory, that the recipients file holds at least one recipient, that `bw` can be found and is a regular file, and that a given CA file can be read. A mistake then costs no login and no two-step code.
 
+### Login
+
+`bw` does not ask again after a wrong master password or two-step code. It ends with an error, and `bw-takeout` then asks on standard error: `Login failed. Try again? [Y/n]`
+
+| You type | What happens |
+|---|---|
+| Enter, `y` or `yes` | The run logs out and starts a new login in the same profile, so the server lists no further device. You type everything again. |
+| `n` or `no` | The run ends with no generation and exit status 1. |
+| the end of input (Ctrl-D on Linux and macOS) | As `n`. |
+| Ctrl-C | The run ends as interrupted, see [limitations](limitations.md#interrupting-a-backup). |
+| anything else | The question is repeated. This is no login attempt. |
+
+Upper and lower case and surrounding spaces do not matter. A run makes at most three login attempts; after the third failed one it ends without the question. The question waits as long as you need, and until then no other run can use the profile of this server.
+
+The question follows only a login that `bw` ended with an error: the failure class `exit` with an exit code. This can also happen for another reason than a typo, such as a server that cannot be reached; answer `n` then. Every other login failure ends the run without the question, also Ctrl-C at a prompt of `bw` (see [limitations](limitations.md#interrupting-a-backup) for what is not observed). The run logs out only after your answer. After a wrong password or code `bw` holds no login; a `bw` that fails after the server has accepted you can still be logged in while the question waits, see [security](security.md#the-cli-profile-of-a-server). When the logout before the next attempt is not successful, the run starts no further login, ends with the failure of the last attempt and logs out once more.
+
+A wrong master password and a wrong two-step code gave the class `exit` on Vaultwarden 1.37.4. Bitwarden Cloud was not tested.
+
 ### Organizations
 
 Without `--organization`, a run backs up the personal vault only. Items of organizations that `bw list items` shows still end up in `documents/items.json`, because that list is stored as `bw` wrote it, but they are not checked and their attachments are not downloaded.
@@ -51,7 +69,7 @@ Each identity alone opens the archive.
 
 ### What the Report Shows
 
-Progress and report go to standard output. The prompts of `bw` and the interrupt messages go to standard error. The report holds no vault content: no item names, user names, passwords, notes, field values, keys, attachment file names, organization names, session key, and no text `bw` wrote. Characters that are not printable are replaced with `?`.
+Progress and report go to standard output. The prompts of `bw`, the question after a failed login and the interrupt messages go to standard error. The report holds no vault content: no item names, user names, passwords, notes, field values, keys, attachment file names, organization names, session key, and no text `bw` wrote. Characters that are not printable are replaced with `?`.
 
 In this order, it shows:
 
@@ -67,9 +85,10 @@ In this order, it shows:
 - after the sync, the server the status names, or the one given with `--server` when the status names none, and the account address and ID,
 - the number of planned attachments and, once all downloads have ended, one line per download in order. A failed download names its item ID, attachment ID and error class. While the downloads run, no line appears, and after an interrupt or a failure during the downloads no attachment line appears,
 - the verdict with its scope statement, its standing limits, and every finding and warning, one per line with severity, reason code and IDs. A finding about an organization names it with `organization=<id>`. A warning about an export key unknown to this project names its key path with `field=`, for example `field=items[].login.newKey`, and a warning about an unknown item type its number with `item_type=` ([key names in the report](security.md#key-names-in-the-report)). This is shown for every verdict, also when no generation is published,
+- `Login:       <n> attempts`, when the run made more than one [login attempt](#login). A run with one attempt has no such line. The answers to the question are never shown,
 - the path of the published generation, with a warning when the target directory could not be flushed to storage afterwards, or that none was published. When a partial generation of this run could not be removed, the report says that it stays in the target,
 - what ended the run: a failure with its phase, its `bw` operation and class, for an organization command its organization ID, for a refused organization its ID and the reason, or the phase in which it was interrupted. When another run against the same server is running, the run ends before it starts `bw`, without setup lines, with `Failed:      profile: another run is using the profile of server <address>`; wait until the other run has ended,
-- the result of the logout with its duration, and what became of the profile: `Profile:     kept` after a logout that left `bw` logged out, `Profile:     removed` otherwise, or `Profile:     not removed, remove <path> by hand` when it had to be removed and could not be. The logout line reads one of these:
+- the result of the logout with its duration, and what became of the profile: `Profile:     kept` after a logout that left `bw` logged out, `Profile:     removed` otherwise, or `Profile:     not removed, remove <path> by hand` when it had to be removed and could not be. The line shows the logout at the end of the run, not one between two login attempts. It reads one of these:
   - `ok (<duration>)`: `bw logout` succeeded,
   - `not needed, bw reported no login (<duration>)`: `bw` refused the logout because no account was logged in, and a status query afterwards, run without the session key, reported the state unauthenticated. This is the usual line after a login that the server refused, and after a run in which `bw` logged itself out. It is not an error,
   - `failed (<class>) (<duration>)`: the logout failed and `bw` may still hold a login. The class is `locked` when the status query afterwards reports a locked vault, and `exit` for any other failure,

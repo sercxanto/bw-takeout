@@ -416,6 +416,37 @@ func TestLogoutLines(t *testing.T) {
 	}
 }
 
+// A run with more than one login attempt names their number before the
+// generation. A run with one attempt keeps its lines (design D5 of the
+// change login-retry).
+func TestLoginAttemptsLine(t *testing.T) {
+	for _, c := range []struct {
+		attempts int
+		want     string
+	}{
+		{0, ""},
+		{1, ""},
+		{2, "Login:       2 attempts\n"},
+		{3, "Login:       3 attempts\n"},
+	} {
+		o := exampleOutcome()
+		o.LoginAttempts = c.attempts
+		stdout, _ := render(o)
+		var got string
+		for _, line := range strings.SplitAfter(stdout, "\n") {
+			if strings.HasPrefix(line, "Login:") {
+				got += line
+			}
+		}
+		if got != c.want {
+			t.Errorf("%d attempts: got %q, want %q", c.attempts, got, c.want)
+		}
+		if c.want != "" && !strings.Contains(stdout, c.want+"Generation:  ") {
+			t.Errorf("%d attempts: the line is not before the generation\n%s", c.attempts, stdout)
+		}
+	}
+}
+
 func TestStatusWithoutServerAddressUsesTheFlag(t *testing.T) {
 	o := exampleOutcome()
 	o.Source.ServerURL = ""

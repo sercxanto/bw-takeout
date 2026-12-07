@@ -30,6 +30,10 @@ var (
 	errLogoutSkipped = errors.New("logout skipped by an interrupt")
 )
 
+// loginAttempts is the largest number of login attempts of a run (design D4
+// of the change login-retry).
+const loginAttempts = 3
+
 // snapshotTaken lets the tests of this package see the snapshot, to check
 // that its documents were wiped.
 var snapshotTaken = func(*collect.Snapshot) {}
@@ -71,6 +75,14 @@ func (d Deps) withDefaults() Deps {
 	}
 	if d.Publisher == nil {
 		d.Publisher = &publish.Publisher{}
+	}
+	// The question after a refused login uses the streams of the login, so
+	// they have the defaults of bwcli.
+	if d.Stdin == nil {
+		d.Stdin = os.Stdin
+	}
+	if d.Stderr == nil {
+		d.Stderr = os.Stderr
 	}
 	if d.LogoutLimit <= 0 {
 		d.LogoutLimit = DefaultLogoutLimit
@@ -438,7 +450,7 @@ func (r *runner) session(client *bwcli.Client, loginStarted *bool) {
 	}
 	r.at(PhaseLogin)
 	*loginStarted = true
-	if err := client.Login(r.ctx); err != nil {
+	if err := r.login(client); err != nil {
 		r.fail(PhaseLogin, err)
 		return
 	}
@@ -501,6 +513,44 @@ func (r *runner) session(client *bwcli.Client, loginStarted *bool) {
 		r.fail(PhaseCommit, err)
 		r.o.PartialLeft = true
 	}
+}
+
+// login logs in and offers a new attempt after a refused one (design D1, D2
+// and D4 of the change login-retry). The logout comes after the answer, so
+// teardown keeps every path that ends the run. It returns the error of the
+// last attempt; teardown then logs out as after any other login.
+func (r *runner) login(client *bwcli.Client) error {
+	for {
+		r.o.LoginAttempts++
+		err := client.Login(r.ctx)
+		if err == nil || !refusedByBW(err) || r.o.LoginAttempts == loginAttempts {
+			return err
+		}
+		if !askRetry(r.ctx, r.d.Stdin, r.d.Stderr) || !r.logoutRefused(client) || r.ctx.Err() != nil {
+			return err
+		}
+	}
+}
+
+// refusedByBW reports whether bw ended the login with an error of its own,
+// the only failure that is tried again. A bw that a signal ended has the
+// class exit but no exit code: bw 2026.11.1 ends itself with an interrupt
+// signal at Ctrl-C at one of its prompts, where the user wants to stop.
+func refusedByBW(err error) bool {
+	var e *bwcli.Error
+	return errors.As(err, &e) && e.Class == bwcli.ClassExit && e.ExitCode > 0
+}
+
+// logoutRefused logs out after a refused attempt, before the next one,
+// bounded by the logout limit and ended by an interrupt. It reports whether
+// the logout left bw logged out; the next login needs that (design D2 of
+// the change login-retry).
+func (r *runner) logoutRefused(client *bwcli.Client) bool {
+	ctx, cancel := context.WithTimeoutCause(r.ctx, r.d.LogoutLimit, errLogoutLimit)
+	defer cancel()
+	err := client.Logout(ctx)
+	result, _ := logoutResult(err, context.Cause(ctx))
+	return result.loggedOut()
 }
 
 // write is the write function of the publishing step.
@@ -575,7 +625,7 @@ func (r *runner) teardown(p *profile.Profile, client *bwcli.Client, loginStarted
 			r.logoutDone = true
 			r.mu.Unlock()
 			logoutReturned(r)
-			return r.o.Logout.Result == LogoutOK || r.o.Logout.Result == LogoutNotLoggedIn
+			return r.o.Logout.Result.loggedOut()
 		}
 	case r.loginLeft:
 		// The login of an earlier run may still be in the profile.

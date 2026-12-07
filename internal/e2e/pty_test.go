@@ -50,9 +50,18 @@ func openPTY() (primary, secondary *os.File, err error) {
 	return primary, os.NewFile(uintptr(sfd), name), nil
 }
 
-// promptPattern matches a prompt of bw in the form "? <name>:".
+// retryPrompt is the name of the question of bw-takeout after a failed
+// login (change login-retry).
+const retryPrompt = "Login failed. Try again?"
+
+// ctrlC is the answer that presses the interrupt key at a prompt. It is
+// typed alone, without a carriage return.
+const ctrlC = "\x03"
+
+// promptPattern matches a prompt of bw in the form "? <name>:", and the
+// question of bw-takeout.
 var (
-	promptPattern = regexp.MustCompile(`\? ([A-Za-z][A-Za-z0-9 ()'-]*?):`)
+	promptPattern = regexp.MustCompile(`\? ([A-Za-z][A-Za-z0-9 ()'-]*?):|(Login failed\. Try again\?) \[Y/n\]`)
 	ansiPattern   = regexp.MustCompile(`\x1b(\[[0-9;?]*[ -/]*[@-~]|[@-Z\\-_])`)
 )
 
@@ -79,7 +88,8 @@ func fixed(text string) answerFunc {
 // pseudo-terminal as standard input, standard error and controlling
 // terminal, and standard output to a buffer. A reader on the primary side
 // answers each known prompt once with the text of its answer function and a
-// carriage return. An unknown prompt, an answer function that returns an
+// carriage return, or with ctrlC alone. The retryPrompt is answered each time it appears, and the
+// prompts of bw that follow it are answered again. An unknown prompt, an answer function that returns an
 // error or no exit within limit ends the command and fails.
 //
 // The terminal text is kept in memory only. An error names the prompts
@@ -144,7 +154,7 @@ func runWithPrompts(cmd *exec.Cmd, answers map[string]answerFunc, limit time.Dur
 		mu.Unlock()
 		matches := promptPattern.FindAllStringSubmatch(text, -1)
 		for ; handled < len(matches); handled++ {
-			name := matches[handled][1]
+			name := matches[handled][1] + matches[handled][2]
 			answerOf, known := answers[name]
 			if !known {
 				run.Prompts = append(run.Prompts, name)
@@ -163,9 +173,16 @@ func runWithPrompts(cmd *exec.Cmd, answers map[string]answerFunc, limit time.Dur
 				failure = fmt.Errorf("the answer to %q failed", name)
 				return
 			}
-			if _, err := primary.Write([]byte(answer + "\r")); err != nil {
+			if answer != ctrlC {
+				answer += "\r"
+			}
+			if _, err := primary.Write([]byte(answer)); err != nil {
 				failure = fmt.Errorf("answer to %q: %w", name, err)
 				return
+			}
+			if name == retryPrompt {
+				// bw has ended and the next login prompts anew.
+				clear(answered)
 			}
 		}
 	}

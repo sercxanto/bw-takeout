@@ -31,6 +31,8 @@ func TestSentinelsInTheVaultAndInBWOutput(t *testing.T) {
 		fixture func(t *testing.T) *ct.Fixture
 		change  func(s *bwclitest.Scenario)
 		signal  string
+		// answers is the terminal input of the run.
+		answers string
 	}{
 		"verified":       {fixture: func(t *testing.T) *ct.Fixture { return ct.Intact(t) }},
 		"failed verdict": {fixture: failedVerdict},
@@ -43,6 +45,11 @@ func TestSentinelsInTheVaultAndInBWOutput(t *testing.T) {
 		"interrupted": {fixture: func(t *testing.T) *ct.Fixture { return ct.Intact(t) }, change: func(s *bwclitest.Scenario) {
 			s.Commands[secondAttachment] = bwclitest.Behavior{Hang: true, Stderr: stderrSentinel}
 		}, signal: secondAttachment},
+		// An unknown answer and the answer yes, both with a sentinel in
+		// the line.
+		"login retried": {fixture: func(t *testing.T) *ct.Fixture { return ct.Intact(t) }, change: func(s *bwclitest.Scenario) {
+			s.Commands["login"] = bwclitest.Behavior{Stdout: fakeKey, First: []bwclitest.Behavior{refused}}
+		}, answers: ct.Marker + "-answer\ny\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := c.fixture(t)
@@ -58,6 +65,9 @@ func TestSentinelsInTheVaultAndInBWOutput(t *testing.T) {
 				e.location = filepath.Join(e.root, "pro\x1b[2Jfiles")
 				e.store.Location = e.location
 			}
+			if c.answers != "" {
+				e.answers(c.answers)
+			}
 			if c.signal != "" {
 				go func() {
 					e.waitForCommand(c.signal)
@@ -65,6 +75,17 @@ func TestSentinelsInTheVaultAndInBWOutput(t *testing.T) {
 				}()
 			}
 			r := e.runReported()
+			if c.answers != "" {
+				// The question goes to the standard error of the login.
+				prompted, err := os.ReadFile(e.deps.Stderr.Name())
+				if err != nil {
+					t.Fatal(err)
+				}
+				if e.questions() != 2 || strings.Contains(string(prompted), ct.Marker+"-answer") {
+					t.Errorf("standard error of the login:\n%s", prompted)
+				}
+				r.want(t, "Login:       2 attempts\n")
+			}
 			if len(f.Sensitive()) < 10 || !strings.Contains(r.stdout, "Logout:") {
 				t.Fatalf("precondition: %d sentinels\n%s", len(f.Sensitive()), r.stdout)
 			}
