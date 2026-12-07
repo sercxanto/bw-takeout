@@ -968,7 +968,17 @@ In the dev container on Linux amd64 with `bw` 2026.11.1 (npm layout, SHA-256 of 
 - Ctrl-C at the email, password and two-step prompts: no question, `Failed:      login: bw login failed: exit` without an exit code, `Logout:      not needed, bw reported no login` (0.7 to 0.8 s). Without the fix for finding C1 of the first review, the question appeared in all three.
 - A wrong password, then the right one: `Login:       2 attempts`, the verdict `verified`, `Logout:      ok (0.4 s)`, one device more than before the run.
 
-Not run here: the CI runner, macOS, Windows and Bitwarden Cloud, and an interrupt at the question against the real `bw`. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
+Not run here: the CI runner, which the [run of the workflow `vaultwarden.yml`](#vaultwarden-ci-run-of-7-december-2026-login-retry) on the commit of this change covers, macOS, Windows and Bitwarden Cloud, and an interrupt at the question against the real `bw`. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
+
+### Vaultwarden CI Run of 7 December 2026, login-retry
+
+The workflow `vaultwarden.yml` ran on the branch `login-retry`, on the commit `5977d1a`, which holds the code of the change and the fixes of both review rounds (run 47931096970, ubuntu-24.04, Linux amd64, Go 1.27.3, `bw` 2026.11.1 with the SHA-256 of `bw.js` `5fdd56c7497a68ef3ec782f709df6409eae9167e5babdd65747cf02e394068d3`). It was started with `gh workflow run` on the maintainer's request and its job succeeded in 2 minutes 59 seconds. All 42 tests of `internal/e2e` passed in 151 seconds, and the log check found none of the 74 recorded values.
+
+- Wrong master password and wrong two-step code: the question appeared once; `Failed:      login: bw login failed: exit, exit code 1`, `Logout:      not needed, bw reported no login (0.9 s)`, no `Login:` line.
+- Ctrl-C at the email, password and two-step prompts: no question; `Failed:      login: bw login failed: exit`, `Logout:      not needed, bw reported no login (0.9 s)`, no `Login:` line.
+- A wrong password, then the right one: `Login:       2 attempts`, `Logout:      ok (0.6 s)`, exit status 0.
+
+This confirms on the CI runner the [local run](#vaultwarden-test-run-of-7-december-2026-login-retry). Not run: macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
 
 ## Skip Report
 

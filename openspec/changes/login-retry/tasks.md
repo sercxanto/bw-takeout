@@ -28,7 +28,7 @@ Model Sonnet, effort high. The change is small and fully designed, but it adds a
 
 - [x] 5.1 In `internal/e2e/login_failure_test.go`, answer the question with `n` in both login failure scenarios and assert that it appeared once after the prompts of `bw`. Add a scenario that types a wrong master password, answers the question with an empty line, then types the right password and code, and expects exit status 0, a verified generation, `Login:       2 attempts`, a kept profile and one device entry (design D7). Update the description of the scenarios in `docs/development/testing.md`. Verify: `go vet -tags vaultwarden ./internal/e2e/` passes.
 - [x] 5.2 Run `go test -count=1 -tags vaultwarden -v ./internal/e2e/` in the dev container. Verify: all tests pass, the question appears in both login failure scenarios and in the new one, and the new scenario reports two attempts. If a refused login gives another class than `exit`, record it and stop for a maintainer decision.
-- [ ] 5.3 Ask the maintainer to start `vaultwarden.yml` on the commit of this change and record the run in `docs/development/testing.md` with the commit, the duration and the `Failed:`, `Login:` and `Logout:` lines of the login scenarios. Verify: the record names a passing run.
+- [x] 5.3 Ask the maintainer to start `vaultwarden.yml` on the commit of this change and record the run in `docs/development/testing.md` with the commit, the duration and the `Failed:`, `Login:` and `Logout:` lines of the login scenarios. Verify: the record names a passing run.
 
 ## 6. Review fixes
 
