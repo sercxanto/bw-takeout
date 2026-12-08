@@ -1,6 +1,6 @@
 # Configuration File Format
 
-Status: proposed
+Status: accepted
 
 ## Context
 

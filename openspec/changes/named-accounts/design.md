@@ -60,7 +60,7 @@ Fixed after the review (review of 8 December 2026):
 - **JSON.** No dependency, but no comments in a file that is kept by hand.
 - **`github.com/pelletier/go-toml/v2`.** Also strict (`DisallowUnknownFields`). BurntSushi was chosen for having no dependencies; either would do.
 
-A configuration format is hard to reverse once users keep files in it, so the choice is recorded in a new ADR 0010 (proposed).
+A configuration format is hard to reverse once users keep files in it, so the choice is recorded in a new ADR 0010, proposed with this change and accepted by the maintainer on 8 December 2026.
 
 ### D3: Sections, names and what the defaults may hold
 
