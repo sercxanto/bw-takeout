@@ -37,7 +37,7 @@ Model Sonnet, effort high. The change touches many packages and adds two depende
 
 - [x] 6.1 Run the intact scenario of `internal/e2e` once through a configuration file written to a temporary directory, with `--account`, a relative recipients file and the address of the test account, so that `bw` does not prompt for the address. Keep the existing flag-based scenarios. Update the description of the scenarios in `docs/development/testing.md`. Verify: `go vet -tags vaultwarden ./internal/e2e/` passes.
 - [x] 6.2 Run `go test -count=1 -tags vaultwarden -v ./internal/e2e/` in the dev container. Verify: all tests pass, the scenario with the file sees no prompt `Email address:` and reports `Config:` and `Account:`, and the generation names the account of the file. If `bw` prompts for the address despite the argument, record it and stop for a maintainer decision.
-- [ ] 6.3 Ask the maintainer to start `vaultwarden.yml` on the commit of this change and record the run in `docs/development/testing.md` with the commit, the duration and the `Config:`, `Account:` and `Logout:` lines of the scenario with the file. Verify: the record names a passing run.
+- [x] 6.3 Ask the maintainer to start `vaultwarden.yml` on the commit of this change and record the run in `docs/development/testing.md` with the commit, the duration and the `Config:`, `Account:` and `Logout:` lines of the scenario with the file. Verify: the record names a passing run.
 
 ## Review fixes
 

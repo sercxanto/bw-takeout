@@ -718,7 +718,7 @@ Every scenario of the four deltas of the change named-accounts has at least one 
 |  | Status without an address | `collect.TestAccountRefused` |
 |  | No expected address | `collect.TestAccountAccepted` |
 
-Beyond the scenarios, `config.TestMessagesRepeatNoValue` checks that no message about the file repeats a value, also not through a message of the TOML library, `config.TestMessagesArePrintable` that a key cannot steer the terminal, and `config.TestFileIsReadStrictly` that a key in another case and an array of tables are refused, which the library alone accepts. `config.TestExampleOfTheConfigurationPage` reads the example of the [configuration page](../user/configuration.md). `config.TestUnknownUserDirectory` covers a user directory that the platform does not report. `bwcli.TestNewRefusesAnInvalidAddress` checks that no caller can pass an unchecked address to `bw`, `collect.TestAccountCheckAfterTheFreshness` the order of the two checks, and a case of `TestSentinelsInTheVaultAndInBWOutput` the output of a refused account. The user directories that `adrg/xdg` reports on each platform are not tested. The refusal of a server or email address on Windows is tested with the operating system of the checks replaced, on Linux; the behavior of `cmd.exe` that it guards against was not observed.
+Beyond the scenarios, `config.TestMessagesRepeatNoValue` checks that no message about the file repeats a value, also not through a message of the TOML library, `config.TestMessagesArePrintable` that a key cannot steer the terminal, and `config.TestFileIsReadStrictly` that a key in another case and an array of tables are refused, which the library alone accepts. `config.TestExampleOfTheConfigurationPage` reads the example of the [configuration page](../user/configuration.md). `config.TestUnknownUserDirectory` covers a user directory that the platform does not report. `bwcli.TestNewRefusesAnInvalidAddress` checks that no caller can pass an unchecked address to `bw`, `collect.TestAccountCheckAfterTheFreshness` the order of the two checks, and a case of `TestSentinelsInTheVaultAndInBWOutput` the output of a refused account. The user directories that `adrg/xdg` reports on each platform are not tested. The refusal of a server or email address on Windows is tested with the operating system of the checks replaced, so it runs on every platform; the behavior of `cmd.exe` that it guards against was not observed.
 
 ### Test Run of 18 November 2026, interactive-backup-run
 
@@ -1062,6 +1062,24 @@ In the dev container on Debian 12.15, Linux x86_64, with Go 1.27.3, `bw` 2026.11
 In the scenario with the configuration file, `bw` showed the prompts `Master password` and `Two-step login code` and none for the email address. The report named `Config:`, `Account:     home`, `CA:` and the recipients file with their resolved paths, the verdict was `verified` with 0 findings, and the run ended with `Logout:      ok (0.4 s)`.
 
 Not run: the refusal of addresses on Windows with a real `cmd.exe`, macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
+
+### Vaultwarden CI Run of 8 December 2026, named-accounts
+
+With the permission of the maintainer, the workflow `vaultwarden.yml` was started by hand on the branch `named-accounts`, on the commit `3b65b33` (run 48162352383, ubuntu-24.04, Linux amd64, Go 1.27.3, `bw` 2026.11.1 with the SHA-256 of `bw.js` `5fdd56c7497a68ef3ec782f709df6409eae9167e5babdd65747cf02e394068d3`). The run succeeded in 2 minutes 58 seconds, all 46 tests of `internal/e2e` passed, and the log check found none of the 79 recorded values. The commit holds the code of the change and its review fixes.
+
+The scenario with the configuration file showed the prompts `Master password` and `Two-step login code` and reported:
+
+```text
+Config:      /tmp/TestIntactVaultThroughTheConfigurationFile3234159800/003/config/config.toml
+Account:     home
+Logout:      ok (0.4 s)
+```
+
+Not run: macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
+
+### CI Run of 8 December 2026, named-accounts
+
+The workflow `ci.yml` was started by hand on the same commit `3b65b33` ([run](https://github.com/sercxanto/bw-takeout/actions/runs/48163026030)) and passed on `ubuntu-24.04`, `macos-26` and `windows-2025`. The first attempt of the macOS job never got a runner and was cancelled by GitHub; only that job was started again. In the dev container, `gofmt -l .`, `go vet` for Linux, `GOOS=darwin`, `GOOS=windows` and with the tag `vaultwarden`, `go mod tidy -diff`, `go test -race ./...` and `mise run check` passed. Evidence level: mock. Not covered: a real `bw` on macOS or Windows, and the behavior of `cmd.exe` with a real `bw.cmd`.
 
 ## Skip Report
 
