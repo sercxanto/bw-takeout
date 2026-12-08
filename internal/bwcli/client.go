@@ -80,6 +80,11 @@ type Config struct {
 	// CAFile is an optional absolute path of an additional certificate
 	// authority file. It is given to bw in NODE_EXTRA_CA_CERTS.
 	CAFile string
+	// Email is the address of the account. The login passes it to bw as an
+	// argument, so that bw does not prompt for it. It is visible in the
+	// process list and is no secret (design D6 of the change
+	// named-accounts, ADR 0006). Empty passes none.
+	Email string
 	// Timeouts are the time limits. The login has none.
 	Timeouts Timeouts
 	// OutputLimit bounds standard output of one command in bytes. Zero
@@ -119,6 +124,9 @@ func New(cfg Config) (*Client, error) {
 	}
 	if cfg.CAFile != "" && !filepath.IsAbs(cfg.CAFile) {
 		return nil, errors.New("bwcli: the certificate authority file must be an absolute path")
+	}
+	if cfg.Email != "" && !ValidEmailAddress(cfg.Email) {
+		return nil, errors.New("bwcli: not an email address")
 	}
 	if cfg.DataDir == cfg.WorkDir {
 		return nil, errors.New("bwcli: the data directory and the working directory must differ")

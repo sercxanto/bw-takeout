@@ -63,6 +63,61 @@ func runBackupWith(t *testing.T, s *vaultServer, a *account, answers map[string]
 // new temporary directory.
 func runBackupIn(t *testing.T, s *vaultServer, a *account, answers map[string]answerFunc, limit time.Duration, bw, state string, extra ...string) *backupRun {
 	t.Helper()
+	flags := func(_ string, r *backupRun, recipients string) []string {
+		return append([]string{
+			"--server", s.URL,
+			"--ca", s.CAFile,
+			"--bw", bw,
+			"--target", r.Target,
+			"--recipients-file", recipients,
+		}, extra...)
+	}
+	return runBackupArgs(t, a, answers, limit, state, flags)
+}
+
+// configAccount is the account name in the configuration file of
+// runBackupFromFile.
+const configAccount = "home"
+
+// runBackupFromFile runs the backup of an account of a configuration file:
+// the file lies in a directory of its own and names the recipients file
+// next to it by a relative path (change named-accounts). It returns the
+// path of the file.
+func runBackupFromFile(t *testing.T, s *vaultServer, a *account, answers map[string]answerFunc) (*backupRun, string) {
+	t.Helper()
+	var file string
+	r := runBackupArgs(t, a, answers, backupLimit, "", func(root string, r *backupRun, recipients string) []string {
+		dir := filepath.Join(root, "config")
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(recipients, filepath.Join(dir, "recipients.txt")); err != nil {
+			t.Fatal(err)
+		}
+		content := fmt.Sprintf(`[defaults]
+server = %q
+recipients-file = "recipients.txt"
+ca = %q
+bw = %q
+
+[account.%s]
+email = %q
+target = %q
+`, s.URL, s.CAFile, bwPath(t), configAccount, a.Email, r.Target)
+		file = filepath.Join(dir, "config.toml")
+		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return []string{"--account", configAccount, "--config", file}
+	})
+	return r, file
+}
+
+// runBackupArgs runs bw-takeout backup with the arguments that flags
+// returns for the temporary directory, the run and its recipients file.
+func runBackupArgs(t *testing.T, a *account, answers map[string]answerFunc, limit time.Duration, state string,
+	flags func(root string, r *backupRun, recipients string) []string) *backupRun {
+	t.Helper()
 	root := t.TempDir()
 	r := &backupRun{
 		Target:   filepath.Join(root, "target"),
@@ -93,13 +148,7 @@ func runBackupIn(t *testing.T, s *vaultServer, a *account, answers map[string]an
 		t.Fatal(err)
 	}
 
-	cmd := exec.Command(takeout, append([]string{"backup",
-		"--server", s.URL,
-		"--ca", s.CAFile,
-		"--bw", bw,
-		"--target", r.Target,
-		"--recipients-file", recipients,
-	}, extra...)...)
+	cmd := exec.Command(takeout, append([]string{"backup"}, flags(root, r, recipients)...)...)
 	cmd.Dir = root
 	cmd.Env = []string{
 		"PATH=" + os.Getenv("PATH"),

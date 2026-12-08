@@ -45,3 +45,11 @@ func SetLogoutReturnedHook(f func(interrupted func() bool)) (restore func()) {
 	}
 	return func() { logoutReturned = func(*runner) {} }
 }
+
+// SetSystem lets the tests run the checks as on another operating system.
+// The returned function restores the default.
+func SetSystem(goos string) (restore func()) {
+	before := system
+	system = goos
+	return func() { system = before }
+}

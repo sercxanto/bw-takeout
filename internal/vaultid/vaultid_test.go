@@ -1,6 +1,8 @@
 package vaultid_test
 
 import (
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -64,6 +66,29 @@ func TestOrganizationIDs(t *testing.T) {
 	} {
 		if got := vaultid.ValidOrganizationID(tc.id); got != tc.ok {
 			t.Errorf("%s: got %v, want %v", tc.name, got, tc.ok)
+		}
+	}
+}
+
+// The list of chosen organizations of the flag and of the configuration
+// file: UUID form, lowercased, no duplicate, order kept.
+func TestAppendOrganizationID(t *testing.T) {
+	const a, b = "0C000000-0000-4000-8000-00000000000A", "0c000000-0000-4000-8000-00000000000b"
+	ids, err := vaultid.AppendOrganizationID(nil, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, err = vaultid.AppendOrganizationID(ids, b)
+	if err != nil || !slices.Equal(ids, []string{strings.ToLower(a), b}) {
+		t.Fatalf("ids %v, %v", ids, err)
+	}
+	for value, want := range map[string]error{
+		strings.ToLower(a): vaultid.ErrOrganizationTwice,
+		"club":             vaultid.ErrOrganizationForm,
+	} {
+		got, err := vaultid.AppendOrganizationID(ids, value)
+		if !errors.Is(err, want) || !slices.Equal(got, ids) {
+			t.Errorf("%q: %v, %v, want %v", value, got, err, want)
 		}
 	}
 }

@@ -52,9 +52,9 @@ func (w *Writer) line(format string, args ...any) {
 	fmt.Fprintf(w.stdout, format+"\n", args...)
 }
 
-// Setup writes the lines that name bw, the server, the target, the number
-// of recipients, the chosen organizations, the crash dump protection and
-// the profile.
+// Setup writes the lines that name the configuration file and the account,
+// bw, the server, the target, the number of recipients, the chosen
+// organizations, the crash dump protection and the profile.
 func (w *Writer) Setup(s run.Setup) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -63,6 +63,15 @@ func (w *Writer) Setup(s run.Setup) {
 
 func (w *Writer) setup(s run.Setup) {
 	w.server = s.Server
+	// Only a run from a configuration file has these lines, and names the
+	// recipients file and the certificate authority file, so that the
+	// report shows what the paths of the file became (design D8 of named-accounts).
+	recipients := strconv.Itoa(s.Recipients)
+	if s.ConfigFile != "" {
+		w.line("Config:      %s", clean(s.ConfigFile))
+		w.line("Account:     %s", clean(s.Account))
+		recipients += " from " + clean(s.RecipientsFile)
+	}
 	w.line("bw:          %s", clean(s.BWPath))
 	if s.BWVersion != "" || s.BWSHA256 != "" {
 		w.line("bw version:  %s, sha256 %s", clean(s.BWVersion), clean(s.BWSHA256))
@@ -70,8 +79,11 @@ func (w *Writer) setup(s run.Setup) {
 		w.line("bw version:  unknown")
 	}
 	w.line("Server:      %s", clean(s.Server))
+	if s.ConfigFile != "" && s.CAFile != "" {
+		w.line("CA:          %s", clean(s.CAFile))
+	}
 	w.line("Target:      %s", clean(s.Target))
-	w.line("Recipients:  %d", s.Recipients)
+	w.line("Recipients:  %s", recipients)
 	// Omitted without a chosen organization, so that such a report keeps
 	// its lines (design D10 of organization-export).
 	if len(s.Organizations) > 0 {

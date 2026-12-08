@@ -3,7 +3,8 @@
 // capture-collection, openspec/changes/archive/2026-11-18-capture-collection/design.md):
 //
 //   - [Collector.Snapshot] forces one sync, checks that the snapshot is
-//     fresh, checks the role in each chosen organization and collects the
+//     fresh, confirms the expected account, checks the role in each chosen
+//     organization and collects the
 //     four documents, the two documents of each chosen organization, their
 //     decryption error counts, the manifest source and the plan of
 //     attachment downloads.
@@ -25,8 +26,12 @@
 //   - Freshness (D3): the moment the sync starts, truncated to
 //     milliseconds, must not lie after the last sync time of the status
 //     that follows the sync, and the state must be unlocked.
+//   - Account (D7 of named-accounts): with an expected address, the accepted
+//     status must report it, compared without regard to case, otherwise the
+//     collection ends with an [AccountError] before the organization list
+//     and any document.
 //   - Organizations (D2 of organization-export): with a chosen organization,
-//     the organization list is read after the freshness check and before
+//     the organization list is read after the account check and before
 //     the first document. Each chosen organization must be listed with a
 //     confirmed membership and the role owner or admin, otherwise the
 //     collection ends with an [OrganizationError] before any document. On

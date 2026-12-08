@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -66,7 +67,7 @@ func TestUsagePageMatchesBackupFlags(t *testing.T) {
 	}
 	synopsis, _, _ := strings.Cut(backupUsage, "\n\n")
 	want := flagsIn(synopsis)
-	if len(want) != 6 {
+	if len(want) != 9 {
 		t.Fatalf("usage text names %v", want)
 	}
 	if got := flagsIn(blocks[0]); !slices.Equal(got, want) {
@@ -88,11 +89,21 @@ func TestUsagePageMatchesBackupFlags(t *testing.T) {
 	if got := flagsIn(flagList); !slices.Equal(got, want) {
 		t.Errorf("flag list of the usage text names %v, synopsis %v", got, want)
 	}
-	// Every flag the usage text names is one the command accepts.
-	args := []string{"--server", "https://vault.example.org", "--target", "t", "--recipients-file", "r", "--bw", "b", "--ca", "c",
-		"--organization", "0c000000-0000-4000-8000-00000000000a"}
-	if backupFlags(args) == nil || !slices.Equal(flagsIn(strings.Join(args, " ")), want) {
-		t.Errorf("the command does not accept %v", want)
+	// Every flag the usage text names is one the command accepts, in one of
+	// its two forms.
+	flags := []string{"--server", "https://vault.example.org", "--target", "t", "--recipients-file", "r", "--bw", "b", "--ca", "c",
+		"--organization", "0c000000-0000-4000-8000-00000000000a", "--email", "alice@example.org"}
+	if _, err := backupFlags(flags); err != nil {
+		t.Errorf("flags refused: %v", err)
+	}
+	file := writeConfig(t, filepath.Join(t.TempDir(), "config.toml"),
+		"[account.a]\nemail = \"a@example.org\"\nserver = \"https://vault.example.org\"\ntarget = \"t\"\nrecipients-file = \"r\"\n")
+	account := []string{"--account", "a", "--config", file}
+	if _, err := backupFlags(account); err != nil {
+		t.Errorf("account refused: %v", err)
+	}
+	if got := flagsIn(strings.Join(append(flags, account...), " ")); !slices.Equal(got, want) {
+		t.Errorf("the test gives %v, the usage text names %v", got, want)
 	}
 }
 
@@ -135,5 +146,38 @@ func TestSecurityPageNamesVerifyCrashDumps(t *testing.T) {
 	sec := section(t, strings.ReplaceAll(string(data), "\r\n", "\n"), "Swap, Hibernation and Core Dumps")
 	if !strings.Contains(sec, "`bw-takeout verify` limits nothing") {
 		t.Error("the section does not say that verify limits no crash dumps")
+	}
+}
+
+// Review fixes 7.5 to 7.9 (C2, S2, S3, C5, C6): statements of the user pages
+// that the configuration file would otherwise make wrong or leave out.
+func TestUserPagesAboutTheConfigurationFile(t *testing.T) {
+	for page, parts := range map[string][]string{
+		"usage.md": {
+			"Without `--organization` and without `organizations` in the configuration file",
+			"or the one the run was given when the status names none",
+		},
+		"security.md": {
+			"A run with `--organization`, or with `organizations` in its account",
+			"which organizations are stored with it",
+			"starts before the report names it",
+			"the server, a certificate authority file, the target",
+		},
+		"recovery.md":    {"`organizations` in the configuration file"},
+		"limitations.md": {"`organizations` in the configuration file"},
+		"configuration.md": {
+			"On every system, a variable",
+			"On Windows an absolute path starts with a drive",
+		},
+	} {
+		data, err := os.ReadFile("../../docs/user/" + page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, part := range parts {
+			if !strings.Contains(string(data), part) {
+				t.Errorf("%s does not say %q", page, part)
+			}
+		}
 	}
 }

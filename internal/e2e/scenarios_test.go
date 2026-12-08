@@ -40,6 +40,50 @@ func TestIntactVaultIsVerified(t *testing.T) {
 	if got, want := promptNames(r.Prompts), "Email address, Master password, "+codePrompt; got != want {
 		t.Fatalf("bw showed the prompts %q, want %q in this order", got, want)
 	}
+	wantVerifiedBackup(t, s, a, inv, r)
+}
+
+// TestIntactVaultThroughTheConfigurationFile is the intact scenario with
+// the inputs from a configuration file (change named-accounts). bw receives
+// the address of the file and does not ask for it, the report names the
+// file and the account, and the generation names the address.
+func TestIntactVaultThroughTheConfigurationFile(t *testing.T) {
+	s, a, inv := seededServer(t)
+	enableTwoStepChecked(t, s, a)
+	r, file := runBackupFromFile(t, s, a, twoStepAnswers(t, a))
+	t.Logf("report:\n%s", r.redacted(a))
+
+	// An answer for the address prompt is at hand, so that a bw that asks
+	// anyway is seen here instead of running into the time limit.
+	if got, want := promptNames(r.Prompts), "Master password, "+codePrompt; got != want {
+		t.Fatalf("bw showed the prompts %q, want %q in this order", got, want)
+	}
+	if v, _ := r.reportLine("Config:"); v != file {
+		t.Errorf("config line %q, want %q", v, file)
+	}
+	if v, _ := r.reportLine("Account:"); v != configAccount {
+		t.Errorf("first account line %q, want %q", v, configAccount)
+	}
+	wantRecipients := "1 from " + filepath.Join(filepath.Dir(file), "recipients.txt")
+	if v, _ := r.reportLine("Recipients:"); v != wantRecipients {
+		t.Errorf("recipients line %q, want %q", v, wantRecipients)
+	}
+	// The line after the sync names the account that the status reported.
+	if v := lastReportLine(r.Report, "Account:"); !strings.HasPrefix(v, a.Email+" (") {
+		t.Errorf("the account line after the sync does not name the address of the file")
+	}
+	gen := wantVerifiedBackup(t, s, a, inv, r)
+	out, err := exec.Command(takeout, "verify", "--identity", r.Identity, gen).CombinedOutput()
+	if err != nil || !strings.Contains(string(out), a.Email) {
+		t.Errorf("verify does not name the address of the file: %v\n%s", err, redactAddress(string(out), a.Email))
+	}
+}
+
+// wantVerifiedBackup checks a backup of the intact vault: a verified
+// generation with every seeded attachment and passkey, and the kept
+// profile. It returns the path of the generation.
+func wantVerifiedBackup(t *testing.T, s *vaultServer, a *account, inv *inventory, r *backupRun) string {
+	t.Helper()
 	if r.ExitCode != 0 {
 		t.Fatalf("exit status %d, want 0", r.ExitCode)
 	}
@@ -96,6 +140,7 @@ func TestIntactVaultIsVerified(t *testing.T) {
 	}
 	r.wantNoUnknownExportKeys(t)
 	r.wantKeptProfile(t, s)
+	return gen
 }
 
 // TestTamperedPasskeyFails is the tampered scenario of design D8: the
