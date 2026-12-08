@@ -23,7 +23,7 @@ See [proposal.md](proposal.md) for the motivation and scope, and the specs of th
 
 - Several accounts in one run. The file and the flag are shaped for it (D1), but this change runs one account.
 - Values in the file that override or extend flags, or flags that override the file.
-- Storing the account name in the manifest. The archive format stays as [ADR 0005](../../../docs/decisions/0005-archive-format.md) fixes it.
+- Storing the account name in the manifest. The archive format stays as [ADR 0005](../../../../docs/decisions/0005-archive-format.md) fixes it.
 - Checking the ownership or permissions of the configuration file (D10).
 
 ## Decisions
@@ -119,7 +119,7 @@ With an address, the login starts `bw login <address> --raw`. Before that, the a
 
 The check lives in one function used by both the flag and the file.
 
-The address becomes visible in the process list of the system while the login runs, including the time the user types the password. It is not a secret, but it is personal data. `bw` offers no other way to pass the address: no variable and no file. [ADR 0006](../../../docs/decisions/0006-secret-boundary.md) forbids secrets as arguments and is updated in place to name the address as an argument that is no secret. The [security page](../../../docs/user/security.md) states it; a user on a shared system can use the flag way without `--email`.
+The address becomes visible in the process list of the system while the login runs, including the time the user types the password. It is not a secret, but it is personal data. `bw` offers no other way to pass the address: no variable and no file. [ADR 0006](../../../../docs/decisions/0006-secret-boundary.md) forbids secrets as arguments and is updated in place to name the address as an argument that is no secret. The [security page](../../../../docs/user/security.md) states it; a user on a shared system can use the flag way without `--email`.
 
 Fixed after the review (review of 8 December 2026, S1, maintainer decision): Windows starts a batch file, such as the `bw.cmd` that npm installs, through `cmd.exe`, which reads `&`, `|`, `<`, `>`, `^`, `"` and `%` in an argument as its own, however the argument is quoted for the program. A crafted address could then start a program. The checks end such a run before the first `bw` process unless `bw` is an `.exe` file, which also covers a path to the batch file without its ending. The address stays accepted on other systems and with `bw.exe`. The tests use a stand-in for `bw`; the behavior of `cmd.exe` with a real `bw.cmd` was not observed. Rejected: refusing these characters everywhere, as some are allowed in an address; documenting it only.
 

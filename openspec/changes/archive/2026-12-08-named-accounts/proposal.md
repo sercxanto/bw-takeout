@@ -32,7 +32,7 @@ Out of scope: one run over several accounts (the next change; `--account` is mea
 
 ## Impact
 
-**Product requirements addressed** ([requirements](../../../docs/product/requirements.md)): several accounts and servers are part of the expansion goal, and server and account scope must be clearly attributable. The account check ties each target to the account its file names.
+**Product requirements addressed** ([requirements](../../../../docs/product/requirements.md)): several accounts and servers are part of the expansion goal, and server and account scope must be clearly attributable. The account check ties each target to the account its file names.
 
 **Requirements touched without a delta:**
 
@@ -63,7 +63,7 @@ Out of scope: one run over several accounts (the next change; `--account` is mea
 - `docs/development/architecture.md`: inputs, the new package, roadmap item 5.
 - `docs/development/testing.md`: the spec coverage and the Vaultwarden scenario.
 
-**Existing ADRs:** [0006 Secret boundary](../../../docs/decisions/0006-secret-boundary.md), proposed: updated in place, because it lists what reaches `bw` as an argument; the address is no secret but becomes visible in the process list. 0001 to 0005, 0007 to 0009 are not touched. A new ADR 0010 records the configuration format, because user files make it hard to reverse.
+**Existing ADRs:** [0006 Secret boundary](../../../../docs/decisions/0006-secret-boundary.md), proposed: updated in place, because it lists what reaches `bw` as an argument; the address is no secret but becomes visible in the process list. 0001 to 0005, 0007 to 0009 are not touched. A new ADR 0010 records the configuration format, because user files make it hard to reverse.
 
 **Open evidence:**
 
