@@ -7,6 +7,35 @@
 // organization-export, decision D1.
 package vaultid
 
+import (
+	"errors"
+	"slices"
+	"strings"
+)
+
+// The ways an organization ID is refused.
+var (
+	ErrOrganizationForm  = errors.New("organization ID is not a UUID")
+	ErrOrganizationTwice = errors.New("organization ID given twice")
+)
+
+// AppendOrganizationID appends value, lowercased as bw prints IDs, to the
+// chosen organizations (design D1 of the change organization-export). A
+// value given twice, also in another case, is refused, because it is
+// almost always a typo for another organization. The flag --organization
+// and the list of the configuration file share this rule. After an error
+// ids is returned unchanged.
+func AppendOrganizationID(ids []string, value string) ([]string, error) {
+	if !ValidOrganizationID(value) {
+		return ids, ErrOrganizationForm
+	}
+	id := strings.ToLower(value)
+	if slices.Contains(ids, id) {
+		return ids, ErrOrganizationTwice
+	}
+	return append(ids, id), nil
+}
+
 // ValidItemID reports whether id has the UUID form of 8-4-4-4-12
 // hexadecimal digits.
 func ValidItemID(id string) bool {

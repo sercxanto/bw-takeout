@@ -28,7 +28,7 @@ type Vault interface {
 
 var _ Vault = (*bwcli.Client)(nil)
 
-// Errors of the collection. They carry no value from the status.
+// Errors of the collection. Their texts carry no value from the status.
 var (
 	// ErrNotFresh: the status after the sync holds no last sync time, or
 	// one before the moment the sync was started.
@@ -47,7 +47,25 @@ var (
 	// (design D2 of organization-export). The failure is an
 	// *OrganizationError, which errors.Is matches with this sentinel.
 	ErrOrganization = errors.New("collect: chosen organization refused")
+	// ErrAccount: the status after the sync does not report the expected
+	// address (design D7 of named-accounts). The failure is an
+	// *AccountError, which errors.Is matches with this sentinel.
+	ErrAccount = errors.New("collect: status does not report the expected account")
 )
+
+// AccountError is a status that reports another address than expected, or
+// none. The report names both addresses, which are no vault content; the
+// text of the error names neither.
+type AccountError struct {
+	Expected string
+	// Reported is the address of the status, empty when it holds none.
+	Reported string
+}
+
+func (e *AccountError) Error() string { return ErrAccount.Error() }
+
+// Is reports whether target is ErrAccount.
+func (e *AccountError) Is(target error) bool { return target == ErrAccount }
 
 // OrganizationReason says why a chosen organization was refused.
 type OrganizationReason string
@@ -98,6 +116,10 @@ type Collector struct {
 	// order they were chosen. Without one, the organization list is not
 	// read (design D1 and D2 of organization-export).
 	Organizations []string
+	// Email is the expected address of the account. The status after the
+	// sync must report it, compared without regard to case. Empty compares
+	// nothing (design D7 of named-accounts).
+	Email string
 }
 
 func (c *Collector) now() time.Time {

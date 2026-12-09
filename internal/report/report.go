@@ -47,11 +47,37 @@ func ExitStatus(o *run.Outcome) int {
 func (w *Writer) Final(o *run.Outcome) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	w.failedCheck(o)
 	if o.Verification != nil {
 		w.verdict(o.Verification)
 	}
 	w.ending(o)
 	w.teardown(o)
+}
+
+// checkLabels are the labels of the setup lines, for the inputs a failed
+// check can name.
+var checkLabels = map[run.CheckInput]string{
+	run.CheckTarget:     "Target:      ",
+	run.CheckRecipients: "Recipients:  from ",
+	run.CheckBW:         "bw:          ",
+	run.CheckCA:         "CA:          ",
+}
+
+// failedCheck names the configuration file, the account and the path of the
+// input for a run from a file that failed a check. Such a run has no setup
+// lines, and the file may give a path only in a short form (design D8 of
+// named-accounts).
+func (w *Writer) failedCheck(o *run.Outcome) {
+	if o.Setup.ConfigFile == "" || o.Failure == nil || o.Failure.Phase != run.PhaseChecks {
+		return
+	}
+	w.line("Config:      %s", clean(o.Setup.ConfigFile))
+	w.line("Account:     %s", clean(o.Setup.Account))
+	var ce *run.CheckError
+	if errors.As(o.Failure.Err, &ce) && ce.Path != "" {
+		w.line("%s%s", checkLabels[ce.Input], clean(ce.Path))
+	}
 }
 
 func (w *Writer) verdict(r *verify.Result) {
@@ -144,11 +170,20 @@ func (w *Writer) ending(o *run.Outcome) {
 	}
 }
 
-// failureText is the text of the failure that ended a run. A refused
+// failureText is the text of the failure that ended a run. A failed account
+// check names both addresses (design D8 of named-accounts). A refused
 // organization is named by its ID and the reason in words, and a failed
 // organization command by its operation, class and organization ID
 // (design D10 of organization-export). Every other failure is errText.
 func failureText(err error) string {
+	var ae *collect.AccountError
+	if errors.As(err, &ae) {
+		reported := "no address"
+		if ae.Reported != "" {
+			reported = clean(ae.Reported)
+		}
+		return "account: status reports " + reported + ", expected " + clean(ae.Expected)
+	}
 	var oe *collect.OrganizationError
 	if errors.As(err, &oe) {
 		return "organization " + clean(oe.ID) + ": " + organizationReason(oe.Reason)

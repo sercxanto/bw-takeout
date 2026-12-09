@@ -553,7 +553,7 @@ The change interactive-backup-run adds `internal/run`, `internal/report`, `inter
   - The target is hashed before and after where it must stay untouched. `TMPDIR`, `TMP` and `TEMP` point at an empty directory that must stay empty.
   - A profile directory that cannot be removed is made with a missing write permission on Unix and a file held open inside it on Windows.
 - **Report tests** in `internal/report` render synthetic outcomes: a golden test of the example of design D8, the ending lines of each kind of run, and a table test of `ExitStatus` over every row of design D7.
-- **Command tests** in `cmd/bw-takeout` run the built binary with a search path that holds no `bw` and user cache directories that must stay empty. They cover the usage errors, the checks before the first process, the signals the command subscribes to, and a comparison of the flags in the usage text with the [usage page](../user/usage.md).
+- **Command tests** in `cmd/bw-takeout` run the built binary with a search path that holds no `bw`, user cache directories that must stay empty and a user configuration directory of their own (change named-accounts). They cover the usage errors, the checks before the first process, the signals the command subscribes to, and a comparison of the flags in the usage text with the [usage page](../user/usage.md).
 
 The interrupt tests passed `go test -race -count=20 -run 'Interrupt|Terminate|BWEnds' ./internal/run/` in the dev container on 18 November 2026.
 
@@ -645,6 +645,80 @@ The change reuse-cli-profile added the rows of its three new requirements and of
 The change login-retry added the rows of its three new requirements and of "Login refused twice" (7 December 2026). The fake now answers a login per call: `Behavior.First` answers the first starts of a command one by one (`bwclitest.TestFakeAnswersTheLoginPerCall`), so a retry with a later success is covered by run tests and not only at unit level. `TestLoginRefusedByTheServer` now answers the question with no. The question itself has unit tests in `internal/run/question_test.go` over a pipe: every answer, a line over 64 bytes, the end of input, a context that ends while the read waits, and that bytes after the line ending stay in the pipe. Beyond the scenarios, `TestSecondAttemptFailsInAnotherWay` checks that the run names the failure of the last attempt, `TestInterruptDuringTheLogoutBeforeTheNextAttempt` that an interrupt ends the logout after a yes and starts no further login, and a case of `TestSentinelsInTheVaultAndInBWOutput` that an answer is not printed. The review fix of 7 December 2026 added `TestInterruptThatFollowsTheEndOfInput`, which fails without its fix: an interrupt that follows the end of input still counts as one at the question, and the logout is not skipped. Its other fix added `TestBWEndedByASignalIsNotRetried`, in a file that is not built on Windows, because a process there has no end by a signal. The behavior of the question on Windows with a real console is untested, and so is Ctrl-C at a prompt of `bw` there.
 
 The change organization-export added the rows of "Organizations are chosen by flag" and the organization scenarios of the modified requirements (21 November 2026). The usage errors of the flag run the built command with the fake `bw` given as `--bw` and check that no profile was created, so no `bw` process can have started. `report.TestReportWithOneOrganization` is the golden report of a run with one organization; the golden report of a run without one, `report.TestReportOfTheDesignExample`, is unchanged. The finding line with the organization is in `report.TestFindingLineNamesEverySetField` and `report.TestFindingLineOfAChangedOrganization`.
+
+### Spec Scenario Coverage of named-accounts
+
+Every scenario of the four deltas of the change named-accounts has at least one test. Names without a package are in `internal/run`. The mapping was checked with `go test -list` on 8 December 2026.
+
+| Requirement | Scenario | Test |
+|---|---|---|
+| backup-config: The configuration file has a default location | Default location on Linux | `config.TestDefaultPathOnLinux` |
+|  | File given by flag | `main.TestAccountFromTheFile` |
+|  | No file at the default location | `main.TestNoFileAtTheDefaultLocation`, `config.TestMissingOrUnreadableFile` |
+| backup-config: The file is TOML and read strictly | Unknown key | `config.TestFileIsReadStrictly`, `main.TestErrorsOfTheFile` |
+|  | Duplicate section | `config.TestFileIsReadStrictly`, `main.TestErrorsOfTheFile` |
+|  | Wrong type | `config.TestFileIsReadStrictly` |
+|  | Error in an account that is not chosen | `config.TestFileIsReadStrictly`, `main.TestErrorsOfTheFile` |
+| backup-config: No key gets a second value | Key twice in two spellings | `config.TestAKeyIsNeverGivenTwice` |
+|  | Section written as a list | `config.TestASectionIsNeverBuiltFromAnArray` |
+| backup-config: Accounts are sections with restricted names | Chosen account | `config.TestAccountsAreSections` |
+|  | Unknown account | `config.TestAccountsAreSections`, `main.TestErrorsOfTheFile` |
+|  | Name with a dot | `config.TestAccountsAreSections` |
+| backup-config: An account names its address, server, target and recipients | Complete account | `config.TestAccountValues` |
+|  | Missing email | `config.TestAccountValues` |
+|  | Server not HTTPS | `config.TestAccountValues`, `main.TestErrorsOfTheFile` |
+|  | Organization ID given twice | `config.TestAccountValues`, `main.TestErrorsOfTheFile` |
+|  | Organizations in the order of the list | `config.TestAccountValues`, `main.TestAccountFlagAlone` |
+| backup-config: Defaults complete an account | Recipients from the defaults | `config.TestDefaultsCompleteAnAccount` |
+|  | Account value replaces the default | `config.TestDefaultsCompleteAnAccount` |
+|  | Target in the defaults | `config.TestDefaultsCompleteAnAccount`, `main.TestErrorsOfTheFile` |
+| backup-config: Paths in the file are portable | Home directory | `config.TestPathsInTheFile` |
+|  | Relative path | `config.TestPathsInTheFile` |
+|  | Documents directory | `config.TestPathsInTheFile` |
+|  | Environment variable not expanded | `config.TestPathsInTheFile` |
+|  | Unsupported prefixes | `config.TestUnsupportedPrefixes` |
+| backup-config: Flags keep their meaning without a file | File present, flags given | `main.TestFlagsDoNotReadTheFile` |
+| backup-run: The account flag replaces the input flags | Account flag alone | `main.TestAccountFlagAlone` |
+|  | Account flag with a target flag | `main.TestAccountFlagWithAnInputFlag` |
+|  | Account flag twice | `main.TestRepeatedAccountFlag` |
+|  | Configuration flag without an account | `main.TestConfigFlagWithoutAccount` |
+| backup-run: The email flag names the login address | Address without an at sign | `main.TestInvalidEmailFlag`, `bwcli.TestValidEmailAddress` |
+|  | Address that reads as an option | `main.TestInvalidEmailFlag`, `bwcli.TestValidEmailAddress` |
+|  | Valid address | `main.TestEmailFlag`, `TestEveryAttemptPassesTheAddress` |
+|  | Flags without an email address | `main.TestEmailFlag`, `bwcli.TestLoginArguments`, `collect.TestAccountAccepted` |
+| backup-run: An address that the Windows shell would read ends the run | Batch file and an address with an ampersand | `TestAddressThatTheWindowsShellWouldRead` |
+|  | Batch file and a server address with an ampersand | `TestServerAddressThatTheWindowsShellWouldRead` |
+|  | Executable file | `TestAddressThatBWReceives`, `TestServerAddressThatBWReceives` |
+| backup-run: Report names a failed check of a run with a configuration file | Missing target named by the file | `TestFailedCheckNamesThePath`, `report.TestFailedCheckLines` |
+|  | Missing target given by flag | `report.TestFailedCheckLines`, `main.TestBackupTargetMissingWithoutBW` |
+| backup-run: Report names the certificate authority file of the configuration file | Certificate authority file from the configuration file | `TestSetupNamesTheCertificateAuthority`, `report.TestCertificateAuthorityLine` |
+| backup-run: Report names a failed account check | Another account logged in | `report.TestAccountFailureLines`, `TestAnotherAccountEndsTheRun` |
+|  | Status without an address | `report.TestAccountFailureLines` |
+| backup-run: Backup inputs are flags | Server flag missing | `main.TestServerFlagMissing` |
+|  | Server address not HTTPS | `main.TestServerAddressNotHTTPS` |
+|  | Address of the Cloud without a host | `main.TestServerAddressOfTheCloudWithoutHost` |
+| backup-run: Report shows the setup and the leftovers | Leftovers present | `TestLeftoversPresent` |
+|  | Chosen organizations | `TestChosenOrganizations`, `report.TestReportWithOneOrganization` |
+|  | Run with a configuration file | `report.TestReportOfARunWithAConfigurationFile`, `TestSetupNamesTheConfigurationFile`, `main.TestAccountFromTheFile` |
+|  | Run with flags only | `report.TestReportOfARunFromFlags` |
+| backup-run: Report shows how the run ended | Profile not removed | `TestProfileNotRemoved` |
+|  | Status without server address | `TestStatusWithoutServerAddress`, `report.TestStatusWithoutServerAddressUsesTheFlag` |
+|  | Organization check failed | `TestOrganizationCheckFailed`, each reason in `report.TestOrganizationFailureLines` |
+|  | Organization export failed | `TestOrganizationExportFailed`, after the logout of bw in `TestOrganizationExportLogsOut` |
+|  | Logout without a login | `TestLoginRefusedByTheServer`, `report.TestLogoutLines` |
+| backup-run: Organizations are chosen by flag | Two organizations | `main.TestTwoOrganizations`, `TestChosenOrganizations` |
+|  | Organization ID not a UUID | `main.TestOrganizationIDNotAUUID` |
+|  | Same organization twice | `main.TestSameOrganizationTwice` |
+|  | No organization flag | `main.TestNoOrganizationFlag`, `TestNoOrganizationFlag` |
+| bw-invocation: The login receives a given email address | Login with an address | `bwcli.TestLoginArguments`, `e2e.TestIntactVaultThroughTheConfigurationFile` |
+|  | Login without an address | `bwcli.TestLoginArguments` |
+|  | Second attempt with an address | `TestEveryAttemptPassesTheAddress` |
+| capture-collection: The account is confirmed after the status | Same address in another case | `collect.TestAccountAccepted`, `TestAccountInAnotherCase` |
+|  | Another account | `collect.TestAccountRefused`, `TestAnotherAccountEndsTheRun` |
+|  | Status without an address | `collect.TestAccountRefused` |
+|  | No expected address | `collect.TestAccountAccepted` |
+
+Beyond the scenarios, `config.TestMessagesRepeatNoValue` checks that no message about the file repeats a value, also not through a message of the TOML library, `config.TestMessagesArePrintable` that a key cannot steer the terminal, and `config.TestFileIsReadStrictly` that a key in another case and an array of tables are refused, which the library alone accepts. `config.TestExampleOfTheConfigurationPage` reads the example of the [configuration page](../user/configuration.md). `config.TestUnknownUserDirectory` covers a user directory that the platform does not report. `bwcli.TestNewRefusesAnInvalidAddress` checks that no caller can pass an unchecked address to `bw`, `collect.TestAccountCheckAfterTheFreshness` the order of the two checks, and a case of `TestSentinelsInTheVaultAndInBWOutput` the output of a refused account. The user directories that `adrg/xdg` reports on each platform are not tested. The refusal of a server or email address on Windows is tested with the operating system of the checks replaced, so it runs on every platform; the behavior of `cmd.exe` that it guards against was not observed.
 
 ### Test Run of 18 November 2026, interactive-backup-run
 
@@ -826,6 +900,7 @@ The suite needs the tools of `mise.toml` and the npm `bw` of `mise run setup`, a
 | `TestWrongTwoStepCodeFailsLogin`, `TestWrongCodeIsWrongByConstruction` | The same assertions with the right password and a wrong code, with `bw` showing the three prompts in order before the question. The wrong code is the code of a step 100 steps before the current one, moved back while it equals the code of one of the three steps the server accepts or of the last used step. The unit test checks this for 2000 clock positions |
 | `TestCtrlCAtAPromptEndsTheRun` | Change login-retry, review fix: an account with two-step login, no seeded vault, Ctrl-C at `Email address`, at `Master password` and at `Two-step login code`, one run each. No question follows, `Failed:      login: bw login failed: exit` without an exit code, no `Login:` line, and otherwise the assertions of `TestWrongPasswordFailsLogin` |
 | `TestSecondLoginAttemptSucceeds` | Change login-retry: a seeded account with two-step login, a wrong master password, an empty line at the question, then the right password and code. The prompts are `Email address`, `Master password`, the question, `Email address`, `Master password`, `Two-step login code`, in this order. Exit status 0, the verdict `verified`, `Login:       2 attempts`, exactly one generation in the target, the last line `Profile:     kept`, the kept profile in the profile location, and one device more on the server than before the run |
+| `TestIntactVaultThroughTheConfigurationFile` | Change named-accounts: the intact scenario with `--account` and `--config`. The file holds `server`, `ca`, `bw` and a relative `recipients-file` in `[defaults]`, and the address of the test account and the target in the account section. `bw` showed only `Master password` and `Two-step login code`, no prompt for the address. The report names the file in `Config:`, the account name in `Account:` and the resolved recipients file, then the address after the sync. Otherwise the assertions of `TestIntactVaultIsVerified`, and `bw-takeout verify` names the address of the file |
 | `TestLogCheckFindsRecordedValues` | The log check finds a recorded value and text of the session key form and names only their kind |
 | `TestIntactVaultIsVerified` | Two-step login is enabled through the API after seeding, `bw` showed exactly the prompts `Email address`, `Master password` and `Two-step login code`, in this order. Exit status 0, the verdict `verified`, exactly one generation in the target and no partial one, `bw-takeout verify` exits with 0, the generation holds both seeded attachments with their SHA-256, the archived item's attachment among them, and one passkey with the seeded credential ID, no warning `export_key_unknown`, `export_key_unknown_omitted` or `export_item_type_unknown`, and the profile location holds the kept profile |
 | `TestTamperedPasskeyFails` | The account has no two-step login, and `bw` showed only `Email address` and `Master password`. After the encrypted `keyValue` of the passkey is replaced through the API with a well-formed ciphertext under a foreign key: exit status 1, `Generation:  none published, the verdict is failed`, the finding `failed passkey_count_mismatch` for the passkey item with `expected=1 found=0` as the only failed finding, the finding `unverified document_decryption_errors` for the plaintext export with a count of at least 1 (design D3 of the change bw-version-2026-11), an empty target and the kept profile in the profile location |
@@ -979,6 +1054,32 @@ The workflow `vaultwarden.yml` ran on the branch `login-retry`, on the commit `5
 - A wrong password, then the right one: `Login:       2 attempts`, `Logout:      ok (0.6 s)`, exit status 0.
 
 This confirms on the CI runner the [local run](#vaultwarden-test-run-of-7-december-2026-login-retry). Not run: macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
+
+### Vaultwarden Test Run of 8 December 2026, named-accounts
+
+In the dev container on Debian 12.15, Linux x86_64, with Go 1.27.3, `bw` 2026.11.1 (npm layout, SHA-256 of `bw.js` `5fdd56c7497a68ef3ec782f709df6409eae9167e5babdd65747cf02e394068d3`) and Vaultwarden 1.37.4 for linux/amd64, `go test -count=1 -tags vaultwarden -v ./internal/e2e/` ran on the working tree of this change with all review fixes, on top of the commit `8606a2b`. All 46 tests passed in 132 seconds, none skipped, and the log check found none of the 79 recorded values.
+
+In the scenario with the configuration file, `bw` showed the prompts `Master password` and `Two-step login code` and none for the email address. The report named `Config:`, `Account:     home`, `CA:` and the recipients file with their resolved paths, the verdict was `verified` with 0 findings, and the run ended with `Logout:      ok (0.4 s)`.
+
+Not run: the refusal of addresses on Windows with a real `cmd.exe`, macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
+
+### Vaultwarden CI Run of 8 December 2026, named-accounts
+
+With the permission of the maintainer, the workflow `vaultwarden.yml` was started by hand on the branch `named-accounts`, on the commit `3b65b33` (run 48162352383, ubuntu-24.04, Linux amd64, Go 1.27.3, `bw` 2026.11.1 with the SHA-256 of `bw.js` `5fdd56c7497a68ef3ec782f709df6409eae9167e5babdd65747cf02e394068d3`). The run succeeded in 2 minutes 58 seconds, all 46 tests of `internal/e2e` passed, and the log check found none of the 79 recorded values. The commit holds the code of the change and its review fixes.
+
+The scenario with the configuration file showed the prompts `Master password` and `Two-step login code` and reported:
+
+```text
+Config:      /tmp/TestIntactVaultThroughTheConfigurationFile3234159800/003/config/config.toml
+Account:     home
+Logout:      ok (0.4 s)
+```
+
+Not run: macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
+
+### CI Run of 8 December 2026, named-accounts
+
+The workflow `ci.yml` was started by hand on the same commit `3b65b33` ([run](https://github.com/sercxanto/bw-takeout/actions/runs/48163026030)) and passed on `ubuntu-24.04`, `macos-26` and `windows-2025`. The first attempt of the macOS job never got a runner and was cancelled by GitHub; only that job was started again. In the dev container, `gofmt -l .`, `go vet` for Linux, `GOOS=darwin`, `GOOS=windows` and with the tag `vaultwarden`, `go mod tidy -diff`, `go test -race ./...` and `mise run check` passed. Evidence level: mock. Not covered: a real `bw` on macOS or Windows, and the behavior of `cmd.exe` with a real `bw.cmd`.
 
 ## Skip Report
 

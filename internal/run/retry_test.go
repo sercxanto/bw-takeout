@@ -134,6 +134,28 @@ func TestLoginAtTheSecondAttempt(t *testing.T) {
 	}
 }
 
+// Scenarios "Login with an address" and "Second attempt with an address"
+// of the change named-accounts: every attempt passes the address.
+func TestEveryAttemptPassesTheAddress(t *testing.T) {
+	e := newEnv(t, refusedThenAccepted(t))
+	e.cfg.Email = fakeEmail
+	e.answers("y\n")
+	r := e.runReported()
+	if r.status != 0 || r.o.LoginAttempts != 2 {
+		t.Fatalf("status %d, %d attempts\n%s", r.status, r.o.LoginAttempts, r.stdout)
+	}
+	var logins [][]string
+	for _, rec := range e.records() {
+		if rec.Args[0] == "login" {
+			logins = append(logins, rec.Args)
+		}
+	}
+	want := []string{"login", fakeEmail, "--raw"}
+	if len(logins) != 2 || !slices.Equal(logins[0], want) || !slices.Equal(logins[1], want) {
+		t.Errorf("logins %q, want twice %q", logins, want)
+	}
+}
+
 // Scenario "Three refused logins". The third answer must stay unread.
 func TestThreeRefusedLogins(t *testing.T) {
 	s := scenarioOf(t, ct.Intact(t))

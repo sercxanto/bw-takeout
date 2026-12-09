@@ -15,7 +15,10 @@ const (
 	sessionKeyLength = 88
 )
 
-// Login runs the interactive bw login --raw (design D6). It refuses before
+// Login runs the interactive bw login --raw (design D6), with the address
+// of the configuration as its only other argument, if there is one. The
+// password, the two-step method and the codes are never arguments; bw
+// prompts for them. It refuses before
 // any start unless standard input and standard error are a terminal and
 // Version has confirmed that bw uses the data directory. The child reads
 // from and prompts on the terminal; its standard output goes through a pipe
@@ -50,7 +53,11 @@ func (c *Client) Login(ctx context.Context) error {
 	defer stop()
 	stdout := &limitedBuffer{limit: loginOutputLimit, onExceed: stop}
 	defer stdout.wipe()
-	p := exec.CommandContext(runCtx, c.cfg.Executable, "login", "--raw")
+	args := []string{"login", "--raw"}
+	if c.cfg.Email != "" {
+		args = []string{"login", c.cfg.Email, "--raw"}
+	}
+	p := exec.CommandContext(runCtx, c.cfg.Executable, args...)
 	p.Dir = c.cfg.WorkDir
 	p.Env = c.environ(true, false)
 	p.Stdin = c.cfg.Stdin

@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/sercxanto/bw-takeout/internal/profile"
 	"github.com/sercxanto/bw-takeout/internal/vaultid"
@@ -170,6 +171,26 @@ func ValidServerAddress(address string) bool {
 	}
 	norm, err := profile.NormalizeServer(address)
 	return err == nil && norm != cloudWithoutHost
+}
+
+// maxEmailLength is the longest login address in bytes.
+const maxEmailLength = 256
+
+// ValidEmailAddress reports whether address may be passed to bw login as
+// an argument (design D6 of the change named-accounts): it holds an @ that
+// is neither its first nor its last character, which bw requires, does not
+// start with a dash, which bw would read as an option, holds no white space
+// and no control character, and has at most 256 bytes. The backup command
+// checks the flag and the configuration file with it before the first
+// process, and New refuses any other address.
+func ValidEmailAddress(address string) bool {
+	if len(address) < 3 || len(address) > maxEmailLength || address[0] == '-' {
+		return false
+	}
+	if strings.IndexFunc(address, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
+		return false
+	}
+	return strings.Contains(address[1:len(address)-1], "@")
 }
 
 // Sync runs a forced sync. bw sync --force propagates a failure of the

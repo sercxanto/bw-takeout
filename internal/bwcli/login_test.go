@@ -28,7 +28,7 @@ type loginFixture struct {
 	stderr string
 }
 
-func newLoginFixture(t *testing.T, login bwclitest.Behavior, input string) *loginFixture {
+func newLoginFixture(t *testing.T, login bwclitest.Behavior, input string, configure ...func(*Config)) *loginFixture {
 	t.Helper()
 	r, w, err := os.Pipe()
 	if err != nil {
@@ -41,9 +41,10 @@ func newLoginFixture(t *testing.T, login bwclitest.Behavior, input string) *logi
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { stderr.Close() })
-	f := newFixture(t, scenario("--version", versionOK, "login --raw", login), func(c *Config) {
+	// The key "login" answers a login with and without an address.
+	f := newFixture(t, scenario("--version", versionOK, "login", login), append(configure, func(c *Config) {
 		c.Stdin, c.Stderr = r, stderr
-	})
+	})...)
 	f.term.terminal = true
 	if _, err := f.client.Version(bg); err != nil {
 		t.Fatal(err)

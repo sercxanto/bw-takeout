@@ -33,6 +33,8 @@ func TestSentinelsInTheVaultAndInBWOutput(t *testing.T) {
 		signal  string
 		// answers is the terminal input of the run.
 		answers string
+		// email is the expected address of the run.
+		email string
 	}{
 		"verified":       {fixture: func(t *testing.T) *ct.Fixture { return ct.Intact(t) }},
 		"failed verdict": {fixture: failedVerdict},
@@ -50,6 +52,7 @@ func TestSentinelsInTheVaultAndInBWOutput(t *testing.T) {
 		"login retried": {fixture: func(t *testing.T) *ct.Fixture { return ct.Intact(t) }, change: func(s *bwclitest.Scenario) {
 			s.Commands["login"] = bwclitest.Behavior{Stdout: fakeKey, First: []bwclitest.Behavior{refused}}
 		}, answers: ct.Marker + "-answer\ny\n"},
+		"another account": {fixture: func(t *testing.T) *ct.Fixture { return ct.Intact(t) }, email: "alice@example.test"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := c.fixture(t)
@@ -58,6 +61,7 @@ func TestSentinelsInTheVaultAndInBWOutput(t *testing.T) {
 				c.change(&s)
 			}
 			e := newEnv(t, s)
+			e.cfg.Email = c.email
 			// The profile path holds a control character, where the file
 			// system allows one (task 3.3 of the change
 			// reuse-cli-profile).

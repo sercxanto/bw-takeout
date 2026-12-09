@@ -8,7 +8,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"time"
 
@@ -33,6 +35,10 @@ var (
 // loginAttempts is the largest number of login attempts of a run (design D4
 // of the change login-retry).
 const loginAttempts = 3
+
+// system is the operating system of the run. The tests of this package
+// replace it.
+var system = runtime.GOOS
 
 // snapshotTaken lets the tests of this package see the snapshot, to check
 // that its documents were wiped.
@@ -257,7 +263,7 @@ func (r *runner) prepare(p *profile.Profile) (*bwcli.Client, Phase, error) {
 	for {
 		kept := p.State == profile.StateReused
 		cfg := bwcli.Config{
-			Executable: r.bwPath, DataDir: p.DataDir, WorkDir: p.WorkDir, CAFile: r.caFile,
+			Executable: r.bwPath, DataDir: p.DataDir, WorkDir: p.WorkDir, CAFile: r.caFile, Email: r.cfg.Email,
 			Stdin: r.d.Stdin, Stderr: r.d.Stderr, Terminal: r.d.Terminal,
 		}
 		if kept {
@@ -356,6 +362,8 @@ func (r *runner) replace(p *profile.Profile, reason profile.Reason) error {
 // nothing. Crash dumps are limited first, so that no later check runs with
 // them enabled (design D2 of the change memory-hardening).
 func (r *runner) check() error {
+	// First, so that the report of every failed check can name them.
+	r.o.Setup.ConfigFile, r.o.Setup.Account = r.cfg.ConfigFile, r.cfg.Account
 	protection, err := r.d.LimitCrashDumps()
 	if err != nil {
 		return err
@@ -363,36 +371,44 @@ func (r *runner) check() error {
 	r.o.Setup.CrashDumps = protection
 	r.o.Setup.Server = r.cfg.Server
 	if info, err := os.Stat(r.cfg.Target); err != nil || !info.IsDir() {
-		return ErrTarget
+		return &CheckError{Input: CheckTarget, Path: r.cfg.Target, Err: ErrTarget}
 	}
 	r.o.Setup.Target = r.cfg.Target
 	f, err := os.Open(r.cfg.RecipientsFile)
 	if err != nil {
-		return ErrRecipientsOpen
+		return &CheckError{Input: CheckRecipients, Path: r.cfg.RecipientsFile, Err: ErrRecipientsOpen}
 	}
 	r.recipients, err = archive.ParseRecipientFile(f)
 	f.Close()
 	if err != nil {
-		return err
+		return &CheckError{Input: CheckRecipients, Path: r.cfg.RecipientsFile, Err: err}
 	}
+	r.o.Setup.RecipientsFile = r.cfg.RecipientsFile
 	r.o.Setup.Recipients = len(r.recipients)
 	r.o.Setup.Organizations = append([]string(nil), r.cfg.Organizations...)
 
 	r.bwPath, err = resolveBW(r.cfg.BW)
 	if err != nil {
-		return err
+		return &CheckError{Input: CheckBW, Path: r.cfg.BW, Err: err}
 	}
 	r.o.Setup.BWPath = r.bwPath
+	if shellReads(system, r.bwPath, r.cfg.Server) {
+		return &CheckError{Input: CheckBW, Path: r.bwPath, Err: ErrServerForShell}
+	}
+	if shellReads(system, r.bwPath, r.cfg.Email) {
+		return &CheckError{Input: CheckBW, Path: r.bwPath, Err: ErrEmailForShell}
+	}
 
 	if r.cfg.CAFile != "" {
 		r.caFile, err = regularFile(r.cfg.CAFile)
 		if err != nil {
-			return ErrCAFile
+			return &CheckError{Input: CheckCA, Path: r.cfg.CAFile, Err: ErrCAFile}
 		}
+		r.o.Setup.CAFile = r.caFile
 	}
 	partials, err := publish.ListPartial(r.cfg.Target, r.d.Now())
 	if err != nil {
-		return ErrTargetList
+		return &CheckError{Input: CheckTarget, Path: r.cfg.Target, Err: ErrTargetList}
 	}
 	r.o.Leftovers.Partials, r.o.Leftovers.Target = partials, r.cfg.Target
 	return nil
@@ -416,6 +432,14 @@ func resolveBW(given string) (string, error) {
 		return "", ErrBWNotFound
 	}
 	return abs, nil
+}
+
+// shellReads reports whether a command shell would take characters of an
+// argument of bw, the server or the email address, for its own (design D6 of named-accounts). Windows starts a batch
+// file, such as the bw.cmd that npm installs, through its shell, also when
+// it is named without the ending. Only an .exe file is started directly.
+func shellReads(goos, bw, argument string) bool {
+	return goos == "windows" && !strings.EqualFold(filepath.Ext(bw), ".exe") && strings.ContainsAny(argument, `&|<>^"%`)
 }
 
 // regularFile returns the absolute form of path when it opens and is a
@@ -456,7 +480,7 @@ func (r *runner) session(client *bwcli.Client, loginStarted *bool) {
 	}
 
 	r.at(PhaseSnapshot)
-	collector := &collect.Collector{Now: r.d.Now, Wait: r.d.Wait, Organizations: r.cfg.Organizations}
+	collector := &collect.Collector{Now: r.d.Now, Wait: r.d.Wait, Organizations: r.cfg.Organizations, Email: r.cfg.Email}
 	snap, err := collector.Snapshot(r.ctx, client)
 	if err != nil {
 		r.fail(PhaseSnapshot, err)

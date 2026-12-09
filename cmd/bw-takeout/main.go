@@ -1,14 +1,16 @@
 // Command bw-takeout backs up a personal Bitwarden vault with the
 // official CLI and checks a backup offline:
 //
-//	bw-takeout backup --server <https-url> --target <dir> --recipients-file <file> [--bw <path>] [--ca <file>] [--organization <id>]...
+//	bw-takeout backup --account <name> [--config <file>]
+//	bw-takeout backup --server <https-url> --target <dir> --recipients-file <file> [--email <address>] [--bw <path>] [--ca <file>] [--organization <id>]...
 //	bw-takeout verify --identity <file> <generation-directory>
 //
 // backup runs in package run and reports through package report (design
 // of the change interactive-backup-run). verify needs no network, no bw and
 // no other program; it lives in package offline (design D10 of the change
 // archive-generation, D9 of interactive-backup-run). This package only
-// parses flags, wires signals and returns the exit status.
+// parses flags, reads the configuration file through package config, wires
+// signals and returns the exit status.
 package main
 
 import (
@@ -21,6 +23,7 @@ import (
 	"strings"
 
 	"github.com/sercxanto/bw-takeout/internal/bwcli"
+	"github.com/sercxanto/bw-takeout/internal/config"
 	"github.com/sercxanto/bw-takeout/internal/offline"
 	"github.com/sercxanto/bw-takeout/internal/report"
 	"github.com/sercxanto/bw-takeout/internal/run"
@@ -37,17 +40,31 @@ const (
 	exitIncompleteTeardown = report.ExitIncompleteTeardown
 )
 
-const backupUsage = `usage: bw-takeout backup --server <https-url> --target <dir> --recipients-file <file>
-                         [--bw <path>] [--ca <file>] [--organization <id>]...
+const backupUsage = `usage: bw-takeout backup --account <name> [--config <file>]
+       bw-takeout backup --server <https-url> --target <dir> --recipients-file <file>
+                         [--email <address>] [--bw <path>] [--ca <file>]
+                         [--organization <id>]...
 
 Backs up one account interactively. The login and its two-step code are
-typed at the terminal.
+typed at the terminal. The inputs come either from an account of the
+configuration file or from the other flags, never from both.
 
 Flags:
-  --server <https-url>      HTTPS address of the server (required); for
-                            Bitwarden Cloud (US) https://vault.bitwarden.com
-  --target <dir>            existing directory for the generation (required)
-  --recipients-file <file>  age recipients, one per line (required)
+  --account <name>          account of the configuration file, given once;
+                            only --config may be given with it
+  --config <file>           configuration file to read instead of
+                            bw-takeout/config.toml in the user configuration
+                            directory
+  --server <https-url>      HTTPS address of the server (required without
+                            --account); for Bitwarden Cloud (US)
+                            https://vault.bitwarden.com
+  --target <dir>            existing directory for the generation (required
+                            without --account)
+  --recipients-file <file>  age recipients, one per line (required without
+                            --account)
+  --email <address>         address of the account; bw then does not ask for
+                            it, and the backup ends if another account is
+                            logged in
   --bw <path>               bw executable (default: bw on the search path)
   --ca <file>               additional certificate authority file
   --organization <id>       organization to back up as well, by its ID; the
@@ -80,54 +97,121 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 	return exitUsage
 }
 
-// backupFlags parses the flags of design D2. It returns nil after a
-// usage error.
-func backupFlags(args []string) *run.Config {
+// errUsage is a usage error that only the usage text answers.
+var errUsage = errors.New("usage")
+
+// backupFlags parses the flags of the backup command (design D2, and D1 and
+// D9 of named-accounts). With --account every input comes from the
+// configuration file, otherwise every input from the flags and no file is
+// read. The error is errUsage, a message about the flags, or a
+// *config.Error about the file.
+func backupFlags(args []string) (*run.Config, error) {
 	fl := flag.NewFlagSet("backup", flag.ContinueOnError)
 	fl.SetOutput(io.Discard)
 	cfg := &run.Config{}
+	// Collected, so that a second --account does not replace the first one
+	// unnoticed: one run backs up one account.
+	var accounts listFlag
+	fl.Var(&accounts, "account", "")
+	file := fl.String("config", "", "")
 	fl.StringVar(&cfg.Server, "server", "", "")
 	fl.StringVar(&cfg.Target, "target", "", "")
 	fl.StringVar(&cfg.RecipientsFile, "recipients-file", "", "")
+	fl.StringVar(&cfg.Email, "email", "", "")
 	fl.StringVar(&cfg.BW, "bw", "", "")
 	fl.StringVar(&cfg.CAFile, "ca", "", "")
-	fl.Var((*organizationFlag)(&cfg.Organizations), "organization", "")
+	// The organization IDs are checked after the two ways were told apart,
+	// so that a flag next to --account is named also with a wrong value.
+	var organizations listFlag
+	fl.Var(&organizations, "organization", "")
 	if err := fl.Parse(args); err != nil || fl.NArg() != 0 {
-		return nil
+		return nil, errUsage
+	}
+	// A flag counts as given also with an empty value. Visit goes by name,
+	// so the same call always names the same flag.
+	given := map[string]bool{}
+	var input string
+	fl.Visit(func(f *flag.Flag) {
+		given[f.Name] = true
+		if input == "" && f.Name != "account" && f.Name != "config" {
+			input = f.Name
+		}
+	})
+	switch {
+	case given["account"] && input != "":
+		return nil, fmt.Errorf("--%s cannot be combined with --account", input)
+	case len(accounts) > 1:
+		return nil, errors.New("--account may be given only once")
+	case given["account"] && given["config"] && *file == "":
+		return nil, errors.New("--config is empty")
+	case given["account"]:
+		return fromFile(*file, accounts[0])
+	case given["config"]:
+		return nil, errors.New("--config needs --account")
 	}
 	if cfg.Server == "" || cfg.Target == "" || cfg.RecipientsFile == "" || !bwcli.ValidServerAddress(cfg.Server) {
-		return nil
+		return nil, errUsage
 	}
-	return cfg
-}
-
-// organizationFlag collects the values of the repeatable flag
-// --organization (design D1 of organization-export). Each value must have
-// the UUID form and is lowercased, as bw prints IDs. A value given twice,
-// also in another case, is a usage error, because it is almost always a
-// typo for another organization. The order of the flags is kept.
-type organizationFlag []string
-
-func (f *organizationFlag) String() string { return strings.Join(*f, ",") }
-
-func (f *organizationFlag) Set(value string) error {
-	if !vaultid.ValidOrganizationID(value) {
-		return errors.New("organization ID is not a UUID")
-	}
-	id := strings.ToLower(value)
-	for _, seen := range *f {
-		if seen == id {
-			return errors.New("organization ID given twice")
+	for _, value := range organizations {
+		var err error
+		if cfg.Organizations, err = vaultid.AppendOrganizationID(cfg.Organizations, value); err != nil {
+			return nil, errUsage
 		}
 	}
-	*f = append(*f, id)
+	if given["email"] && !bwcli.ValidEmailAddress(cfg.Email) {
+		return nil, errors.New("--email is not an email address")
+	}
+	return cfg, nil
+}
+
+// fromFile returns the inputs of the account name of the configuration
+// file, the one at the default location when path is empty.
+func fromFile(path, name string) (*run.Config, error) {
+	if path == "" {
+		var err error
+		if path, err = config.DefaultPath(); err != nil {
+			return nil, err
+		}
+	}
+	a, err := config.Load(path, name, config.SystemDirs())
+	if err != nil {
+		return nil, err
+	}
+	return &run.Config{
+		Server: a.Server, Target: a.Target, RecipientsFile: a.RecipientsFile, BW: a.BW, CAFile: a.CAFile,
+		Organizations: a.Organizations, Email: a.Email, ConfigFile: a.File, Account: a.Name,
+	}, nil
+}
+
+// reportUsage writes a usage error of the backup command. An error of the
+// configuration file is one line; the usage text would not help with it
+// (design D9 of named-accounts).
+func reportUsage(stderr io.Writer, err error) {
+	var fileError *config.Error
+	if errors.As(err, &fileError) {
+		fmt.Fprintf(stderr, "bw-takeout: %v\n", fileError)
+		return
+	}
+	if !errors.Is(err, errUsage) {
+		fmt.Fprintf(stderr, "bw-takeout: %v\n", err)
+	}
+	fmt.Fprint(stderr, backupUsage)
+}
+
+// listFlag collects the values of a repeatable flag in their order.
+type listFlag []string
+
+func (f *listFlag) String() string { return strings.Join(*f, ",") }
+
+func (f *listFlag) Set(value string) error {
+	*f = append(*f, value)
 	return nil
 }
 
 func runBackup(args []string, stdout, stderr io.Writer) int {
-	cfg := backupFlags(args)
-	if cfg == nil {
-		fmt.Fprint(stderr, backupUsage)
+	cfg, err := backupFlags(args)
+	if err != nil {
+		reportUsage(stderr, err)
 		return exitUsage
 	}
 	keepRunningOnBrokenPipe()

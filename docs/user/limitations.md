@@ -31,9 +31,25 @@ It cannot detect:
 - **Completeness against the server.** "Verified" covers the personal items in the local snapshot that the CLI exported during the capture and, for each chosen organization, the items of its organization exports. An omission in a step that both exports share, and items that the CLI leaves out of every document, stay invisible. Every result states this scope and lists it as a limit.
 
 
+## Account Check
+
+With an email address, from `--email` or from the [configuration file](configuration.md), a run compares it with the address that `bw status` reports after the sync ([usage](usage.md#account-check)).
+
+- **Only the address is compared**, without regard to case. Nothing else says which account it is: not the server, which `--server` or the file fixes, and not the account ID. An account whose address was changed on the server no longer matches until you change the address in the file. Two accounts that carried the same address one after the other cannot be told apart.
+- **The same address written in another way ends the run.** An address with non-ASCII characters that the file and the server encode differently does not match. The run then writes no generation and names both addresses.
+- **Without an address nothing is compared**, as in a run with flags and without `--email`.
+- **Bitwarden Cloud was not tested.** Against a real server the check ran on Vaultwarden only.
+
+## Configuration File
+
+- **macOS and Windows are untested by hand.** The location of the file and the `xdg:documents`, `xdg:downloads` and `xdg:desktop` directories come there from Go and from the library `adrg/xdg`. The automated tests cover how a path is resolved with a given directory, not which directory the system reports.
+- **Ownership and permissions are not checked**, see [security](security.md#the-configuration-file).
+- **One account per run.** Several accounts need several calls.
+- **Two forbidden TOML spellings are accepted**, see [errors](configuration.md#errors).
+
 ## Organizations
 
-`bw-takeout backup --organization <id>` backs up a chosen organization through `bw export --organizationid`, see [usage](usage.md#organizations) and [ADR 0008](../decisions/0008-organization-export.md). Vaultwarden 1.37.4 with `bw` 2026.10.1 is the only server it was tested with: in the [spike of 21 November 2026](../research/organization-export-spike-2026-11-21.md) and in the automated [Vaultwarden tests](../development/testing.md#vaultwarden-tests). Bitwarden Cloud has not been tested.
+`bw-takeout backup` with `--organization <id>`, or with `organizations` in the configuration file, backs up a chosen organization through `bw export --organizationid`, see [usage](usage.md#organizations) and [ADR 0008](../decisions/0008-organization-export.md). Vaultwarden 1.37.4 with `bw` 2026.10.1 is the only server it was tested with: in the [spike of 21 November 2026](../research/organization-export-spike-2026-11-21.md) and in the automated [Vaultwarden tests](../development/testing.md#vaultwarden-tests). Bitwarden Cloud has not been tested.
 
 - **Separate reads from the server.** Unlike the personal exports and the item lists, which come from the local snapshot of one forced sync, each organization export fetches the organization from the server again. The verification compares the revision date of each item in both exports and in the item lists. A difference fails the capture as `organization_changed_during_capture`, and the remedy is to run again; the run does not retry on its own. A change that leaves every revision date as it was stays invisible. Every result with a chosen organization lists this limit as `organization_exports_separate_server_reads`.
 - **The role is checked first.** The account must be owner or admin with a confirmed membership, which the run reads from `bw list organizations` after the login. A wrong ID or a missing role therefore costs one login. On Vaultwarden, an organization export of an account without that role was answered with 401, and `bw` then logged itself out, so every later command failed as not logged in. The run avoids this by its own check. A role that changes between the check and the export still ends the run with the organization export, the class `not_logged_in` and the organization ID.
@@ -71,7 +87,8 @@ The program starts the official `bw` program. The handling of it is tested again
 - **Retried downloads.** A download that times out or ends with a non-zero exit code is tried up to three times, with waits of 2 and 5 seconds. If the third attempt fails as well, the download is reported as failed and the capture fails. Other attachments are still downloaded.
 - **Attachments larger than 1 GiB.** The program holds at most 1 GiB of output per `bw` command. A larger attachment fails once, without a retry, and the capture fails in every run.
 - **Time limit of 5 minutes per attempt.** `bw` downloads, decrypts and only then writes an attachment, so the limit covers the whole transfer. Within 5 minutes, an attachment of 100 MB needs about 3 Mbit/s and one of 500 MB about 14 Mbit/s. An attachment too large for the connection fails on every attempt and in every run, so the account gets no generation until the limit can be configured. A hanging download costs at most 15 minutes in all.
-- **No proxy support yet.** Proxy variables of your environment are not passed to `bw`, so `bw` connects without a proxy. `bw` itself reads only the lowercase `http_proxy` and `https_proxy`. How a proxy is configured is decided together with the configuration format.
+- **No proxy support yet.** Proxy variables of your environment are not passed to `bw`, so `bw` connects without a proxy. `bw` itself reads only the lowercase `http_proxy` and `https_proxy`. How a proxy is configured is not decided yet; the [configuration file](configuration.md) has no key for it.
+- **Some addresses need `bw.exe` on Windows.** An email or server address with `&`, `|`, `<`, `>`, `^`, `"` or `%` is refused when `bw` is not an `.exe` file, such as the `bw.cmd` of an npm installation ([security](security.md#the-email-address-in-the-process-list)). For an email address, you can use flags without `--email` and type it at the prompt of `bw`.
 
 ## Interrupting a Backup
 

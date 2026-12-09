@@ -2,6 +2,7 @@ package collect
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/sercxanto/bw-takeout/internal/archive"
@@ -119,13 +120,14 @@ func (s *Snapshot) Wipe() {
 	}
 }
 
-// Snapshot forces a sync, checks that the snapshot is fresh, checks the
-// role in each chosen organization and collects the four documents and the
-// documents of the chosen organizations (designs D3 to D6, and D2 and D3 of
-// organization-export). Any failure ends the collection: no snapshot is
+// Snapshot forces a sync, checks that the snapshot is fresh, confirms the
+// expected account, checks the role in each chosen organization and
+// collects the four documents and the documents of the chosen organizations
+// (designs D3 to D6, D2 and D3 of organization-export, and D7 of
+// named-accounts). Any failure ends the collection: no snapshot is
 // returned, and documents collected before the failure are wiped. A failure
-// of a bw command is the *bwcli.Error of that command, and a refused
-// organization an *OrganizationError.
+// of a bw command is the *bwcli.Error of that command, another account an
+// *AccountError and a refused organization an *OrganizationError.
 func (c *Collector) Snapshot(ctx context.Context, v Vault) (*Snapshot, error) {
 	// bw writes lastSync with millisecond precision. Truncating also drops
 	// the monotonic reading, so the comparison uses the wall clock as bw
@@ -143,6 +145,15 @@ func (c *Collector) Snapshot(ctx context.Context, v Vault) (*Snapshot, error) {
 	}
 	if st.LastSync == nil || st.LastSync.Truncate(time.Millisecond).Before(t0) {
 		return nil, ErrNotFresh
+	}
+
+	// The account is confirmed before anything of the vault is read. The
+	// login already received the address; this check does not depend on
+	// what bw did with it, and covers a profile in which another account
+	// was left logged in. Bitwarden lowercases addresses in places, so the
+	// case is ignored.
+	if c.Email != "" && !strings.EqualFold(c.Email, st.UserEmail) {
+		return nil, &AccountError{Expected: c.Email, Reported: st.UserEmail}
 	}
 
 	names, err := c.checkOrganizations(ctx, v)

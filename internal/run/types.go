@@ -21,7 +21,8 @@ import (
 // wait that long.
 const DefaultLogoutLimit = 10 * time.Second
 
-// Config holds the inputs of one run, as the flags give them (design D2).
+// Config holds the inputs of one run, as the flags or the configuration
+// file give them (design D2, and D1 of named-accounts).
 type Config struct {
 	// Server is the HTTPS address of the server.
 	Server string
@@ -35,10 +36,21 @@ type Config struct {
 	// CAFile is an optional certificate authority file.
 	CAFile string
 	// Organizations are the chosen organization IDs, lowercase and in the
-	// order of the flags. The command line checks them before the run
+	// order given. The command line or the configuration file checks them
+	// before the run
 	// (design D1 of organization-export). Without one, the run backs up
 	// the personal vault only.
 	Organizations []string
+	// Email is the address of the account, checked with
+	// bwcli.ValidEmailAddress. The login passes it to bw, and the
+	// collection accepts the status only when it reports this address.
+	// Empty lets bw prompt for it and compares nothing (design D6 and D7
+	// of named-accounts).
+	Email string
+	// ConfigFile and Account name the configuration file and the account
+	// of the run, for the report. Both are empty for a run from flags.
+	ConfigFile string
+	Account    string
 }
 
 // Publisher publishes a generation. *publish.Publisher implements it.
@@ -142,6 +154,11 @@ var (
 	ErrBWNotFound     = errors.New("bw executable not found or not a regular file")
 	ErrCAFile         = errors.New("certificate authority file cannot be opened or is not a regular file")
 	ErrTargetList     = errors.New("target directory cannot be listed")
+	// ErrEmailForShell and ErrServerForShell: on Windows the address would
+	// be read by the command shell of a bw that is a batch file (design D6
+	// of named-accounts).
+	ErrEmailForShell  = errors.New(`the email address holds one of & | < > ^ " %, which Windows would run as a command with a bw that is not an .exe file`)
+	ErrServerForShell = errors.New(`the server address holds one of & | < > ^ " %, which Windows would run as a command with a bw that is not an .exe file`)
 	// ErrInterrupted ends a run that was interrupted between two steps.
 	ErrInterrupted = errors.New("interrupted")
 	// ErrInternal replaces a panic of a step. The value of the panic is
@@ -149,15 +166,50 @@ var (
 	ErrInternal = errors.New("internal error")
 )
 
+// CheckInput names the input a failed check was about.
+type CheckInput string
+
+// The inputs that name a file or a directory.
+const (
+	CheckTarget     CheckInput = "target"
+	CheckRecipients CheckInput = "recipients-file"
+	CheckBW         CheckInput = "bw"
+	CheckCA         CheckInput = "ca"
+)
+
+// CheckError is a check that failed on a file or a directory. Its text is
+// that of Err and does not name Path: the report names it for a run from a
+// configuration file, where the file gave only a short form of it (design
+// D8 of named-accounts).
+type CheckError struct {
+	Input CheckInput
+	// Path is empty when bw was looked up on the search path in vain.
+	Path string
+	Err  error
+}
+
+func (e *CheckError) Error() string { return e.Err.Error() }
+
+func (e *CheckError) Unwrap() error { return e.Err }
+
 // Setup is what the report names before the login (design D8).
 type Setup struct {
+	// ConfigFile and Account name the configuration file and the account
+	// of the run, empty for a run from flags (design D8 of named-accounts).
+	ConfigFile, Account string
 	// BWPath is the absolute path of bw.
 	BWPath string
 	// BWVersion and BWSHA256 are empty when the version query failed.
 	BWVersion, BWSHA256 string
 	Server              string
 	Target              string
-	Recipients          int
+	// RecipientsFile is the path of the recipients file. The report names
+	// it for a run from a configuration file, where it was resolved.
+	RecipientsFile string
+	Recipients     int
+	// CAFile is the certificate authority file, empty without one. The
+	// report names it for a run from a configuration file.
+	CAFile string
 	// Organizations are the chosen organization IDs, in order.
 	Organizations []string
 	// CrashDumps is the crash dump protection of the run.

@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -12,19 +13,31 @@ import (
 )
 
 // sandbox is the environment of a backup command run: a program search
-// path that holds no bw, and user cache and state directories that must
-// stay empty, so that a profile would show up there.
+// path that holds no bw, user cache and state directories that must stay
+// empty, so that a profile would show up there, and an own user
+// configuration directory.
 type sandbox struct {
 	env        []string
 	cache      string
+	config     string
 	target     string
 	recipients string
+}
+
+// defaultConfig is where the command looks for the configuration file
+// inside the sandbox. On macOS the user configuration directory follows the
+// home directory.
+func (s sandbox) defaultConfig() string {
+	if runtime.GOOS == "darwin" {
+		return filepath.Join(s.cache, "Library", "Application Support", "bw-takeout", "config.toml")
+	}
+	return filepath.Join(s.config, "bw-takeout", "config.toml")
 }
 
 func newSandbox(t *testing.T) sandbox {
 	t.Helper()
 	root := t.TempDir()
-	s := sandbox{cache: filepath.Join(root, "cache"), target: filepath.Join(root, "target"), recipients: filepath.Join(root, "recipients.txt")}
+	s := sandbox{cache: filepath.Join(root, "cache"), config: filepath.Join(root, "config"), target: filepath.Join(root, "target"), recipients: filepath.Join(root, "recipients.txt")}
 	for _, d := range []string{s.cache, s.target, filepath.Join(root, "path")} {
 		if err := os.Mkdir(d, 0o700); err != nil {
 			t.Fatal(err)
@@ -36,20 +49,32 @@ func newSandbox(t *testing.T) sandbox {
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
 		switch strings.ToUpper(name) {
-		case "PATH", "HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "LOCALAPPDATA":
+		case "PATH", "HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "LOCALAPPDATA", "XDG_CONFIG_HOME", "APPDATA":
 			continue
 		}
 		s.env = append(s.env, kv)
 	}
-	s.env = append(s.env, "PATH="+filepath.Join(root, "path"), "HOME="+s.cache, "XDG_CACHE_HOME="+s.cache, "XDG_STATE_HOME="+s.cache, "LocalAppData="+s.cache)
+	s.env = append(s.env, "PATH="+filepath.Join(root, "path"), "HOME="+s.cache, "XDG_CACHE_HOME="+s.cache, "XDG_STATE_HOME="+s.cache, "LocalAppData="+s.cache,
+		"XDG_CONFIG_HOME="+s.config, "AppData="+s.config)
 	return s
 }
 
-// wantNoProfile checks that no profile location was created.
+// wantNoProfile checks that no profile location was created. The only
+// thing that may be below the cache directory is a configuration file that
+// the test wrote there, with its directories.
 func (s sandbox) wantNoProfile(t *testing.T) {
 	t.Helper()
-	if entries, _ := os.ReadDir(s.cache); len(entries) != 0 {
-		t.Errorf("the cache directory holds %d entries", len(entries))
+	err := filepath.WalkDir(s.cache, func(path string, _ os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if path != s.cache && !strings.HasPrefix(s.defaultConfig()+string(filepath.Separator), path+string(filepath.Separator)) {
+			t.Errorf("the cache directory holds %s", path)
+		}
+		return nil
+	})
+	if err != nil && !os.IsNotExist(err) {
+		t.Error(err)
 	}
 }
 
@@ -135,10 +160,10 @@ const (
 )
 
 func TestTwoOrganizations(t *testing.T) {
-	cfg := backupFlags([]string{"--server", "https://vault.example.org", "--target", "t", "--recipients-file", "r",
+	cfg, err := backupFlags([]string{"--server", "https://vault.example.org", "--target", "t", "--recipients-file", "r",
 		"--organization", strings.ToUpper(flagOrgB), "--organization", flagOrgA})
-	if cfg == nil {
-		t.Fatal("flags refused")
+	if err != nil {
+		t.Fatal("flags refused:", err)
 	}
 	if !slices.Equal(cfg.Organizations, []string{flagOrgB, flagOrgA}) {
 		t.Errorf("organizations %q, want both in the order given and lowercase", cfg.Organizations)
@@ -183,8 +208,8 @@ func TestSameOrganizationTwice(t *testing.T) {
 }
 
 func TestNoOrganizationFlag(t *testing.T) {
-	cfg := backupFlags([]string{"--server", "https://vault.example.org", "--target", "t", "--recipients-file", "r"})
-	if cfg == nil || cfg.Organizations != nil {
+	cfg, err := backupFlags([]string{"--server", "https://vault.example.org", "--target", "t", "--recipients-file", "r"})
+	if err != nil || cfg.Organizations != nil {
 		t.Fatalf("config %+v", cfg)
 	}
 }
