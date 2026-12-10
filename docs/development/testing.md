@@ -1170,6 +1170,25 @@ In the same dev container with the same versions, the suite ran again on the wor
 
 Not run: macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
 
+### Vaultwarden CI Run of 10 December 2026, multiple-accounts
+
+With the permission of the maintainer, the workflow `vaultwarden.yml` was started by hand on the branch `multiple-accounts`, on the commit `3ea9bb8` ([run 48489134158](https://github.com/sercxanto/bw-takeout/actions/runs/48489134158), ubuntu-24.04, Linux amd64, Go 1.27.3, `bw` 2026.11.1 with the SHA-256 of `bw.js` `5fdd56c7497a68ef3ec782f709df6409eae9167e5babdd65747cf02e394068d3`). The run succeeded in 4 minutes 51 seconds, all 46 tests of `internal/e2e` passed, none skipped, and the log check found none of the 93 recorded values. The commit holds the code of the change and the fixes of its three review rounds.
+
+The scenario with two accounts exited with status 0 after 18.8 seconds, with the prompts `Master password`, `Two-step login code`, `Master password` and `Two-step login code`. Its header and summary lines read, with the addresses replaced and the temporary paths shortened:
+
+```text
+Account 1 of 2: home, <address> on https://localhost:46503
+Account 2 of 2: club, <address> on https://localhost:46503
+Summary:
+  home  verified  …/target-home/bw-takeout-20261210T064047Z-7bd32657
+  club  verified  …/target-club/bw-takeout-20261210T064057Z-57a952a0
+Exit status: 0
+```
+
+In `TestCtrlCAtAPromptEndsTheCall` the call ended 3.0 seconds after Ctrl-C at the first `Master password` prompt with exit status 1, the summary naming `home` as `failed` with `login: bw login failed: exit` and `club` as `not started`.
+
+Not run: macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
+
 ## Skip Report
 
 A skipped test is not a passed test. The program `internal/tools/skipreport` reads the output of `go test -json`, echoes it, and lists every skipped test with its reason. It exits with status 1 when a test failed or when a test was skipped that the list of expected skips does not allow for the platform. Run it the same way locally and in CI:

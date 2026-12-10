@@ -36,7 +36,7 @@ Model Opus, effort high. Most parts are small and fully designed, but the call l
 
 - [x] 6.1 Change the scenarios of `internal/e2e` to the new commands: the flag scenarios call `backup-standalone`, the scenario through the configuration file calls `backup home`. Add a scenario that backs up two synthetic accounts of the same server in one call of `backup` without names, both with two-step login, from a configuration file with both sections. Verify: `go vet -tags vaultwarden ./internal/e2e/` passes.
 - [x] 6.2 Run `go test -count=1 -tags vaultwarden -v ./internal/e2e/` in the dev container. Verify: all tests pass; in the new scenario both accounts are verified, the headers `Account 1 of 2` and `Account 2 of 2` appear before the respective logins, the second account reports the profile as reused, the summary names both as verified, the exit status is 0, and the device list of each account holds one entry. If the second account gets a second device entry or a new device prompt, record it in the design and stop for a maintainer decision.
-- [ ] 6.3 Ask the maintainer to start `vaultwarden.yml` on the commit of this change and record the run in `docs/development/testing.md` with the commit, the duration and the header and summary lines of the scenario with two accounts. Verify: the record names a passing run.
+- [x] 6.3 Ask the maintainer to start `vaultwarden.yml` on the commit of this change and record the run in `docs/development/testing.md` with the commit, the duration and the header and summary lines of the scenario with two accounts. Verify: the record names a passing run.
 
 ## 7. Integration
 
