@@ -1,12 +1,16 @@
 # Configuration
 
-A configuration file names each account you back up once, with its login address, server, target and recipients. A backup then runs by name:
+A configuration file names each account you back up once, with its login address, server, target and recipients. `bw-takeout backup` takes every input from this file. It backs up the accounts you name, in the order you name them, or without a name every account of the file, in the order in which their sections appear in the file:
 
 ```sh
-bw-takeout backup --account home
+bw-takeout backup home
+bw-takeout backup club home
+bw-takeout backup
 ```
 
-The file is optional. Without `--account`, `bw-takeout backup` takes every input from its flags and reads no file, see [usage](usage.md#making-a-backup). One run backs up one account.
+Each account is backed up in a run of its own, one after the other, see [usage](usage.md#making-a-backup).
+
+The file is optional. `bw-takeout backup-standalone` takes every input from its flags, backs up one account and reads no file, see [usage](usage.md#backup-without-a-configuration-file).
 
 The program only reads the file; it creates none. Whoever can write the file, or the recipients file it names, controls where your backups go and who can open them, see [security](security.md#the-configuration-file).
 
@@ -41,16 +45,18 @@ target = "xdg:documents/bw-club"
 organizations = ["0c000000-0000-4000-8000-00000000000a"]
 ```
 
-`bw-takeout backup --account club` backs up the second account. The target directories must exist.
+`bw-takeout backup club` backs up the second account, `bw-takeout backup` both, `home` first. The target directories must exist.
 
 ## Sections and Keys
 
-Each account is one section `[account.<name>]`. A name has 1 to 64 ASCII letters, digits, `-` and `_`, and upper and lower case matter: `--account Home` does not find `[account.home]`.
+Each account is one section `[account.<name>]`. A name has 1 to 64 ASCII letters, digits, `-` and `_`, and upper and lower case matter: `bw-takeout backup Home` does not find `[account.home]`.
+
+The order of the sections is the order of a call without names. Move a section up to back up its account earlier. A section written partly with dotted keys, such as `account.home.email = ...`, takes the place of its first key.
 
 | Key | In an account | In `[defaults]` | Meaning |
 |---|---|---|---|
 | `email` | required | not allowed | The login address. `bw` receives it and does not ask for it, and the run [checks](usage.md#account-check) that this account is the one logged in. |
-| `server` | required here or in `[defaults]` | allowed | As [`--server`](usage.md#making-a-backup): an HTTPS address with a host and without user information. For Bitwarden Cloud (US) `https://vault.bitwarden.com`. |
+| `server` | required here or in `[defaults]` | allowed | As [`--server`](usage.md#backup-without-a-configuration-file): an HTTPS address with a host and without user information. For Bitwarden Cloud (US) `https://vault.bitwarden.com`. |
 | `target` | required | not allowed | An existing directory for the generations of this account. |
 | `recipients-file` | required here or in `[defaults]` | allowed | The [recipients file](usage.md#recipients-file). |
 | `bw` | optional | allowed | The `bw` executable. Without it, `bw` is looked up on the program search path. |
@@ -80,7 +86,7 @@ On Windows, write paths in single quotes, `'C:\Users\alice\backup'`, or with for
 
 ## Errors
 
-The whole file is checked before `bw` starts, also the accounts you did not name. A mistake is a usage error with exit status 2 and one line on standard error that names the file, and the key and the line where known. The values of the file are not repeated. For example:
+The whole file is checked before `bw` starts, also the accounts you did not name. A mistake ends the whole call before any account is backed up. A mistake is a usage error with exit status 2 and one line on standard error that names the file, and the key and the line where known. The values of the file are not repeated. For example:
 
 ```text
 bw-takeout: /home/alice/.config/bw-takeout/config.toml: account.home.tagret: unknown key
@@ -93,8 +99,9 @@ These are errors:
 - a key or section that this page does not name, also one that differs only in upper and lower case,
 - a key in a section where it is not allowed, or a value of the wrong type,
 - a missing required key, or an invalid value: an address, a server address, an organization ID or a path,
-- an account name that does not have the form above, or that the file does not hold.
+- an account name that does not have the form above, or that the file does not hold,
+- a file without any `[account.<name>]` section, when `bw-takeout backup` runs without a name.
 
 TOML also forbids to write one section partly with dotted keys and partly with its header, and to extend an inline table later. The program does not notice these two and reads the parts as one section. A key given twice is still an error.
 
-A target, recipients file, `bw` or certificate authority file that does not exist is not a mistake of the file: the run of that account fails its checks with exit status 1, as with flags. The report then names the file, the account and the path that the value became.
+A target, recipients file, `bw` or certificate authority file that does not exist is not a mistake of the file: that account fails its checks and is skipped, and the other accounts are backed up, see [usage](usage.md#several-accounts-in-one-call). The report then names the file, the account and the path that the value became, and the exit status of the call is 1.

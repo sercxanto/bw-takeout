@@ -2,7 +2,8 @@
 // with a section [defaults] and one section [account.<name>] per account.
 // The whole file is read strictly and checked before the first bw process,
 // also the accounts a run does not use (design D2 to D5 of the change
-// named-accounts, ADR 0010).
+// named-accounts, ADR 0010). Without account names, every account is used
+// in the order of the file (design D2 of the change multiple-accounts).
 package config
 
 import (
@@ -89,30 +90,54 @@ var namePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 const badName = `invalid account name: 1 to 64 ASCII letters, digits, "-" and "_"`
 
+// standalone ends the message about a file that cannot be read: the flags
+// of the standalone command need none (requirement "The configuration file
+// has a default location").
+const standalone = "; to back up without one, use bw-takeout backup-standalone"
+
+// ValidName reports whether name has the form of an account name.
+func ValidName(name string) bool { return namePattern.MatchString(name) }
+
 // Load reads the file at path and returns the account name. Every error is
 // an *Error. dirs are the user directories that ~ and xdg: stand for.
 func Load(path, name string, dirs Dirs) (*Account, error) {
+	accounts, err := LoadAll(path, []string{name}, dirs)
+	if err != nil {
+		return nil, err
+	}
+	return accounts[0], nil
+}
+
+// LoadAll reads the file at path and returns the accounts names in the order
+// given, or, without names, every account of the file in the order in which
+// its sections appear (design D2 of the change multiple-accounts). The whole
+// file is checked either way. Every error is an *Error. dirs are the user
+// directories that ~ and xdg: stand for.
+func LoadAll(path string, names []string, dirs Dirs) ([]*Account, error) {
 	// The file is read as given, so that the system decides what it names.
 	data, err := os.ReadFile(path)
 	file := nameOf(path)
-	fail := func(e *Error) (*Account, error) {
+	fail := func(e *Error) ([]*Account, error) {
 		e.File = file
 		return nil, e
 	}
 	if errors.Is(err, fs.ErrNotExist) {
-		return fail(&Error{Reason: "the configuration file does not exist"})
+		return fail(&Error{Reason: "the configuration file does not exist" + standalone})
 	}
 	if err != nil {
 		var pe *fs.PathError
 		if errors.As(err, &pe) {
 			err = pe.Err
 		}
-		return fail(&Error{Reason: fmt.Sprintf("cannot read the configuration file: %v", err)})
+		return fail(&Error{Reason: fmt.Sprintf("cannot read the configuration file: %v", err) + standalone})
 	}
-	if !namePattern.MatchString(name) {
-		return fail(&Error{Reason: "--account: " + badName})
+	for _, name := range names {
+		if !namePattern.MatchString(name) {
+			// The name is not repeated: it can hold any character.
+			return fail(&Error{Reason: "account name argument: " + badName})
+		}
 	}
-	doc, e := decode(string(data))
+	doc, md, e := decode(string(data))
 	if e != nil {
 		return fail(e)
 	}
@@ -120,12 +145,35 @@ func Load(path, name string, dirs Dirs) (*Account, error) {
 	if e != nil {
 		return fail(e)
 	}
-	account, ok := accounts[name]
-	if !ok {
-		return fail(&Error{Reason: fmt.Sprintf("no account %q: the file holds no section [account.%s]", name, name)})
+	if len(names) == 0 {
+		names = fileOrder(md)
+		if len(names) == 0 {
+			return fail(&Error{Reason: "the file holds no section [account.<name>]"})
+		}
 	}
-	account.File = file
-	return account, nil
+	chosen := make([]*Account, 0, len(names))
+	for _, name := range names {
+		account, ok := accounts[name]
+		if !ok {
+			return fail(&Error{Reason: fmt.Sprintf("no account %q: the file holds no section [account.%s]", name, name)})
+		}
+		account.File = file
+		chosen = append(chosen, account)
+	}
+	return chosen, nil
+}
+
+// fileOrder returns the account names in the order of the file: the first
+// key below account.<name>, a header or a dotted key, fixes the position of
+// <name>.
+func fileOrder(md toml.MetaData) []string {
+	var names []string
+	for _, key := range md.Keys() {
+		if len(key) >= 2 && key[0] == "account" && !slices.Contains(names, key[1]) {
+			names = append(names, key[1])
+		}
+	}
+	return names
 }
 
 // nameOf returns the absolute name of the file that path names, without
@@ -172,23 +220,23 @@ func nameOf(path string) string {
 // therefore checks every key by its exact name; the second decodes into the
 // fixed structs, which rejects a value of the wrong type (design D2). No
 // message of the library is passed on, because they quote values.
-func decode(text string) (*document, *Error) {
+func decode(text string) (*document, toml.MetaData, *Error) {
 	var raw map[string]any
 	md, err := toml.Decode(text, &raw)
 	if err != nil {
-		return nil, syntaxError(err)
+		return nil, md, syntaxError(err)
 	}
 	if e := checkKeys(raw); e != nil {
-		return nil, e
+		return nil, md, e
 	}
 	if e := checkWritten(md); e != nil {
-		return nil, e
+		return nil, md, e
 	}
 	doc := &document{}
 	if _, err := toml.Decode(text, doc); err != nil {
-		return nil, typeError(err)
+		return nil, md, typeError(err)
 	}
-	return doc, nil
+	return doc, md, nil
 }
 
 var (

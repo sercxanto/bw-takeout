@@ -10,5 +10,6 @@
 - proposed · [Organization backup through the organization export](0008-organization-export.md)
 - accepted · [mise for tool versions and tasks](0009-mise.md)
 - accepted · [Configuration file format](0010-configuration-format.md)
+- proposed · [Backup commands](0011-backup-commands.md)
 
 New or superseding decisions follow the criteria in [CONTRIBUTING](../../CONTRIBUTING.md).

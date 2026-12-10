@@ -61,7 +61,7 @@ Before the first `bw` process of a call, the backup command SHALL run the checks
 - **THEN** the run of the second account fails its checks before its first `bw` process
 
 ### Requirement: Accounts are backed up one after the other
-The backup command SHALL start the run of an account only after the run of the account before it has torn down. A run that ends without a generation for any reason other than an interrupt SHALL NOT keep the next account from being backed up.
+The backup command SHALL start the run of an account only after the run of the account before it has torn down. A run that ends without a generation for any reason other than an interrupt, a login that `bw` ended by a signal, or a login that `bw` ended with exit code 0 and without a session key SHALL NOT keep the next account from being backed up.
 
 #### Scenario: Login of the first account declined
 - **WHEN** the first login of the first of two accounts exits with code 1 and the answer to the question is no
@@ -77,7 +77,7 @@ The backup command SHALL start the run of an account only after the run of the a
 - **THEN** the setup lines of the second account state that the profile is reused
 
 ### Requirement: An interrupt ends the remaining accounts
-An interrupt SHALL end the run of the current account as "Interrupts end the run and keep teardown" requires, and the backup command SHALL start no later account. An interrupt that arrives between two runs SHALL start no further run.
+An interrupt SHALL end the run of the current account as "Interrupts end the run and keep teardown" requires, and the backup command SHALL start no later account, also when the interrupt arrives between two runs. A login that `bw` ended by a signal, or with exit code 0 and without a session key, SHALL end the call in the same way after the teardown of that account, and the interrupt SHALL be reported on standard error.
 
 #### Scenario: Interrupt during the first of two accounts
 - **WHEN** an interrupt arrives during the snapshot of the first of two accounts
@@ -88,6 +88,18 @@ An interrupt SHALL end the run of the current account as "Interrupts end the run
 #### Scenario: Interrupt at the question after a refused login
 - **WHEN** the first login of the first of two accounts exits with code 1 and an interrupt arrives while the question waits
 - **THEN** no `bw` process was started for the second account
+
+#### Scenario: Ctrl-C at a prompt of bw
+- **WHEN** an interrupt signal ends `bw` during the first login of the first of two accounts, so that it has no exit code
+- **THEN** the question is not asked
+- **AND** the run of the first account tears down
+- **AND** no `bw` process was started for the second account
+- **AND** the summary names the second account as not started
+
+#### Scenario: Login without a session key
+- **WHEN** the first login of the first of two accounts exits with code 0 without a session key
+- **THEN** the question is not asked
+- **AND** no `bw` process was started for the second account
 
 ### Requirement: A header names each account before its login
 Before the setup lines of each account it backs up, the backup command SHALL print a header with the position of the account in the call, the number of accounts of the call, the account name, its login address and its server. The header SHALL be part of the report and SHALL also be written to standard error when standard output is not a terminal. The standalone backup command SHALL print no header.

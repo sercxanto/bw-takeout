@@ -330,6 +330,10 @@ type Outcome struct {
 	// RemoveErr is a *profile.RemoveError when the profile had to be
 	// removed and could not be.
 	RemoveErr error
+	// Skipped is set by RunAll for an account that failed the checks
+	// before the first run of its call. It was not backed up, and no run
+	// of it started (design D3 of the change multiple-accounts).
+	Skipped bool
 }
 
 // TeardownComplete reports whether the logout was not needed, succeeded or

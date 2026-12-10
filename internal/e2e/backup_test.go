@@ -22,19 +22,26 @@ import (
 // backupLimit bounds one backup under the pseudo-terminal (design D6).
 const backupLimit = 3 * time.Minute
 
-// backupRun is what one bw-takeout backup left behind.
+// backupRun is what one bw-takeout backup or backup-standalone left
+// behind.
 type backupRun struct {
 	ExitCode int
 	Report   string   // standard output, which holds no vault content
 	Prompts  []string // names of the prompts bw showed
+	// Sequence holds the headers of the accounts and the prompts in the
+	// order they appeared on the terminal.
+	Sequence []string
 	Target   string
 	Cache    string // XDG_CACHE_HOME of the run, the former profile location
 	State    string // XDG_STATE_HOME of the run, which holds the kept profile
 	Identity string // age identity file, mode 0600
 	Duration time.Duration
+	// others are the addresses of further accounts of the call, which
+	// redacted replaces as well.
+	others []string
 }
 
-// runBackup runs the built bw-takeout backup against the server with the
+// runBackup runs the built bw-takeout backup-standalone against the server with the
 // answers at the prompts of bw (design D6), by default the address and the
 // password of the account (design D3). The age identity is
 // generated for the run, and the profile location is isolated under a
@@ -65,6 +72,7 @@ func runBackupIn(t *testing.T, s *vaultServer, a *account, answers map[string]an
 	t.Helper()
 	flags := func(_ string, r *backupRun, recipients string) []string {
 		return append([]string{
+			"backup-standalone",
 			"--server", s.URL,
 			"--ca", s.CAFile,
 			"--bw", bw,
@@ -79,10 +87,11 @@ func runBackupIn(t *testing.T, s *vaultServer, a *account, answers map[string]an
 // runBackupFromFile.
 const configAccount = "home"
 
-// runBackupFromFile runs the backup of an account of a configuration file:
-// the file lies in a directory of its own and names the recipients file
-// next to it by a relative path (change named-accounts). It returns the
-// path of the file.
+// runBackupFromFile runs bw-takeout backup of an account of a
+// configuration file, named as an argument: the file lies in a directory
+// of its own and names the recipients file next to it by a relative path
+// (changes named-accounts and multiple-accounts). It returns the path of
+// the file.
 func runBackupFromFile(t *testing.T, s *vaultServer, a *account, answers map[string]answerFunc) (*backupRun, string) {
 	t.Helper()
 	var file string
@@ -108,14 +117,23 @@ target = %q
 		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		return []string{"--account", configAccount, "--config", file}
+		return []string{"backup", "--config", file, configAccount}
 	})
 	return r, file
 }
 
-// runBackupArgs runs bw-takeout backup with the arguments that flags
-// returns for the temporary directory, the run and its recipients file.
+// runBackupArgs runs bw-takeout with the command and the arguments that
+// flags returns for the temporary directory, the run and its recipients
+// file.
 func runBackupArgs(t *testing.T, a *account, answers map[string]answerFunc, limit time.Duration, state string,
+	flags func(root string, r *backupRun, recipients string) []string) *backupRun {
+	t.Helper()
+	return runBackupOf(t, a, nil, answers, limit, state, flags)
+}
+
+// runBackupOf is runBackupArgs for a call over the account a and the
+// further accounts others, whose addresses the report shows as well.
+func runBackupOf(t *testing.T, a *account, others []*account, answers map[string]answerFunc, limit time.Duration, state string,
 	flags func(root string, r *backupRun, recipients string) []string) *backupRun {
 	t.Helper()
 	root := t.TempDir()
@@ -124,6 +142,9 @@ func runBackupArgs(t *testing.T, a *account, answers map[string]answerFunc, limi
 		Cache:    filepath.Join(root, "cache"),
 		State:    state,
 		Identity: filepath.Join(root, "identity.txt"),
+	}
+	for _, o := range others {
+		r.others = append(r.others, o.Email)
 	}
 	dirs := []string{r.Target, r.Cache}
 	if r.State == "" {
@@ -148,7 +169,7 @@ func runBackupArgs(t *testing.T, a *account, answers map[string]answerFunc, limi
 		t.Fatal(err)
 	}
 
-	cmd := exec.Command(takeout, append([]string{"backup"}, flags(root, r, recipients)...)...)
+	cmd := exec.Command(takeout, flags(root, r, recipients)...)
 	cmd.Dir = root
 	cmd.Env = []string{
 		"PATH=" + os.Getenv("PATH"),
@@ -167,6 +188,7 @@ func runBackupArgs(t *testing.T, a *account, answers map[string]answerFunc, limi
 	r.Duration = time.Since(start)
 	if term != nil {
 		r.Prompts = term.Prompts
+		r.Sequence = term.Sequence
 		r.Report = string(term.Stdout)
 		r.ExitCode = term.ExitCode
 	}
@@ -183,7 +205,11 @@ func runBackupArgs(t *testing.T, a *account, answers map[string]answerFunc, limi
 // report names the account, and the address is what was typed at the
 // prompt (design D9).
 func (r *backupRun) redacted(a *account) string {
-	return redactAddress(r.Report, a.Email)
+	text := redactAddress(r.Report, a.Email)
+	for _, email := range r.others {
+		text = redactAddress(text, email)
+	}
+	return text
 }
 
 // redactAddress replaces the address in text that bw-takeout printed, such

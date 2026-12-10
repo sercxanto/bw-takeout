@@ -31,7 +31,7 @@ func TestBrokenPipeOnStandardOutput(t *testing.T) {
 	}
 	r.Close()
 	defer w.Close()
-	cmd := exec.Command(binary, "backup", "--server", "https://vault.example.org",
+	cmd := exec.Command(binary, "backup-standalone", "--server", "https://vault.example.org",
 		"--target", filepath.Join(s.target, "missing"), "--recipients-file", s.recipients)
 	cmd.Env = s.env
 	cmd.Stdout = w

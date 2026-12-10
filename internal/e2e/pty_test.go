@@ -58,20 +58,26 @@ const retryPrompt = "Login failed. Try again?"
 // typed alone, without a carriage return.
 const ctrlC = "\x03"
 
-// promptPattern matches a prompt of bw in the form "? <name>:", and the
-// question of bw-takeout.
+// promptPattern matches a prompt of bw in the form "? <name>:", the
+// question of bw-takeout, and the header of bw-takeout before the login of
+// each account of a call (change multiple-accounts).
 var (
-	promptPattern = regexp.MustCompile(`\? ([A-Za-z][A-Za-z0-9 ()'-]*?):|(Login failed\. Try again\?) \[Y/n\]`)
+	promptPattern = regexp.MustCompile(`\? ([A-Za-z][A-Za-z0-9 ()'-]*?):|(Login failed\. Try again\?) \[Y/n\]|(Account [0-9]+ of [0-9]+):`)
 	ansiPattern   = regexp.MustCompile(`\x1b(\[[0-9;?]*[ -/]*[@-~]|[@-Z\\-_])`)
 )
 
 // terminalRun is what a command under the pseudo-terminal left: its exit
-// status, its standard output and the names of the prompts it showed, in
-// order.
+// status, its standard output, the names of the prompts it showed and the
+// headers of the accounts it wrote to the terminal, such as "Account 1 of
+// 2", each in order.
 type terminalRun struct {
 	ExitCode int
 	Stdout   []byte
 	Prompts  []string
+	Headers  []string
+	// Sequence holds the headers and the prompts in the order they
+	// appeared.
+	Sequence []string
 }
 
 // answerFunc returns the text to type at a prompt, or an error. The reader
@@ -84,12 +90,31 @@ func fixed(text string) answerFunc {
 	return func() (string, error) { return text, nil }
 }
 
+// inTurn answers with the first function the first time, the second the
+// second time, and so on, such as the passwords of the accounts of one call.
+// A time beyond the last function is an error.
+func inTurn(fns ...answerFunc) answerFunc {
+	var mu sync.Mutex
+	next := 0
+	return func() (string, error) {
+		mu.Lock()
+		i := next
+		next++
+		mu.Unlock()
+		if i >= len(fns) {
+			return "", errors.New("no further answer")
+		}
+		return fns[i]()
+	}
+}
+
 // runWithPrompts starts cmd with the secondary side of a fresh
 // pseudo-terminal as standard input, standard error and controlling
 // terminal, and standard output to a buffer. A reader on the primary side
 // answers each known prompt once with the text of its answer function and a
 // carriage return, or with ctrlC alone. The retryPrompt is answered each time it appears, and the
-// prompts of bw that follow it are answered again. An unknown prompt, an answer function that returns an
+// prompts of bw that follow it are answered again. So are the prompts that
+// follow the header of an account, which is recorded and needs no answer. An unknown prompt, an answer function that returns an
 // error or no exit within limit ends the command and fails.
 //
 // The terminal text is kept in memory only. An error names the prompts
@@ -154,6 +179,13 @@ func runWithPrompts(cmd *exec.Cmd, answers map[string]answerFunc, limit time.Dur
 		mu.Unlock()
 		matches := promptPattern.FindAllStringSubmatch(text, -1)
 		for ; handled < len(matches); handled++ {
+			if header := matches[handled][3]; header != "" {
+				// The login of the next account of the call prompts anew.
+				run.Headers = append(run.Headers, header)
+				run.Sequence = append(run.Sequence, header)
+				clear(answered)
+				continue
+			}
 			name := matches[handled][1] + matches[handled][2]
 			answerOf, known := answers[name]
 			if !known {
@@ -167,6 +199,7 @@ func runWithPrompts(cmd *exec.Cmd, answers map[string]answerFunc, limit time.Dur
 				continue
 			}
 			run.Prompts = append(run.Prompts, name)
+			run.Sequence = append(run.Sequence, name)
 			answered[name] = true
 			answer, err := answerOf()
 			if err != nil {

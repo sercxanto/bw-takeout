@@ -32,6 +32,8 @@ See [proposal.md](proposal.md) for the motivation and scope, and the specs of th
 
 `backup` still defines the former input flags and `--account`, only to name them in its error: `--server` gives `bw-takeout: --server belongs to backup-standalone; backup takes its inputs from the configuration file`, `--account home` gives `bw-takeout: account names are arguments now: bw-takeout backup home`. A flag the command never had stays a plain usage error.
 
+Fixed after the review (review of 9 December 2026, C3, and its second round, C1): the hint for the former `--account` names each account once, because `bw-takeout backup home home` is itself a usage error, names the arguments that follow the flag as well, up to a flag that follows them (review of 10 December 2026, C1), and puts `--` before the names when one starts with `-`.
+
 *Alternatives considered (explore session of 9 December 2026):*
 
 - **One command, `--account` repeatable.** The roadmap planned it. Rejected: the help keeps two forms and rules such as "required without `--account`", and only one of the two forms can cover several accounts.
@@ -45,6 +47,11 @@ The arguments after the flags are account names. Go's flag parser stops at the f
 Without a name, every account of the file is backed up in the order of its sections. `config` gets `LoadAll(path, names, dirs) ([]*Account, error)`: it reads and checks the whole file as `Load` does, then returns the named accounts in the order given, or every account in the order of `MetaData.Keys`, where the first key under `account.<name>` fixes the position of `<name>`. A section written partly with dotted keys keeps the position of its first key. A file without account sections is a usage error for a call without names; with names, the unknown name is the error. `Load` stays for its tests or is folded into `LoadAll`, whichever keeps the code smaller.
 
 This makes the order of the sections meaningful. [ADR 0010](../../../../docs/decisions/0010-configuration-format.md) is not changed: no key is added, renamed or removed, and an existing file reads as before. The design records the new meaning, and `docs/user/configuration.md` states it.
+
+Fixed after the review (review of 9 December 2026):
+
+- C2: a name may start with `-`, as ADR 0010 allows, but such a name could not be given as an argument. After a literal `--` every argument is a name, so `bw-takeout backup -- -x` backs up `[account.-x]`. Before `--`, an argument that starts with `-` stays a usage error.
+- C3: the check for a name given twice printed a repeated invalid name, which `config` never repeats. Only valid names are checked for repetition now; an invalid one fails in `config` without its value.
 
 *Alternatives considered:* `--all` and names required otherwise (rejected by the maintainer: the regular call should be the shortest); alphabetical order (rejected: the user cannot choose which account comes first).
 
@@ -64,6 +71,12 @@ A new function in `internal/run`, `RunAll(accounts []Config, d Deps, out Calls) 
 Today `Run` reads the signal channel the command gives it. With several runs a signal can arrive between two of them, when no run reads the channel; the next run would then read it and end in its checks as interrupted, which the spec does not allow ("An interrupt that arrives between two runs SHALL start no further run").
 
 The call layer reads the process signals itself, in one goroutine for the whole call, and gives each run a channel of its own. While a run is active, it forwards every signal to that run, so the first and the second interrupt work as today. Between runs, it records the interrupt, and the call starts no further run. After each run it also reads `Outcome.Interrupted`, so an interrupt that a run consumed ends the call as well. The interrupt message on standard error and the logout limit stay those of the run; between two runs no logout is pending, so the call prints `Interrupted.` and nothing about a logout.
+
+Changed after the review (review of 9 December 2026, C1 and S1, maintainer decision of 10 December 2026): Ctrl-C at a prompt of `bw` reaches `bw` only, because `bw` reads the terminal in raw mode, so that the terminal sends no interrupt signal; the login stays in the process group of `bw-takeout` (review of 10 December 2026, C2, corrected the reason). `bw` reads the key and ends itself by the signal, the login fails with the class exit and without an exit code, without the question (`refusedByBW`), and the run reports no interrupt. The call started the next account, whose login prompted again; a user who took that prompt for the one of the first account could type the master password of the first account into the login of the second, possibly at another server. The call now ends after such a login as after an interrupt between two runs: once the run has torn down and its report is written, it prints `Interrupted.` and starts no later account. The outcome of the run stays that of a failed login, so its report and the summary name the failure. On Windows `bw` ends there with exit code 1, so the question follows instead, and Ctrl-C at the question ends the call. The spec delta says so in "Accounts are backed up one after the other" and "An interrupt ends the remaining accounts". *Alternative considered:* keeping the next account and documenting the risk (rejected by the maintainer).
+
+Extended after the third round (review of 10 December 2026, S1, maintainer decision of the same day): `bw` 2026.10.1 ends its login at Ctrl-C at a prompt with exit code 0 and no session key (class output). Such a login ends the call as well. `bw` never refuses a login this way, so stopping is the cautious side; a login stopped at the output limit has no exit code and keeps the call going. The code review of the same round also corrected the reason above (C2) and the hint of the former `--account` (C1, see D1).
+
+`RunAll` hands a run's end to the switchboard after `Finish`, so that a message of the call follows the report of the run. A signal that arrives while `Finish` writes waits in the channel of the run and counts as one between two runs.
 
 ### D5: The header
 
@@ -115,3 +128,7 @@ The command structure gets a new ADR "Backup commands", status proposed: two com
 ## Migration Plan
 
 No release exists, so no user script needs to change outside this repository. The change updates every call in the documentation, the tests of `cmd/bw-takeout` and the Vaultwarden suite. A call of the old form fails with a usage error that shows the new one (D1). Rollback is reverting the change; no file or archive format changes.
+
+## Evidence
+
+The Vaultwarden scenario with two accounts on one server (task 6.2, 9 December 2026) settled the open evidence of the proposal for Vaultwarden 1.37.4 with `bw` 2026.11.1: the second account logged in with the profile that the first had kept and logged out of, reported it as `reused`, was asked for no new device code, and its device list gained one entry, as the first account's did. Bitwarden Cloud was not tested with two accounts in one call.
