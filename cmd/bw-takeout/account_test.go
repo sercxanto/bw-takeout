@@ -355,7 +355,8 @@ func TestAccountFromTheFile(t *testing.T) {
 		}
 		const header = "Account 1 of 1: home, " + accountEmail + " on https://vault.example.org\n"
 		for _, line := range []string{
-			header + "Config:      " + path + "\nAccount:     home\nbw:          " + bw + "\n",
+			header + "Config:      " + path + "\nAccount:     home\nVersion:     ",
+			versionLines(t, o.stdout) + "bw:          " + bw + "\n",
 			"Server:      https://vault.example.org\n",
 			"Target:      " + s.target + "\n",
 			"Recipients:  1 from " + s.recipients + "\n",

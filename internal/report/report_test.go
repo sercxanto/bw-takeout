@@ -37,7 +37,8 @@ func exampleOutcome() *run.Outcome {
 	source := manifest.Source{ServerURL: "https://vault.example.org", AccountEmail: "user@example.org", AccountID: "8c1e0000-0000-4000-8000-000000000001"}
 	return &run.Outcome{
 		Setup: run.Setup{
-			BWPath: "/usr/local/bin/bw", BWVersion: "2026.10.1", BWSHA256: exampleHash,
+			Version: "v0.1.0-rc.1",
+			BWPath:  "/usr/local/bin/bw", BWVersion: "2026.10.1", BWSHA256: exampleHash,
 			Server: "https://vault.example.org", Target: "/mnt/backup", Recipients: 2,
 			CrashDumps: crashdump.Protection{CoreLimit: true, NotDumpable: true},
 			Profile:    run.ProfileSetup{Path: keptPath, State: profile.StateReused},
@@ -91,7 +92,9 @@ func render(o *run.Outcome) (stdout, stderr string) {
 
 func TestReportOfTheDesignExample(t *testing.T) {
 	stdout, stderr := render(exampleOutcome())
-	want := `bw:          /usr/local/bin/bw
+	want := `Version:     v0.1.0-rc.1
+Note:        ` + report.PreReleaseNote + `
+bw:          /usr/local/bin/bw
 bw version:  2026.10.1, sha256 ` + exampleHash + `
 Server:      https://vault.example.org
 Target:      /mnt/backup
@@ -145,7 +148,9 @@ func TestReportWithOneOrganization(t *testing.T) {
 	o.Downloads = o.Downloads[:1]
 	o.Planned = 1
 	stdout, _ := render(o)
-	want := `bw:          /usr/local/bin/bw
+	want := `Version:     v0.1.0-rc.1
+Note:        ` + report.PreReleaseNote + `
+bw:          /usr/local/bin/bw
 bw version:  2026.10.1, sha256 ` + exampleHash + `
 Server:      https://vault.example.org
 Target:      /mnt/backup

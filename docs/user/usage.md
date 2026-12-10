@@ -137,6 +137,7 @@ Progress and report go to standard output. With `bw-takeout backup`, each accoun
 In this order, it shows:
 
 - for a run with a configuration file, the path of the file in a line `Config:` and the name of the account in a line `Account:`. Such a run also names the recipients file in the line `Recipients:`, as `<number> from <path>`, and a certificate authority file in a line `CA:`. These paths and the target are shown as `~`, `xdg:` and relative paths became. When such a run fails a check before it starts `bw`, the report shows `Config:`, `Account:` and the line of the file or directory the check was about. A run of `backup-standalone` has none of this,
+- the version of the program in a line `Version:`, the one [`bw-takeout --version`](#version-of-the-program) prints and the manifest of the generation stores. When it is not a release version, that is anything but a plain `v<major>.<minor>.<patch>` such as `v0.1.0`, a line `Note:        pre-release or development build; the archive format may still change, so this is a test backup. Make a new backup after an update.` follows. A pre-release such as `v0.1.0-rc.1`, a development build and a build from a commit get the note. The version does not change the exit status, see [pre-releases](limitations.md#pre-releases),
 - the `bw` executable with its version and SHA-256, the server, the target, the number of recipients and, when organizations are chosen, a line `Organizations:` with their IDs in the order given,
 - the crash dump protection of the run: `Crash dumps: core limit 0, process not dumpable` on Linux, `Crash dumps: core limit 0` on macOS, and `Crash dumps: not limited on this platform` on Windows,
 - the CLI profile of the server with its path, in a line `Profile:     <path> (<state>)` ([security](security.md#the-cli-profile-of-a-server)). The state is one of these:
@@ -185,7 +186,7 @@ bw-takeout verify --identity <identity-file> <generation-directory>
 
 The command checks one backup generation with an age identity file. It needs no network access and no `bw`, starts no other program and writes no file. The identity can only be given as a file, never as an argument or environment variable. The flag comes before the directory.
 
-It decrypts the archive, reads it to its end, compares the size and SHA-256 of every entry with the manifest and rejects entries the format does not define. On success it prints the generation name, creation time, source server and account, the number of items and attachments, one line per chosen organization with its ID and number of items, and the stored verdict with the number of findings and warnings. It prints no vault content, no attachment file names and no organization names. A generation written before organizations were supported has no organization list in its manifest and is refused. Failures name the affected entry by its path, which holds only IDs.
+It decrypts the archive, reads it to its end, compares the size and SHA-256 of every entry with the manifest and rejects entries the format does not define. On success it prints the generation name, creation time, the program and version that wrote the generation in a line `Tool:        bw-takeout <version>`, source server and account, the number of items and attachments, one line per chosen organization with its ID and number of items, and the stored verdict with the number of findings and warnings. When the version in the manifest is not a release version, a line `Note:        written by a pre-release or development build; its format may still change and a later version may not open it` follows the `Tool:` line; the exit status stays the one of the stored verdict. It prints no vault content, no attachment file names and no organization names. A generation written before organizations were supported has no organization list in its manifest and is refused. Failures name the affected entry by its path, which holds only IDs.
 
 | Exit status | Meaning |
 |---:|---|
@@ -195,3 +196,19 @@ It decrypts the archive, reads it to its end, compares the size and SHA-256 of e
 | 2 | Usage error |
 
 The stored verdict was computed when the backup was made, by the version named in the manifest. The command does not compute it again. See [recovery](recovery.md) for opening a generation without this project and [limitations](limitations.md) for what the check shows.
+
+## Version of the Program
+
+```sh
+bw-takeout --version
+```
+
+The command prints one line and exits with status 0, for example:
+
+```text
+bw-takeout v0.1.0-rc.1 (commit 02d25bca7983, go1.27.3, linux/amd64)
+```
+
+The line names the version, the first 12 characters of the commit the program was built from, the Go version and the platform. The version is the one Go recorded in the binary: the tag for a release or a build from a clean checkout of a tag, a pseudo-version such as `v0.1.1-0.20261210213011-361ec08299f0` for a build from another commit, `+dirty` after a build from a modified tree, and `(devel)` when the build recorded none. The commit reads `unknown` for a program installed with `go install …@<version>`, which records no commit, and is followed by `+dirty` for a modified tree. The command starts no other program, reads no file and needs no terminal. Any further argument is a usage error with exit status 2.
+
+The same version string appears in the [report](#what-the-report-shows), in the manifest of every generation as `tool.version`, and in the output of [`verify`](#checking-a-generation-offline).

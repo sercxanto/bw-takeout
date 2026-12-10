@@ -1,16 +1,28 @@
-// Command repocheck runs two checks that cover the whole repository, so that
-// they run the same way on every system without a shell. It is a development
-// tool and not part of the product. No other package imports it.
+// Command repocheck runs the checks that cover the whole repository and the
+// steps of a release, so that they run the same way on every system without
+// a shell. It is a development tool and not part of the product. No other
+// package imports it.
 //
 // Usage, in the repository root:
 //
 //	go run ./internal/tools/repocheck fmt
 //	go run ./internal/tools/repocheck keys
+//	go run ./internal/tools/repocheck changelog
+//	go run ./internal/tools/repocheck release-tag <tag>
+//	go run ./internal/tools/repocheck release-notes <version>
+//	go run ./internal/tools/repocheck notices [-check]
 //
 // fmt lists the Go files that gofmt would change. keys searches the working
-// tree, untracked files included, for key material. Both exit with 0 when
-// nothing was found, with 1 when they found something and listed it on
-// standard output, and with 2 on a usage or execution error.
+// tree, untracked files included, for key material. changelog checks the
+// form of CHANGELOG.md. release-tag checks a tag of a release and prints its
+// version without the v and whether it is a pre-release, as lines for
+// GITHUB_OUTPUT. release-notes prints the section of CHANGELOG.md for a
+// version, the text of its release (design D4 and D6 of the change
+// first-release-candidate). notices writes THIRD_PARTY_NOTICES.md from the
+// modules the command links, and with -check fails when the file does not
+// match them (design D7). All exit with 0 when nothing was found, with 1
+// when they found something and listed it, and with 2 on a usage or
+// execution error.
 package main
 
 import (
@@ -41,15 +53,27 @@ func main() {
 	os.Exit(run(os.Args[1:], dir, os.Stdout, os.Stderr))
 }
 
+const usage = "usage: repocheck fmt|keys|changelog|release-tag <tag>|release-notes <version>|notices [-check]"
+
 func run(args []string, dir string, stdout, stderr io.Writer) int {
-	if len(args) != 1 || (args[0] != "fmt" && args[0] != "keys") {
-		fmt.Fprintln(stderr, "usage: repocheck fmt|keys")
-		return 2
-	}
-	if args[0] == "fmt" {
+	switch {
+	case len(args) == 1 && args[0] == "fmt":
 		return checkFmt(dir, stdout, stderr)
+	case len(args) == 1 && args[0] == "keys":
+		return checkKeys(dir, stdout, stderr)
+	case len(args) == 1 && args[0] == "changelog":
+		return checkChangelog(dir, stdout, stderr)
+	case len(args) == 2 && args[0] == "release-tag":
+		return releaseTag(args[1], stdout, stderr)
+	case len(args) == 2 && args[0] == "release-notes":
+		return releaseNotes(dir, args[1], stdout, stderr)
+	case len(args) == 1 && args[0] == "notices":
+		return notices(dir, false, goSource(dir), stdout, stderr)
+	case len(args) == 2 && args[0] == "notices" && args[1] == "-check":
+		return notices(dir, true, goSource(dir), stdout, stderr)
 	}
-	return checkKeys(dir, stdout, stderr)
+	fmt.Fprintln(stderr, usage)
+	return 2
 }
 
 func checkFmt(dir string, stdout, stderr io.Writer) int {

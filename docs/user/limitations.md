@@ -58,6 +58,16 @@ With an email address, from `--email` or from the [configuration file](configura
 - **Organizations that are not chosen.** Their items stay in `documents/items.json`, because the item list is stored as `bw` wrote it, inside the encryption. They are not compared with any export, their attachments are not downloaded, and no warning names them. They still count when the two item lists are compared with each other: an item that both lists show must have the same attachments in both, and counts toward the warning that `bw` did not apply the archive filter.
 - **What was not observed**: organization items in blob format or with passkeys, decryption error lines on an organization export, an organization that changes during a run, and the managed-collections export, which the CLI does not offer. The trash of an organization is in neither export.
 
+## Pre-releases
+
+A version with a pre-release part, such as `v0.1.0-rc.1`, is a release candidate for testing. So are a development build and a build from a commit that carries no tag. Their backups are test backups:
+
+- **The format may change.** The archive format is fixed from the first release version on, `v0.1.0`, see [ADR 0005](../decisions/0005-archive-format.md). Until then a later version may change the layout without a new format version.
+- **A later version may not open it.** `verify` of a later version fails on a format it does not know and says so. Keep the version that wrote a backup, whose name `verify` prints in the line `Tool:`, or make a new backup after an update.
+- **It is not your only backup.** Keep the vault in Bitwarden and use a pre-release next to the backups you already have.
+
+The report of every run by such a version and the output of `verify` for a generation it wrote repeat this in a line `Note:`. The exit status does not depend on the version.
+
 ## What Offline Verification Shows
 
 `bw-takeout verify` shows that:

@@ -1189,6 +1189,35 @@ In `TestCtrlCAtAPromptEndsTheCall` the call ended 3.0 seconds after Ctrl-C at th
 
 Not run: macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
 
+## Version and Release Tests
+
+The change first-release-candidate added the package `internal/version`, which reads the version from the build information of the binary. Its function `version.Replace` swaps that information in tests of other packages, so that a run, the report and `--version` can be tested with a tagged version, a pre-release, a development build and a build without a commit. No test runs in parallel, which this swap needs.
+
+### Spec Scenario Coverage of tool-version
+
+Every scenario of the delta `tool-version` of the change first-release-candidate has at least one test. Names with `run.`, `report.`, `offline.` and `version.` are in the packages of those names, and `main.` in `cmd/bw-takeout`. The mapping was checked with `go test -run <name> -v` on 10 December 2026.
+
+| Requirement | Scenario | Test |
+|---|---|---|
+| The version command | Build from a tagged commit | `main.TestVersionOfTaggedBuild`, `version.TestLine` |
+|  | Build without a commit | `main.TestVersionOfBuildWithoutCommit`, `version.TestLine` |
+|  | Development build | `main.TestVersionOfDevelopmentBuild`, `version.TestNoBuildInformation` |
+|  | Nothing else runs | `main.TestVersionNeedsNothing` |
+|  | Further arguments | `main.TestVersionWithFurtherArgument` |
+| One version string everywhere | Manifest agrees with the command | `run.TestManifestNamesTheVersion` |
+| Only a plain version is a release version | Plain version | `version.TestIsRelease` |
+|  | Pre-release | `version.TestIsRelease` |
+|  | Untagged commit | `version.TestIsRelease` |
+|  | Modified tree and development build | `version.TestIsRelease` |
+| The report names the version and warns about a pre-release | Run by a pre-release | `run.TestReportOfARunByAPreRelease`, `report.TestReportOfTheDesignExample` |
+|  | Run by a release | `run.TestReportOfARunByARelease`, `report.TestReportOfACall` |
+|  | Each account of a call | `run.TestEachAccountOfACallNamesTheVersion` |
+| The offline check names the version that wrote a generation | Generation written by a pre-release | `offline.TestVerifyNamesTheTool` (pre-release, development), `main.TestVerifiedCapture` |
+|  | Generation written by a release | `offline.TestVerifyNamesTheTool` (release) |
+|  | Version text with control characters | `offline.TestVerifyNamesTheTool` (control characters) |
+
+Beyond the scenarios, `run.TestExitStatusDoesNotDependOnTheVersion` runs the same intact scenario as `v0.1.0` and as `v0.1.0-rc.1` and gets the same exit status. `main.TestAccountFromTheFile` runs the binary built from the working tree and expects the note exactly when the version it reports is not a release version, so that it also passes in a clean checkout of a release tag, where the release workflow runs the tests. `offline.TestNoNetworkOrProcessPackage` still passes with the new import of `internal/version` in `internal/offline`.
+
 ## Skip Report
 
 A skipped test is not a passed test. The program `internal/tools/skipreport` reads the output of `go test -json`, echoes it, and lists every skipped test with its reason. It exits with status 1 when a test failed or when a test was skipped that the list of expected skips does not allow for the platform. Run it the same way locally and in CI:

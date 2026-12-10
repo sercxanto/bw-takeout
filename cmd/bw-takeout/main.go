@@ -4,6 +4,7 @@
 //	bw-takeout backup [--config <file>] [<account>...]
 //	bw-takeout backup-standalone --server <https-url> --target <dir> --recipients-file <file> [--email <address>] [--bw <path>] [--ca <file>] [--organization <id>]...
 //	bw-takeout verify --identity <file> <generation-directory>
+//	bw-takeout --version
 //
 // backup takes the accounts of the configuration file and backs them up one
 // after the other in package run; backup-standalone backs up one account
@@ -13,7 +14,9 @@
 // program; it lives in package offline (design D10 of the change
 // archive-generation, D9 of interactive-backup-run). This package only
 // parses flags and arguments, reads the configuration file through package
-// config, wires signals and returns the exit status.
+// config, wires signals and returns the exit status. --version prints the
+// line of package version and does nothing else (design D2 of the change
+// first-release-candidate).
 package main
 
 import (
@@ -34,6 +37,7 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/report"
 	"github.com/sercxanto/bw-takeout/internal/run"
 	"github.com/sercxanto/bw-takeout/internal/vaultid"
+	"github.com/sercxanto/bw-takeout/internal/version"
 )
 
 // Exit statuses (design D10 of archive-generation, D7 of
@@ -101,7 +105,14 @@ Exit status:
   2  usage error
 `
 
-const usage = backupUsage + "\n" + standaloneUsage + "\n" + offline.Usage
+const versionUsage = `usage: bw-takeout --version
+
+Prints the version, the commit, the Go version and the platform on one
+line. A version other than a plain vX.Y.Z, such as v0.1.0-rc.1, is a
+pre-release or development build.
+`
+
+const usage = backupUsage + "\n" + standaloneUsage + "\n" + offline.Usage + "\n" + versionUsage
 
 func main() {
 	os.Exit(dispatch(os.Args[1:], os.Stdout, os.Stderr))
@@ -110,6 +121,14 @@ func main() {
 func dispatch(args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
 		switch args[0] {
+		case "--version":
+			// Read first; it starts nothing and reads no file (design D2
+			// of first-release-candidate).
+			if len(args) != 1 {
+				break
+			}
+			fmt.Fprintln(stdout, version.Line())
+			return 0
 		case "verify":
 			return offline.Run(args[1:], stdout, stderr)
 		case "backup":

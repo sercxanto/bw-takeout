@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/collect"
 	"github.com/sercxanto/bw-takeout/internal/crashdump"
 	"github.com/sercxanto/bw-takeout/internal/run"
+	"github.com/sercxanto/bw-takeout/internal/version"
 )
 
 // The tests of this file belong to the change named-accounts.
@@ -58,11 +60,12 @@ func TestAccountInAnotherCase(t *testing.T) {
 func TestSetupNamesTheConfigurationFile(t *testing.T) {
 	e := newEnv(t, scenarioOf(t, ct.Intact(t)))
 	e.cfg.Email, e.cfg.Account, e.cfg.ConfigFile = fakeEmail, "home", "/etc/example/config.toml"
+	defer version.Replace(&debug.BuildInfo{Main: debug.Module{Version: "v0.1.0"}})()
 	r := e.runReported()
 	if r.status != 0 {
 		t.Fatalf("status %d\n%s", r.status, r.stdout)
 	}
-	r.want(t, "Config:      /etc/example/config.toml\nAccount:     home\nbw:          ",
+	r.want(t, "Config:      /etc/example/config.toml\nAccount:     home\nVersion:     v0.1.0\nbw:          ",
 		"Recipients:  1 from "+e.recipients+"\n")
 }
 

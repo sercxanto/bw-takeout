@@ -22,6 +22,7 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/archive"
 	"github.com/sercxanto/bw-takeout/internal/archive/archivetest"
 	"github.com/sercxanto/bw-takeout/internal/capture/capturetest"
+	"github.com/sercxanto/bw-takeout/internal/offline"
 	"github.com/sercxanto/bw-takeout/internal/publish"
 	"github.com/sercxanto/bw-takeout/internal/verify"
 )
@@ -192,7 +193,7 @@ func TestVerifiedCapture(t *testing.T) {
 	}
 	for _, want := range []string{
 		"Generation:  " + filepath.Base(g.dir),
-		"Created:     2026-11-14T17:00:00Z",
+		"Created:     2026-11-14T17:00:00Z\nTool:        bw-takeout test\nNote:        " + offline.PreReleaseNote + "\n",
 		"Server:      " + archivetest.Source.ServerURL,
 		"Account:     " + archivetest.Source.AccountEmail + " (" + archivetest.Source.AccountID + ")",
 		"Items:       4",

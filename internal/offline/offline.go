@@ -29,6 +29,7 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/manifest"
 	"github.com/sercxanto/bw-takeout/internal/printable"
 	"github.com/sercxanto/bw-takeout/internal/publish"
+	"github.com/sercxanto/bw-takeout/internal/version"
 )
 
 // Exit statuses (design D10 of archive-generation).
@@ -38,6 +39,10 @@ const (
 	ExitUsage      = 2
 	ExitUnverified = 3
 )
+
+// PreReleaseNote follows the tool line of a generation that a pre-release
+// or development build wrote (design D3 of first-release-candidate).
+const PreReleaseNote = "written by a pre-release or development build; its format may still change and a later version may not open it"
 
 // Usage is the usage text of the verify command.
 const Usage = `usage: bw-takeout verify --identity <file> <generation-directory>
@@ -115,6 +120,12 @@ func verifyGeneration(identityPath, dir string, stdout, stderr io.Writer) int {
 
 	fmt.Fprintf(stdout, "Generation:  %s\n", printable.Clean(name))
 	fmt.Fprintf(stdout, "Created:     %s\n", m.Created.Format("2006-01-02T15:04:05Z07:00"))
+	// The program that wrote the generation, and the note for one that is
+	// not a release version (design D3 of first-release-candidate).
+	fmt.Fprintf(stdout, "Tool:        %s %s\n", printable.Clean(m.Tool.Name), printable.Clean(m.Tool.Version))
+	if !version.IsRelease(m.Tool.Version) {
+		fmt.Fprintf(stdout, "Note:        %s\n", PreReleaseNote)
+	}
 	fmt.Fprintf(stdout, "Server:      %s\n", printable.Clean(m.Source.ServerURL))
 	fmt.Fprintf(stdout, "Account:     %s (%s)\n", printable.Clean(m.Source.AccountEmail), printable.Clean(m.Source.AccountID))
 	fmt.Fprintf(stdout, "Items:       %d\n", m.Counts.Items)
