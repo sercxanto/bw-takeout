@@ -79,13 +79,13 @@ func (s sandbox) wantNoProfile(t *testing.T) {
 }
 
 func (s sandbox) args(extra ...string) []string {
-	return append([]string{"backup", "--target", s.target, "--recipients-file", s.recipients}, extra...)
+	return append([]string{"backup-standalone", "--target", s.target, "--recipients-file", s.recipients}, extra...)
 }
 
 func TestServerFlagMissing(t *testing.T) {
 	s := newSandbox(t)
 	o := runCommand(t, s.env, s.args()...)
-	if o.code != exitUsage || o.stdout != "" || !strings.Contains(o.stderr, "usage: bw-takeout backup") {
+	if o.code != exitUsage || o.stdout != "" || !strings.Contains(o.stderr, "usage: bw-takeout backup-standalone") {
 		t.Fatal(o)
 	}
 	s.wantNoProfile(t)
@@ -95,7 +95,7 @@ func TestServerAddressNotHTTPS(t *testing.T) {
 	s := newSandbox(t)
 	for _, server := range []string{"http://vault.example.org", "https://", "https://user@vault.example.org"} {
 		o := runCommand(t, s.env, s.args("--server", server)...)
-		if o.code != exitUsage || o.stdout != "" || !strings.Contains(o.stderr, "usage: bw-takeout backup") {
+		if o.code != exitUsage || o.stdout != "" || !strings.Contains(o.stderr, "usage: bw-takeout backup-standalone") {
 			t.Fatalf("%s: %v", server, o)
 		}
 	}
@@ -107,13 +107,13 @@ func TestBackupUsageErrors(t *testing.T) {
 	for name, args := range map[string][]string{
 		"unknown flag":           s.args("--server", "https://vault.example.org", "--passphrase", "x"),
 		"extra argument":         s.args("--server", "https://vault.example.org", "extra"),
-		"target missing":         {"backup", "--server", "https://vault.example.org", "--recipients-file", s.recipients},
-		"recipients missing":     {"backup", "--server", "https://vault.example.org", "--target", s.target},
-		"flag after an argument": {"backup", "extra", "--server", "https://vault.example.org", "--target", s.target, "--recipients-file", s.recipients},
+		"target missing":         {"backup-standalone", "--server", "https://vault.example.org", "--recipients-file", s.recipients},
+		"recipients missing":     {"backup-standalone", "--server", "https://vault.example.org", "--target", s.target},
+		"flag after an argument": {"backup-standalone", "extra", "--server", "https://vault.example.org", "--target", s.target, "--recipients-file", s.recipients},
 	} {
 		t.Run(name, func(t *testing.T) {
 			o := runCommand(t, s.env, args...)
-			if o.code != exitUsage || o.stdout != "" || !strings.Contains(o.stderr, "usage: bw-takeout backup") {
+			if o.code != exitUsage || o.stdout != "" || !strings.Contains(o.stderr, "usage: bw-takeout backup-standalone") {
 				t.Fatal(o)
 			}
 		})
@@ -125,7 +125,7 @@ func TestBackupUsageErrors(t *testing.T) {
 // search path holds none.
 func TestBackupTargetMissingWithoutBW(t *testing.T) {
 	s := newSandbox(t)
-	o := runCommand(t, s.env, "backup", "--server", "https://vault.example.org",
+	o := runCommand(t, s.env, "backup-standalone", "--server", "https://vault.example.org",
 		"--target", filepath.Join(s.target, "missing"), "--recipients-file", s.recipients)
 	if o.code != exitFailed || !strings.Contains(o.stdout, "Failed:      checks: target is not an existing directory") {
 		t.Fatal(o)
@@ -145,10 +145,17 @@ func TestBackupBWNotFound(t *testing.T) {
 	s.wantNoProfile(t)
 }
 
-func TestUsageNamesBothSubcommands(t *testing.T) {
+// The usage text without a command lists every command (requirement "Two
+// backup commands").
+func TestUsageNamesEveryCommand(t *testing.T) {
 	o := runCommand(t, nil)
-	if o.code != exitUsage || !strings.Contains(o.stderr, "usage: bw-takeout backup") || !strings.Contains(o.stderr, "usage: bw-takeout verify") {
+	if o.code != exitUsage || o.stderr != usage {
 		t.Fatal(o)
+	}
+	for _, want := range []string{"usage: bw-takeout backup [", "usage: bw-takeout backup-standalone ", "usage: bw-takeout verify "} {
+		if !strings.Contains(o.stderr, want) {
+			t.Errorf("usage lacks %q\n%s", want, o)
+		}
 	}
 }
 
@@ -160,7 +167,7 @@ const (
 )
 
 func TestTwoOrganizations(t *testing.T) {
-	cfg, err := backupFlags([]string{"--server", "https://vault.example.org", "--target", "t", "--recipients-file", "r",
+	cfg, err := standaloneFlags([]string{"--server", "https://vault.example.org", "--target", "t", "--recipients-file", "r",
 		"--organization", strings.ToUpper(flagOrgB), "--organization", flagOrgA})
 	if err != nil {
 		t.Fatal("flags refused:", err)
@@ -187,7 +194,7 @@ func TestOrganizationIDNotAUUID(t *testing.T) {
 	bw := fakeBW(t)
 	for _, id := range []string{"../x", "-" + flagOrgA[1:], "", flagOrgA[:35], "--server"} {
 		o := runCommand(t, s.env, s.args("--server", "https://vault.example.org", "--bw", bw, "--organization", id)...)
-		if o.code != exitUsage || o.stdout != "" || !strings.Contains(o.stderr, "usage: bw-takeout backup") {
+		if o.code != exitUsage || o.stdout != "" || !strings.Contains(o.stderr, "usage: bw-takeout backup-standalone") {
 			t.Fatalf("%q: %v", id, o)
 		}
 	}
@@ -200,7 +207,7 @@ func TestSameOrganizationTwice(t *testing.T) {
 	for _, second := range []string{flagOrgA, strings.ToUpper(flagOrgA)} {
 		o := runCommand(t, s.env, s.args("--server", "https://vault.example.org", "--bw", bw,
 			"--organization", flagOrgA, "--organization", flagOrgB, "--organization", second)...)
-		if o.code != exitUsage || o.stdout != "" || !strings.Contains(o.stderr, "usage: bw-takeout backup") {
+		if o.code != exitUsage || o.stdout != "" || !strings.Contains(o.stderr, "usage: bw-takeout backup-standalone") {
 			t.Fatalf("%s: %v", second, o)
 		}
 	}
@@ -208,7 +215,7 @@ func TestSameOrganizationTwice(t *testing.T) {
 }
 
 func TestNoOrganizationFlag(t *testing.T) {
-	cfg, err := backupFlags([]string{"--server", "https://vault.example.org", "--target", "t", "--recipients-file", "r"})
+	cfg, err := standaloneFlags([]string{"--server", "https://vault.example.org", "--target", "t", "--recipients-file", "r"})
 	if err != nil || cfg.Organizations != nil {
 		t.Fatalf("config %+v", cfg)
 	}

@@ -553,7 +553,7 @@ The change interactive-backup-run adds `internal/run`, `internal/report`, `inter
   - The target is hashed before and after where it must stay untouched. `TMPDIR`, `TMP` and `TEMP` point at an empty directory that must stay empty.
   - A profile directory that cannot be removed is made with a missing write permission on Unix and a file held open inside it on Windows.
 - **Report tests** in `internal/report` render synthetic outcomes: a golden test of the example of design D8, the ending lines of each kind of run, and a table test of `ExitStatus` over every row of design D7.
-- **Command tests** in `cmd/bw-takeout` run the built binary with a search path that holds no `bw`, user cache directories that must stay empty and a user configuration directory of their own (change named-accounts). They cover the usage errors, the checks before the first process, the signals the command subscribes to, and a comparison of the flags in the usage text with the [usage page](../user/usage.md).
+- **Command tests** in `cmd/bw-takeout` run the built binary with a search path that holds no `bw`, user cache directories that must stay empty and a user configuration directory of their own (change named-accounts). They cover the usage errors of `backup` and `backup-standalone`, the checks before the first process, the header and the summary of a call, the signals the command subscribes to, and a comparison of the flags in the usage texts with the [usage page](../user/usage.md) (change multiple-accounts).
 
 The interrupt tests passed `go test -race -count=20 -run 'Interrupt|Terminate|BWEnds' ./internal/run/` in the dev container on 18 November 2026.
 
@@ -718,7 +718,71 @@ Every scenario of the four deltas of the change named-accounts has at least one 
 |  | Status without an address | `collect.TestAccountRefused` |
 |  | No expected address | `collect.TestAccountAccepted` |
 
+The change multiple-accounts renamed four command tests of this table: `main.TestAccountFlagAlone` is now `main.TestAccountNamedAsArgument`, `main.TestAccountFlagWithAnInputFlag` is `main.TestInputFlagGivenToBackup`, `main.TestRepeatedAccountFlag` is `main.TestFormerAccountFlag` with `main.TestNameGivenTwice`, and `main.TestConfigFlagWithoutAccount` is `main.TestConfigFlagGivenToStandalone`, see the [coverage of multiple-accounts](#spec-scenario-coverage-of-multiple-accounts).
+
 Beyond the scenarios, `config.TestMessagesRepeatNoValue` checks that no message about the file repeats a value, also not through a message of the TOML library, `config.TestMessagesArePrintable` that a key cannot steer the terminal, and `config.TestFileIsReadStrictly` that a key in another case and an array of tables are refused, which the library alone accepts. `config.TestExampleOfTheConfigurationPage` reads the example of the [configuration page](../user/configuration.md). `config.TestUnknownUserDirectory` covers a user directory that the platform does not report. `bwcli.TestNewRefusesAnInvalidAddress` checks that no caller can pass an unchecked address to `bw`, `collect.TestAccountCheckAfterTheFreshness` the order of the two checks, and a case of `TestSentinelsInTheVaultAndInBWOutput` the output of a refused account. The user directories that `adrg/xdg` reports on each platform are not tested. The refusal of a server or email address on Windows is tested with the operating system of the checks replaced, so it runs on every platform; the behavior of `cmd.exe` that it guards against was not observed.
+
+### Spec Scenario Coverage of multiple-accounts
+
+Every scenario of the two deltas of the change multiple-accounts has at least one test. Names without a package are in `internal/run`. The mapping was checked with `go test -list` on 9 December 2026.
+
+| Requirement | Scenario | Test |
+|---|---|---|
+| backup-config: Without names every account is backed up in the order of the file | Two accounts, no name | `config.TestLoadAllOrder`, `main.TestOrderOfTheAccounts`, `main.TestHeaderOfEachAccount` |
+|  | Order of the file, not of the alphabet | `config.TestLoadAllOrder`, `main.TestOrderOfTheAccounts` |
+|  | File without accounts | `config.TestLoadAllErrors`, `main.TestErrorsOfTheFile` |
+| backup-config: The configuration file has a default location | Default location on Linux | `config.TestDefaultPathOnLinux`, `main.TestAccountFromTheFile` |
+|  | File given by flag | `main.TestAccountFromTheFile` |
+|  | No file at the default location | `main.TestNoFileAtTheDefaultLocation`, `config.TestMissingOrUnreadableFile` |
+| backup-config: Accounts are sections with restricted names | Chosen account | `config.TestLoadAllOrder`, `main.TestAccountNamedAsArgument` |
+|  | Unknown account | `config.TestLoadAllErrors`, `main.TestErrorsOfTheFile` |
+|  | Name with a dot | `config.TestLoadAllErrors`, `config.TestAccountsAreSections` |
+| backup-config: Flags keep their meaning without a file | File present, flags given | `main.TestFlagsDoNotReadTheFile` |
+| backup-run: Two backup commands | Input flag given to the backup command | `main.TestInputFlagGivenToBackup` |
+|  | Former account flag | `main.TestFormerAccountFlag` |
+|  | Account name given to the standalone command | `main.TestAccountNameGivenToStandalone` |
+|  | Configuration flag given to the standalone command | `main.TestConfigFlagGivenToStandalone` |
+| backup-run: Accounts of a call are named as arguments | Two names | `main.TestOrderOfTheAccounts`, `config.TestLoadAllOrder` |
+|  | Name given twice | `main.TestNameGivenTwice` |
+|  | Flag after a name | `main.TestFlagAfterAName` |
+| backup-run: Every account is checked before the first bw process | Target of one account missing | `TestTargetOfOneAccountMissing`, `main.TestSkippedAccountOfTheCall` |
+|  | Every account fails its checks | `TestEveryAccountFailsItsChecks` |
+|  | Target removed after the first checks | `TestTargetRemovedAfterTheFirstChecks` |
+| backup-run: Accounts are backed up one after the other | Login of the first account declined | `TestLoginOfTheFirstAccountDeclined` |
+|  | Failed verdict of the first account | `TestFailedVerdictOfTheFirstAccount` |
+|  | Two accounts on one server | `TestTwoAccountsOnOneServer` |
+| backup-run: An interrupt ends the remaining accounts | Interrupt during the first of two accounts | `TestInterruptDuringTheFirstOfTwoAccounts` |
+|  | Interrupt at the question after a refused login | `TestInterruptAtTheQuestionOfTheFirstAccount` |
+|  | Ctrl-C at a prompt of bw | `TestCtrlCAtAPromptOfBWEndsTheCall` (Linux and macOS), against the real `bw` in the Vaultwarden suite `e2e.TestCtrlCAtAPromptEndsTheCall` |
+|  | Login without a session key | `TestLoginWithoutASessionKeyEndsTheCall` |
+| backup-run: A header names each account before its login | Second of three accounts | `report.TestHeader`, `report.TestReportOfACall` |
+|  | Report redirected to a file | `main.TestHeaderOfEachAccount`, `report.TestHeaderOnStandardError`, with a standard output that reports a terminal in `main.TestHeaderOnATerminal` |
+|  | Standalone command | `main.TestStandaloneWritesNoHeader` |
+| backup-run: A summary closes a call over several accounts | Mixed results | `report.TestSummary`, `TestTargetOfOneAccountMissing` |
+|  | Account not started after an interrupt | `report.TestSummary`, `TestInterruptDuringTheFirstOfTwoAccounts` |
+|  | One account | `report.TestNoSummaryForOneAccount`, `main.TestAccountFromTheFile` |
+| backup-run: Exit status of a call over several accounts | Verified and unverified | `report.TestCallExitStatus` |
+|  | Verified and failed | `report.TestCallExitStatus`, `TestLoginOfTheFirstAccountDeclined` |
+|  | Unverified and a failed logout | `report.TestCallExitStatus` |
+|  | Every account verified | `report.TestCallExitStatus`, `TestTwoAccountsOnOneServer` |
+| backup-run: Backup inputs are flags | Server flag missing | `main.TestServerFlagMissing` |
+|  | Server address not HTTPS | `main.TestServerAddressNotHTTPS` |
+|  | Address of the Cloud without a host | `main.TestServerAddressOfTheCloudWithoutHost` |
+| backup-run: Organizations are chosen by flag | Two organizations | `main.TestTwoOrganizations`, `TestChosenOrganizations` |
+|  | Organization ID not a UUID | `main.TestOrganizationIDNotAUUID` |
+|  | Same organization twice | `main.TestSameOrganizationTwice` |
+|  | No organization flag | `main.TestNoOrganizationFlag`, `TestNoOrganizationFlag` |
+|  | Account without organizations | `config.TestAccountValues`, `TestNoOrganizationFlag` |
+| backup-run: The email flag names the login address | Address without an at sign | `main.TestInvalidEmailFlag`, `bwcli.TestValidEmailAddress` |
+|  | Address that reads as an option | `main.TestInvalidEmailFlag`, `bwcli.TestValidEmailAddress` |
+|  | Valid address | `main.TestEmailFlag`, `TestEveryAttemptPassesTheAddress` |
+|  | Flags without an email address | `main.TestEmailFlag`, `bwcli.TestLoginArguments` |
+
+The tests of the call over several accounts run `run.RunAll` against the fake `bw`, wired through `report.Call` as the command wires it. The accounts of a call share the server of the fake, so they share one kept profile, and the test double of `run.Calls` writes the scenario of each account into it before its run. The scenarios answer the status of a kept profile as unauthenticated, so the second account reuses the profile.
+
+Beyond the scenarios, `TestCheckTouchesNoProfile` checks that `run.Check` opens no profile and gives the outcome a run gives when its checks fail, and `TestCrashDumpLimitThatCannotBeSetSkipsEveryAccount` that a crash dump limit that cannot be set skips every account and starts no `bw` process. Three tests place a signal outside a run: `TestSignalBetweenTwoAccounts` between the teardown of the first account and the next run, where no `bw` process starts for the second account and standard error holds `Interrupted.` and nothing about a logout; `TestSecondInterruptDuringTheLogoutOfTheFirstAccount`, where the logout is skipped as in a run of one account and no second account starts; and `TestInterruptDuringTheChecksOfAllAccounts`, where no run starts. The five interrupt tests of the call passed `go test -race -count=20` in the dev container on 9 December 2026. `TestSentinelsInTheVaultsOfTwoAccounts` runs a call over two accounts with sentinels in both vaults and finds none in standard output or standard error, and `report.TestSummaryValuesAreCleaned` checks the summary for control characters. `report.TestReportOfACall` is the golden report of a call with a skipped account, and `report.TestInterruptBetweenRuns` the message between two runs. `config.TestLoadAllOrder` checks that a section written partly with dotted keys keeps the position of its first key, that accounts written with dotted keys only keep their order, and that `[account.b]` before `[account.a]` keeps that order. `config.TestLoadAllErrors` checks that an error in an account that is not named still fails the call, and `config.TestLoadAllDoesNotRepeatAnInvalidName` that an invalid name given as an argument is not repeated. The review fixes of 9 December 2026 added `main.TestNameAfterTheTerminator`, an account name that starts with `-` after `--`, and `main.TestRepeatedInvalidNameIsNotRepeated`, and those of 10 December 2026 `TestCtrlCAtAPromptOfBWEndsTheCall`, in a file that is not built on Windows, and cases of `main.TestFormerAccountFlag` for the hint of the former `--account`; each failed without its fix.
+
+The command tests of the flag way now call `backup-standalone` with the assertions they had. The tests of `--account` became tests of names as arguments: `main.TestAccountFlagAlone` is `main.TestAccountNamedAsArgument`, `main.TestAccountFlagWithAnInputFlag` is `main.TestInputFlagGivenToBackup`, `main.TestRepeatedAccountFlag` is `main.TestFormerAccountFlag` together with `main.TestNameGivenTwice`, `main.TestConfigFlagWithoutAccount` is `main.TestConfigFlagGivenToStandalone`, and `main.TestUsageNamesBothSubcommands` is `main.TestUsageNamesEveryCommand`.
 
 ### Test Run of 18 November 2026, interactive-backup-run
 
@@ -768,7 +832,7 @@ age-keygen -o "$EX/identity.txt"
 age-keygen -y "$EX/identity.txt" >"$EX/recipients.txt"
 go build -o .local/bin/bw-takeout ./cmd/bw-takeout
 GOOS=darwin GOARCH=arm64 go build -o .local/bin/bw-takeout-darwin-arm64 ./cmd/bw-takeout
-backup() { .local/bin/bw-takeout backup --server https://localhost:8087 --ca "$PWD/.local/vaultwarden/cert.pem" --recipients-file "$EX/recipients.txt" --target "$1"; }
+backup() { .local/bin/bw-takeout backup-standalone --server https://localhost:8087 --ca "$PWD/.local/vaultwarden/cert.pem" --recipients-file "$EX/recipients.txt" --target "$1"; }
 ```
 
 **4. Run the three backups** of design D11 of the change interactive-backup-run, one after the other. Each run asks for the address, the master password and the code at the terminal.
@@ -893,14 +957,14 @@ The suite needs the tools of `mise.toml` and the npm `bw` of `mise run setup`, a
 | `TestTOTPKnownAnswers`, `TestTOTPKeyDecoding` | The test's TOTP function gives the SHA-1 vectors of RFC 6238, Appendix B, reduced to their last 6 digits; a key of 32 base32 characters without padding decodes to 20 bytes, and a key of another length is refused |
 | `TestTwoStepEnrollment` | On a started server, `get-authenticator` and `authenticator` enable two-step login with a code for the current step, and a password grant without a code fails with "Two factor required." and lists exactly provider `0`, the authenticator |
 | `TestSeedVault` | The seed `bw` shows 2 items in `list items`, 1 in `list items --archived`, 3 items with 1 passkey in the plaintext export, and the seed profile and the import file are gone afterwards |
-| `TestPrompts…`, `TestCodeAnswerComputedWhenPromptAppears`, `TestFailedAnswerNamesOnlyThePrompt`, `TestUnknownPromptFails`, `TestPromptTimeLimitFails` | With a child program built in the test: both prompts are answered; the answer function of a third prompt `Two-step login code` runs once, only after the first two prompts were answered, and its text arrives in the child; an answer function that returns an error fails the run and the message names the prompt but not the error or any answer; an unknown prompt (`Security question`) and the time limit fail; the message names the prompts but no answer; the question after a failed login is answered by its name, and the prompts that follow it are answered again |
+| `TestPrompts…` (with `TestPromptsAnsweredAgainAfterAHeader` of the change multiple-accounts: the header of the next account is recorded and the prompts of its login are answered again), `TestCodeAnswerComputedWhenPromptAppears`, `TestFailedAnswerNamesOnlyThePrompt`, `TestUnknownPromptFails`, `TestPromptTimeLimitFails` | With a child program built in the test: both prompts are answered; the answer function of a third prompt `Two-step login code` runs once, only after the first two prompts were answered, and its text arrives in the child; an answer function that returns an error fails the run and the message names the prompt but not the error or any answer; an unknown prompt (`Security question`) and the time limit fail; the message names the prompts but no answer; the question after a failed login is answered by its name, and the prompts that follow it are answered again |
 | `TestNextCodeFollowsReplayRule` | With a fixed clock: in the step of the activation the code of the next step is typed, in a later step the current one, and two calls in the same step give two different, increasing steps |
 | `TestRedactAddressInVerifyOutput`, `TestProfileLocationHoldsTheKeptProfile`, `TestPackageFilesAreTaggedTests` | Review fixes of 21 November 2026: the address in the output of `verify` is replaced before it is logged; the profile location under the temporary `XDG_STATE_HOME` must exist after a run and hold exactly the kept profile of the server and its lock file, and nothing may be created under the temporary `XDG_CACHE_HOME` (adapted by the change reuse-cli-profile; it required an empty location before); every Go file of the package outside `testdata` is a test file with the build constraint. The pseudo-terminal tests build the prompt child from `testdata/promptchild` |
 | `TestWrongPasswordFailsLogin` | An account with two-step login, no seeded vault, a wrong master password of the same form as the right one: `bw` showed exactly `Email address` and `Master password`, then the question appeared once and was answered with `n` (change login-retry), no `Login:` line, exit status 1, `Generation:  none published`, a `Failed:` line that starts with `login:`, a `Logout:` line that starts with `not needed, bw reported no login` (change logout-when-logged-out; the line was only required to differ from `not needed, no login was started` before), the last line `Profile:     kept` (change reuse-cli-profile; `removed` before), an empty target and the kept profile in the profile location, within `loginFailureLimit` of 90 seconds |
 | `TestWrongTwoStepCodeFailsLogin`, `TestWrongCodeIsWrongByConstruction` | The same assertions with the right password and a wrong code, with `bw` showing the three prompts in order before the question. The wrong code is the code of a step 100 steps before the current one, moved back while it equals the code of one of the three steps the server accepts or of the last used step. The unit test checks this for 2000 clock positions |
 | `TestCtrlCAtAPromptEndsTheRun` | Change login-retry, review fix: an account with two-step login, no seeded vault, Ctrl-C at `Email address`, at `Master password` and at `Two-step login code`, one run each. No question follows, `Failed:      login: bw login failed: exit` without an exit code, no `Login:` line, and otherwise the assertions of `TestWrongPasswordFailsLogin` |
 | `TestSecondLoginAttemptSucceeds` | Change login-retry: a seeded account with two-step login, a wrong master password, an empty line at the question, then the right password and code. The prompts are `Email address`, `Master password`, the question, `Email address`, `Master password`, `Two-step login code`, in this order. Exit status 0, the verdict `verified`, `Login:       2 attempts`, exactly one generation in the target, the last line `Profile:     kept`, the kept profile in the profile location, and one device more on the server than before the run |
-| `TestIntactVaultThroughTheConfigurationFile` | Change named-accounts: the intact scenario with `--account` and `--config`. The file holds `server`, `ca`, `bw` and a relative `recipients-file` in `[defaults]`, and the address of the test account and the target in the account section. `bw` showed only `Master password` and `Two-step login code`, no prompt for the address. The report names the file in `Config:`, the account name in `Account:` and the resolved recipients file, then the address after the sync. Otherwise the assertions of `TestIntactVaultIsVerified`, and `bw-takeout verify` names the address of the file |
+| `TestIntactVaultThroughTheConfigurationFile` | Change named-accounts: the intact scenario through the configuration file, since the change multiple-accounts as `backup --config <file> home` (before as `backup --account home --config <file>`). The file holds `server`, `ca`, `bw` and a relative `recipients-file` in `[defaults]`, and the address of the test account and the target in the account section. `bw` showed only `Master password` and `Two-step login code`, no prompt for the address. The report names the file in `Config:`, the account name in `Account:` and the resolved recipients file, then the address after the sync. Otherwise the assertions of `TestIntactVaultIsVerified`, and `bw-takeout verify` names the address of the file |
 | `TestLogCheckFindsRecordedValues` | The log check finds a recorded value and text of the session key form and names only their kind |
 | `TestIntactVaultIsVerified` | Two-step login is enabled through the API after seeding, `bw` showed exactly the prompts `Email address`, `Master password` and `Two-step login code`, in this order. Exit status 0, the verdict `verified`, exactly one generation in the target and no partial one, `bw-takeout verify` exits with 0, the generation holds both seeded attachments with their SHA-256, the archived item's attachment among them, and one passkey with the seeded credential ID, no warning `export_key_unknown`, `export_key_unknown_omitted` or `export_item_type_unknown`, and the profile location holds the kept profile |
 | `TestTamperedPasskeyFails` | The account has no two-step login, and `bw` showed only `Email address` and `Master password`. After the encrypted `keyValue` of the passkey is replaced through the API with a well-formed ciphertext under a foreign key: exit status 1, `Generation:  none published, the verdict is failed`, the finding `failed passkey_count_mismatch` for the passkey item with `expected=1 found=0` as the only failed finding, the finding `unverified document_decryption_errors` for the plaintext export with a count of at least 1 (design D3 of the change bw-version-2026-11), an empty target and the kept profile in the profile location |
@@ -908,6 +972,8 @@ The suite needs the tools of `mise.toml` and the npm `bw` of `mise run setup`, a
 | `TestOrganizationBackupIsVerified` | The admin backs up with `--organization`: exit status 0, the verdict `verified`, the setup line `Organizations:` with the ID, `verify` exits with 0 and prints the organization with 2 items, both organization documents in the generation, each holding exactly the two seeded items and not the item in the trash, an empty personal export, both attachments with their SHA-256, no warning about an unknown export key or item type, and the kept profile in the profile location |
 | `TestOrganizationRoleIsRefused` | The user backs up with `--organization`: exit status 1, the line `Failed:      snapshot: organization <id>: the account is neither owner nor admin`, an empty target and the kept profile in the profile location. A shim around `bw` records every argument list: `list organizations --raw` was started and no `export --organizationid` |
 | `TestTwoBackupsKeepOneDevice` | Change reuse-cli-profile: two backups of one seeded account without two-step login, the second in the state directory of the first. Both exit with status 0 and the verdict `verified`; the first report names the profile as `new`, the second as `reused`, and the last line of the second is `Profile:     kept`. The device list of the account, read over the API with `GET /api/devices`, holds after each run exactly one device more than before the first run, the same one, and not that of the seed profile or of the API login, which were listed before. The profile location holds the kept profile and its lock file |
+| `TestTwoAccountsInOneCall` | Change multiple-accounts: two seeded accounts of one server, both with two-step login, in one call of `backup --config <file>` without names, from a file with `[account.home]` before `[account.club]`. The terminal shows `Account 1 of 2`, `Master password`, `Two-step login code`, `Account 2 of 2`, `Master password`, `Two-step login code`, in this order, and no prompt for an address. Each header precedes the setup lines of its account in the report, the second account names the profile as `reused`, the summary names both as `verified` with a generation in their own target, and the call exits with status 0. Each target holds one verified generation with every seeded attachment and the passkey, and `verify` names the address of its account. The device list of each account, read over an API session taken before two-step login was enabled, holds one device more after the call than before it. This server allows a burst of 100 logins (`LOGIN_RATELIMIT_MAX_BURST`), because the preparation of two accounts and the call exceed the default of 10 per minute; the other scenarios keep the default |
+| `TestCtrlCAtAPromptEndsTheCall` | Change multiple-accounts, review fix: two registered accounts of one server without a vault, in one call of `backup --config <file>`, and Ctrl-C at the `Master password` prompt of the first. The terminal shows `Account 1 of 2` and `Master password` only, the call exits with status 1, the report names `Failed:      login: bw login failed: exit`, holds no header of the second account and names it `not started` in the summary, both targets stay empty and the profile is kept |
 
 **Organization scenario.** Three tests rebuild the setup of the [organization spike](../research/organization-export-spike-2026-11-21.md) (design D12 of the change organization-export). Each registers an owner, an admin and a user. As the owner, the test creates an organization over the API with a new 64-byte organization key, wrapped for the owner's public key as an EncString of type 4 (RSA-OAEP with SHA-1), a new RSA key pair of the organization and the default collection C1, then creates C2, invites the admin (type 1) and the user (type 2) with `accessAll: false` and C1 as their only collection, and confirms both with the organization key wrapped for each. Without SMTP the invited accounts are accepted at once. Through the owner's `bw` it then creates one login in C1 and one in C2, each with an attachment of 64 KiB of random bytes, and a third login in C1 that it deletes to the trash. The organization key and the organization's private key are recorded for the log check, like every password and session key. All calls worked as recorded in the design; no field name had to change.
 
@@ -1080,6 +1146,48 @@ Not run: macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-en
 ### CI Run of 8 December 2026, named-accounts
 
 The workflow `ci.yml` was started by hand on the same commit `3b65b33` ([run](https://github.com/sercxanto/bw-takeout/actions/runs/48163026030)) and passed on `ubuntu-24.04`, `macos-26` and `windows-2025`. The first attempt of the macOS job never got a runner and was cancelled by GitHub; only that job was started again. In the dev container, `gofmt -l .`, `go vet` for Linux, `GOOS=darwin`, `GOOS=windows` and with the tag `vaultwarden`, `go mod tidy -diff`, `go test -race ./...` and `mise run check` passed. Evidence level: mock. Not covered: a real `bw` on macOS or Windows, and the behavior of `cmd.exe` with a real `bw.cmd`.
+
+### Vaultwarden Test Run of 9 December 2026, multiple-accounts
+
+In the dev container on Debian 12.15, Linux x86_64, with Go 1.27.3, `bw` 2026.11.1 (npm layout, SHA-256 of `bw.js` `5fdd56c7497a68ef3ec782f709df6409eae9167e5babdd65747cf02e394068d3`) and Vaultwarden 1.37.4 for linux/amd64, `go test -count=1 -tags vaultwarden -v ./internal/e2e/` ran on the working tree of this change, on top of the commit `fb47272`. All 45 tests passed in 148 seconds, none skipped, and the log check found none of the 89 recorded values. The flag scenarios ran `backup-standalone`, the scenario with the configuration file `backup --config <file> home`.
+
+In the scenario with two accounts, the terminal showed `Account 1 of 2`, `Master password`, `Two-step login code`, `Account 2 of 2`, `Master password` and `Two-step login code`, in this order. Both accounts were verified, the second reported its profile as `(reused)`, each ended with `Logout:      ok (0.4 s)` and `Profile:     kept`, and the call exited with status 0 in 11.1 seconds. The summary read, with the temporary paths shortened:
+
+```text
+Summary:
+  home  verified  …/target-home/bw-takeout-20261209T213040Z-936ffbc3
+  club  verified  …/target-club/bw-takeout-20261209T213045Z-639a1ab3
+Exit status: 0
+```
+
+The device list of each account gained one entry, and `bw` asked neither account for a new device code: on Vaultwarden 1.37.4 a kept profile that one account logged out of logs in a second account of the same server as one new device of that account. The first attempt of the scenario hit the login rate limit of Vaultwarden at the login of the second account; its server now allows a larger burst, see the scenario table.
+
+Not run: macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
+
+### Vaultwarden Test Run of 10 December 2026, multiple-accounts review fixes
+
+In the same dev container with the same versions, the suite ran again on the working tree with the review fixes of 9 and 10 December 2026. All 46 tests passed in 173 seconds, none skipped, and the log check found none of the 93 recorded values. In `TestCtrlCAtAPromptEndsTheCall`, Ctrl-C at the `Master password` prompt of the first account ended the call after 2.1 seconds with exit status 1; the summary read `home  failed       login: bw login failed: exit` and `club  not started`.
+
+Not run: macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
+
+### Vaultwarden CI Run of 10 December 2026, multiple-accounts
+
+With the permission of the maintainer, the workflow `vaultwarden.yml` was started by hand on the branch `multiple-accounts`, on the commit `3ea9bb8` ([run 48489134158](https://github.com/sercxanto/bw-takeout/actions/runs/48489134158), ubuntu-24.04, Linux amd64, Go 1.27.3, `bw` 2026.11.1 with the SHA-256 of `bw.js` `5fdd56c7497a68ef3ec782f709df6409eae9167e5babdd65747cf02e394068d3`). The run succeeded in 4 minutes 51 seconds, all 46 tests of `internal/e2e` passed, none skipped, and the log check found none of the 93 recorded values. The commit holds the code of the change and the fixes of its three review rounds.
+
+The scenario with two accounts exited with status 0 after 18.8 seconds, with the prompts `Master password`, `Two-step login code`, `Master password` and `Two-step login code`. Its header and summary lines read, with the addresses replaced and the temporary paths shortened:
+
+```text
+Account 1 of 2: home, <address> on https://localhost:46503
+Account 2 of 2: club, <address> on https://localhost:46503
+Summary:
+  home  verified  …/target-home/bw-takeout-20261210T064047Z-7bd32657
+  club  verified  …/target-club/bw-takeout-20261210T064057Z-57a952a0
+Exit status: 0
+```
+
+In `TestCtrlCAtAPromptEndsTheCall` the call ended 3.0 seconds after Ctrl-C at the first `Master password` prompt with exit status 1, the summary naming `home` as `failed` with `login: bw login failed: exit` and `club` as `not started`.
+
+Not run: macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
 
 ## Skip Report
 

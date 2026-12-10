@@ -46,6 +46,13 @@ type vaultServer struct {
 // registers its stop as a cleanup.
 func startServer(t *testing.T) *vaultServer {
 	t.Helper()
+	return startServerWith(t)
+}
+
+// startServerWith is startServer with further variables of the server
+// environment.
+func startServerWith(t *testing.T, env ...string) *vaultServer {
+	t.Helper()
 	bin := vaultwardenBinary(t)
 	dir := t.TempDir()
 	data := filepath.Join(dir, "data")
@@ -86,6 +93,7 @@ func startServer(t *testing.T) *vaultServer {
 		"DISABLE_ICON_DOWNLOAD=true",
 		"WEB_VAULT_ENABLED=false",
 	}
+	s.cmd.Env = append(s.cmd.Env, env...)
 	s.cmd.Stdout = logFile
 	s.cmd.Stderr = logFile
 	if err := s.cmd.Start(); err != nil {

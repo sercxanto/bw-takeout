@@ -7,6 +7,12 @@
 // (openspec/changes/archive/2026-11-18-interactive-backup-run/design.md),
 // and the specification backup-run.
 //
+// RunAll backs up several accounts in one call, one after the other: it
+// checks every account first with Check, skips one that fails, and then
+// runs the others with Run. It reads the signals of the whole call and
+// forwards them to the active run; an interrupt starts no later run (design
+// D3 and D4 of the change multiple-accounts).
+//
 // # Order
 //
 //  1. The checks before the first bw process (D3): crash dumps are limited
@@ -36,7 +42,9 @@
 //
 // # Interrupts
 //
-// The signals on Deps.Signals are read by one goroutine (D6). The first
+// The signals on Deps.Signals are read by one goroutine (D6). Under
+// RunAll, Deps.Signals of a run is a channel of its own, to which RunAll
+// forwards the signals of the call while the run is active. The first
 // one sets the interrupted flag and cancels the run context. A signal that
 // arrives once teardown has started, or any later signal, cancels the
 // logout. A signal before the logout starts lets the logout end without

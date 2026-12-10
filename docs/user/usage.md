@@ -1,27 +1,71 @@
 # Usage
 
-`bw-takeout backup` backs up one account interactively. `bw-takeout verify` checks a backup offline. The backup command is tested against a stand-in for `bw`, and was run by hand against a Vaultwarden server on Linux and macOS on 18 November 2026, see [testing](../development/testing.md#backup-exercise-of-18-november-2026), and against Bitwarden Cloud (US region) on Linux on 6 December 2026, see the [Cloud spike](../research/bitwarden-cloud-spike-2026-12-06.md). On Bitwarden Cloud each new CLI profile adds a device entry to the account and sends a notification email. The program keeps one profile per server, so this happens on the first run against a server and after a profile was removed or replaced, see [limitations](limitations.md#using-bw). Windows is untested.
+`bw-takeout backup` backs up the accounts of a [configuration file](configuration.md) interactively, one after the other. `bw-takeout backup-standalone` backs up one account whose inputs are all given as flags. `bw-takeout verify` checks a backup offline. The backup commands are tested against a stand-in for `bw`, and the backup was run by hand against a Vaultwarden server on Linux and macOS on 18 November 2026, see [testing](../development/testing.md#backup-exercise-of-18-november-2026), and against Bitwarden Cloud (US region) on Linux on 6 December 2026, see the [Cloud spike](../research/bitwarden-cloud-spike-2026-12-06.md). On Bitwarden Cloud each new CLI profile adds a device entry to the account and sends a notification email. The program keeps one profile per server, so this happens on the first run against a server and after a profile was removed or replaced, see [limitations](limitations.md#using-bw). Windows is untested.
 
 ## Making a Backup
 
 ```sh
-bw-takeout backup --account <name> [--config <file>]
-bw-takeout backup --server <https-url> --target <dir> --recipients-file <file> [--email <address>] [--bw <path>] [--ca <file>] [--organization <id>]...
+bw-takeout backup [--config <file>] [<account>...]
 ```
 
-One run backs up one account. There are two ways to say what to back up, and they are never mixed:
-
-- **With a configuration file** (first line): `--account` names an account of the file, which holds its server, target, recipients and login address, see [configuration](configuration.md). Only `--config` may be given with it. Any other flag next to `--account` is a usage error that names the flag, and so is a second `--account`.
-- **With flags** (second line): every input is given on the command line, and no configuration file is read, also when one exists.
-
-You type the master password and the two-step code at the terminal, where `bw` prompts for them. Without a configuration file and without `--email`, you type the email address there too. An account with more than one two-step method is first asked to choose one, and a login that the server treats as a new device can be asked for a code sent by email, see [limitations](limitations.md#using-bw). Standard input and standard error must be a terminal. Standard output can be redirected to a file. The flags come before any argument, and the command takes no argument.
-
-The flags from `--server` on apply without `--account`; `Required` refers to that form. With `--account`, the configuration file gives the same values.
+`bw-takeout backup` takes every input from the [configuration file](configuration.md), which names each account with its server, target, recipients and login address. The arguments are account names: `bw-takeout backup home club` backs up `home` and then `club`. Without a name, every account of the file is backed up, in the order in which its sections appear in the file. Each account is backed up in a run of its own, see [several accounts in one call](#several-accounts-in-one-call). To back up without a configuration file, use [`bw-takeout backup-standalone`](#backup-without-a-configuration-file).
 
 | Flag | Meaning |
 |---|---|
-| `--account <name>` | The account of the configuration file to back up, see [configuration](configuration.md). The other inputs then come from the file. |
-| `--config <file>` | Optional, only with `--account`. The configuration file to read instead of the one at the [default location](configuration.md#location). A relative path is taken relative to the working directory. |
+| `--config <file>` | Optional. The configuration file to read instead of the one at the [default location](configuration.md#location). A relative path is taken relative to the working directory. |
+
+The flags come before the account names: a flag after a name is a usage error. To name an account whose name starts with `-`, put `--` before the names, as in `bw-takeout backup -- -x`. A name given twice is a usage error, and so is a name that the file does not hold, see [configuration](configuration.md#errors). An input flag of `backup-standalone`, such as `--server`, is a usage error that names `backup-standalone`, and the former `--account <name>` is a usage error that shows `bw-takeout backup <name>`.
+
+You type the master password and the two-step code at the terminal, where `bw` prompts for them. The configuration file gives the login address, so `bw` does not ask for it. An account with more than one two-step method is first asked to choose one, and a login that the server treats as a new device can be asked for a code sent by email, see [limitations](limitations.md#using-bw). Standard input and standard error must be a terminal. Standard output can be redirected to a file.
+
+Before it starts `bw`, a run first limits crash dumps: on Linux and macOS it sets the core file size limit of its process to zero, which every `bw` process inherits, and on Linux it also marks its own process as not dumpable, see [security](security.md#swap-hibernation-and-core-dumps). On Linux and macOS a run whose limit or mark cannot be set ends here with `Failed:      checks:` and the part that failed, and exit status 1. On Windows crash dumps are not limited, and the run continues. Then the run checks that the target is an existing directory, that the recipients file holds at least one recipient, that `bw` can be found and is a regular file, and that a given CA file can be read. On Windows it also refuses a server or email address that holds one of `&`, `|`, `<`, `>`, `^`, `"` or `%` unless `bw` is an `.exe` file, see [limitations](limitations.md#using-bw). A mistake then costs no login and no two-step code.
+
+### Several Accounts in One Call
+
+`bw-takeout backup` backs up its accounts one after the other: the named ones in the order given, without a name every account of the file in the order of its sections. Each account has a run of its own, with its own login, report and exit status, as a call with one name has. Two accounts on the same server use the [profile](security.md#the-cli-profile-of-a-server) of that server one after the other; the second run reports it as `reused`.
+
+Before the first login, the command runs the checks above for every account. An account that fails a check is skipped: no `bw` process starts for it, and no profile is created, locked or changed. The report names every skipped account first, under the heading `Skipped, the checks failed:`, with the lines `Config:`, `Account:`, the file or directory of the failed check and `Failed:      checks: ...`. The other accounts are backed up. Each run checks its account once more right before its first `bw` process, so a target that disappeared while an earlier account was backed up fails then.
+
+A run that ends without a generation does not stop the others: after a refused login that you do not try again, a failed account check, a failed export or a failed verdict, the next account is backed up. To skip an account at the [question after a refused login](#login), answer `n`. Ctrl-C ends the whole call: the current account tears down as after any interrupt, and no further account is started. This holds at a prompt of `bw` as well: there Ctrl-C reaches `bw` only, which ends its login, and the call then ends as after an interrupt, so that the next account does not ask for its password where you wanted to stop, see [limitations](limitations.md#interrupting-a-backup). An interrupt between two accounts writes `Interrupted.` to standard error, with nothing about a logout, because none is pending, and starts no further account.
+
+Before the setup lines of each account, a header names it with its position in the call, its name, its login address and its server:
+
+```text
+Account 2 of 3: club, alice@club.example.org on https://vault.bitwarden.com
+```
+
+The numbers count every account of the call, also skipped ones, so that they match the summary. The header is part of the report on standard output, and an empty line separates the report of one account from that of the next. When standard output is not a terminal, for example when it is redirected to a file, the header is also written to standard error, where `bw` prompts, so that you see which account the password is for. On a terminal it appears once.
+
+After the last account of a call over more than one account, a summary closes the report on standard output, with one line per account in the order of the call and the [exit status](#exit-status) of the call:
+
+```text
+Summary:
+  home  verified     /backup/bw-home/bw-takeout-20261209T190211Z-1a2b3c4d
+  club  skipped      checks: target is not an existing directory (/media/stick/bw-club)
+  work  unverified   /backup/bw-work/bw-takeout-20261209T190540Z-5e6f7a8b.unverified
+  rest  not started
+Exit status: 1
+```
+
+The result of an account is one of these:
+
+- `verified` or `unverified` with the path of its generation. `, logout failed` follows the word when the logout failed, was stopped or skipped, and `, profile not removed` when the profile had to be removed and could not be,
+- `failed` with what ended its run, as its `Failed:` line names it, or `interrupted during <phase>`, or `the verdict is failed`,
+- `skipped` with its failed check and the path the check was about,
+- `not started`: an interrupt ended the call before its run.
+
+A call over one account shows no summary.
+
+### Backup Without a Configuration File
+
+```sh
+bw-takeout backup-standalone --server <https-url> --target <dir> --recipients-file <file> [--email <address>] [--bw <path>] [--ca <file>] [--organization <id>]...
+```
+
+`bw-takeout backup-standalone` backs up one account, and every input is given on the command line. It reads no configuration file, also when one exists. It takes no argument: an account name or `--config` is a usage error that names `bw-takeout backup`. Without `--email` you type the email address at the prompt of `bw` as well. The flags come before any argument. The [keys](configuration.md#sections-and-keys) of the configuration file have the names of these flags and give the same values.
+
+| Flag | Meaning |
+|---|---|
 | `--server <https-url>` | Required. The HTTPS address of the server, such as `https://vault.example.org`. It must have a host and no user information. It is required so that a new profile never falls back to the default cloud server unnoticed. For Bitwarden Cloud (US) give `https://vault.bitwarden.com`: `bw` stores `https://bitwarden.com` as no address, so that address is a usage error. The address also selects the CLI profile the run keeps for this server ([security](security.md#the-cli-profile-of-a-server)). |
 | `--target <dir>` | Required. An existing directory that receives the new generation. Existing content is never changed. |
 | `--recipients-file <file>` | Required. The age recipients the archive is encrypted to. |
@@ -30,7 +74,7 @@ The flags from `--server` on apply without `--account`; `Required` refers to tha
 | `--ca <file>` | Optional. An additional certificate authority file, for a server with a certificate of your own authority. |
 | `--organization <id>` | Optional and repeatable. The ID of an organization to back up as well, in the form of a UUID. The account must be its owner or admin, see [Organizations](#organizations). The ID is compared without regard to case, and the same ID given twice is a usage error. |
 
-Before it starts `bw`, the command first limits crash dumps: on Linux and macOS it sets the core file size limit of its process to zero, which every `bw` process inherits, and on Linux it also marks its own process as not dumpable, see [security](security.md#swap-hibernation-and-core-dumps). On Linux and macOS a run whose limit or mark cannot be set ends here with `Failed:      checks:` and the part that failed, and exit status 1. On Windows crash dumps are not limited, and the run continues. Then the command checks that the target is an existing directory, that the recipients file holds at least one recipient, that `bw` can be found and is a regular file, and that a given CA file can be read. On Windows it also refuses a server or email address that holds one of `&`, `|`, `<`, `>`, `^`, `"` or `%` unless `bw` is an `.exe` file, see [limitations](limitations.md#using-bw). A mistake then costs no login and no two-step code.
+The run of `backup-standalone` checks, reports and ends like the run of one account of `bw-takeout backup`, without the [header](#several-accounts-in-one-call) and the summary.
 
 ### Login
 
@@ -41,9 +85,9 @@ With an email address, from `--email` or from the configuration file, the run st
 | You type | What happens |
 |---|---|
 | Enter, `y` or `yes` | The run logs out and starts a new login in the same profile, so the server lists no further device. You type everything again. |
-| `n` or `no` | The run ends with no generation and exit status 1. |
+| `n` or `no` | The run ends with no generation and exit status 1. With several accounts in one call, the next account is backed up. |
 | the end of input (Ctrl-D on Linux and macOS) | As `n`. |
-| Ctrl-C | The run ends as interrupted, see [limitations](limitations.md#interrupting-a-backup). |
+| Ctrl-C | The run ends as interrupted, and a call over several accounts starts no further account, see [limitations](limitations.md#interrupting-a-backup). |
 | anything else | The question is repeated. This is no login attempt. |
 
 Upper and lower case and surrounding spaces do not matter. A run makes at most three login attempts; after the third failed one it ends without the question. The question waits as long as you need, and until then no other run can use the profile of this server.
@@ -58,7 +102,7 @@ With an email address, the run accepts the status that `bw` reports after the sy
 
 ### Organizations
 
-Organizations are chosen with the flag `--organization` or, for a run with `--account`, with the list `organizations` of the [account](configuration.md#sections-and-keys).
+Organizations are chosen with the list `organizations` of the [account](configuration.md#sections-and-keys) or, for `backup-standalone`, with the flag `--organization`.
 
 Without `--organization` and without `organizations` in the configuration file, a run backs up the personal vault only. Items of organizations that `bw list items` shows still end up in `documents/items.json`, because that list is stored as `bw` wrote it, but they are not checked and their attachments are not downloaded.
 
@@ -88,11 +132,11 @@ Each identity alone opens the archive.
 
 ### What the Report Shows
 
-Progress and report go to standard output. The prompts of `bw`, the question after a failed login and the interrupt messages go to standard error. The report holds no vault content: no item names, user names, passwords, notes, field values, keys, attachment file names, organization names, session key, and no text `bw` wrote. Characters that are not printable are replaced with `?`.
+Progress and report go to standard output. With `bw-takeout backup`, each account's report follows its [header](#several-accounts-in-one-call). The prompts of `bw`, the question after a failed login and the interrupt messages go to standard error. The report holds no vault content: no item names, user names, passwords, notes, field values, keys, attachment file names, organization names, session key, and no text `bw` wrote. Characters that are not printable are replaced with `?`.
 
 In this order, it shows:
 
-- for a run with a configuration file, the path of the file in a line `Config:` and the name of the account in a line `Account:`. Such a run also names the recipients file in the line `Recipients:`, as `<number> from <path>`, and a certificate authority file in a line `CA:`. These paths and the target are shown as `~`, `xdg:` and relative paths became. When such a run fails a check before it starts `bw`, the report shows `Config:`, `Account:` and the line of the file or directory the check was about. A run with flags has none of this,
+- for a run with a configuration file, the path of the file in a line `Config:` and the name of the account in a line `Account:`. Such a run also names the recipients file in the line `Recipients:`, as `<number> from <path>`, and a certificate authority file in a line `CA:`. These paths and the target are shown as `~`, `xdg:` and relative paths became. When such a run fails a check before it starts `bw`, the report shows `Config:`, `Account:` and the line of the file or directory the check was about. A run of `backup-standalone` has none of this,
 - the `bw` executable with its version and SHA-256, the server, the target, the number of recipients and, when organizations are chosen, a line `Organizations:` with their IDs in the order given,
 - the crash dump protection of the run: `Crash dumps: core limit 0, process not dumpable` on Linux, `Crash dumps: core limit 0` on macOS, and `Crash dumps: not limited on this platform` on Windows,
 - the CLI profile of the server with its path, in a line `Profile:     <path> (<state>)` ([security](security.md#the-cli-profile-of-a-server)). The state is one of these:
@@ -125,7 +169,9 @@ For a failed verdict the report is the only record, because no generation is pub
 | 3 | Generation published, capture unverified, teardown complete |
 | 4 | Generation published, but the logout failed, was stopped or skipped, or the profile had to be removed and could not be |
 | 1 | No generation: a failed check, login, sync, account check, organization check, export or download, a failed verdict or an interrupt |
-| 2 | Usage error: a missing required flag, an unknown flag, an extra argument, a server address that is not HTTPS or that is `https://bitwarden.com`, an organization ID that is not a UUID or is given twice, an invalid `--email`, a flag next to `--account`, a second `--account`, `--config` without `--account`, or a [configuration file](configuration.md#errors) that is missing or has a mistake |
+| 2 | Usage error: for `backup`, an input flag of `backup-standalone`, the former `--account`, a flag after an account name, an account name given twice or one that the file does not hold, a file without accounts for a call without names, or a [configuration file](configuration.md#errors) that is missing or has a mistake; for `backup-standalone`, a missing required flag, an argument, `--config`, a server address that is not HTTPS or that is `https://bitwarden.com`, an organization ID that is not a UUID or is given twice, or an invalid `--email`; for both, an unknown flag |
+
+The table holds for the run of one account. The exit status of `bw-takeout backup` is the highest ranked status of its accounts, ranked 1 before 4 before 3 before 0: one account without a generation makes it 1, also when the others are verified. A skipped account and an account not started count as 1. A call over one account exits with the status of that account, as `backup-standalone` does with the same inputs. The [summary](#several-accounts-in-one-call) says which account needs attention. A usage error ends the call before any account is checked.
 
 Teardown is complete when the logout succeeded, `bw` reported no login at the logout, or no login was started, and the profile was kept or removed without an error. 0, 1, 2 and 3 mean the same as for `verify`. See [limitations](limitations.md#interrupting-a-backup) for interrupts.
 

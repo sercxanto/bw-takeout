@@ -151,6 +151,32 @@ func TestPromptsAnsweredAgainAfterTheRetryQuestion(t *testing.T) {
 	}
 }
 
+// TestPromptsAnsweredAgainAfterAHeader checks that the header of the next
+// account of a call is recorded and that the prompts of its login are
+// answered again (change multiple-accounts).
+func TestPromptsAnsweredAgainAfterAHeader(t *testing.T) {
+	const second = "second-password-not-in-output"
+	cmd := childCommand(t, "accounts")
+	cmd.Env = append(cmd.Env, "WANT_SECOND_PASSWORD="+second)
+	answers := map[string]answerFunc{
+		"Email address":   fixed(childEmail),
+		"Master password": inTurn(fixed(childPassword), fixed(second)),
+	}
+	run, err := runWithPrompts(cmd, answers, 30*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.ExitCode != 0 || strings.TrimSpace(string(run.Stdout)) != "true true" {
+		t.Fatalf("exit %d, stdout %q", run.ExitCode, run.Stdout)
+	}
+	if got, want := strings.Join(run.Prompts, ","), "Email address,Master password,Email address,Master password"; got != want {
+		t.Fatalf("prompts %q, want %q", got, want)
+	}
+	if got, want := strings.Join(run.Headers, ","), "Account 1 of 2,Account 2 of 2"; got != want {
+		t.Fatalf("headers %q, want %q", got, want)
+	}
+}
+
 func TestUnknownPromptFails(t *testing.T) {
 	_, err := runWithPrompts(childCommand(t, "unknown"), childAnswers, 30*time.Second)
 	if err == nil {

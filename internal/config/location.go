@@ -14,7 +14,7 @@ func DefaultPath() (string, error) {
 	name := filepath.Join("bw-takeout", "config.toml")
 	dir, err := os.UserConfigDir()
 	if err != nil {
-		return "", &Error{File: name, Reason: fmt.Sprintf("cannot determine the user configuration directory: %v", err)}
+		return "", &Error{File: name, Reason: fmt.Sprintf("cannot determine the user configuration directory: %v", err) + standalone}
 	}
 	return filepath.Join(dir, name), nil
 }

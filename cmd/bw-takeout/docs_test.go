@@ -56,54 +56,95 @@ func usagePage(t *testing.T) string {
 	return strings.ReplaceAll(string(data), "\r\n", "\n")
 }
 
-// The command line and the flag table of the usage page match the usage
-// text of the command.
-func TestUsagePageMatchesBackupFlags(t *testing.T) {
-	page := usagePage(t)
-	sec := section(t, page, "Making a Backup")
-	blocks := codeBlocks(sec, "sh")
-	if len(blocks) == 0 {
-		t.Fatal("no command line on the page")
+// subsection returns the text of a level-three section of a Markdown page.
+func subsection(t *testing.T, text, heading string) string {
+	t.Helper()
+	_, rest, ok := strings.Cut(text, "\n### "+heading+"\n")
+	if !ok {
+		t.Fatalf("no subsection %q", heading)
 	}
-	synopsis, _, _ := strings.Cut(backupUsage, "\n\n")
-	want := flagsIn(synopsis)
-	if len(want) != 9 {
-		t.Fatalf("usage text names %v", want)
+	if i := strings.Index(rest, "\n### "); i >= 0 {
+		rest = rest[:i]
 	}
-	if got := flagsIn(blocks[0]); !slices.Equal(got, want) {
-		t.Errorf("command line of the page names %v, usage text %v", got, want)
-	}
+	return rest
+}
+
+// flagTable returns the flags of the flag table of text.
+func flagTable(text string) []string {
 	var table []string
-	for _, line := range strings.Split(sec, "\n") {
+	for _, line := range strings.Split(text, "\n") {
 		if strings.HasPrefix(line, "| `--") {
 			cell, _, _ := strings.Cut(strings.TrimPrefix(line, "| "), " |")
 			table = append(table, flagsIn(cell)...)
 		}
 	}
 	slices.Sort(table)
-	if !slices.Equal(table, want) {
-		t.Errorf("flag table of the page names %v, usage text %v", table, want)
+	return table
+}
+
+// wantPageMatchesUsage checks that the first command line and the flag
+// table of text name the flags of the synopsis of the usage text, and that
+// the flag list of the usage text names them as well.
+func wantPageMatchesUsage(t *testing.T, text, usageText string, flags int) []string {
+	t.Helper()
+	blocks := codeBlocks(text, "sh")
+	if len(blocks) == 0 {
+		t.Fatal("no command line on the page")
 	}
-	_, flagList, _ := strings.Cut(backupUsage, "Flags:\n")
+	synopsis, _, _ := strings.Cut(usageText, "\n\n")
+	want := flagsIn(synopsis)
+	if len(want) != flags {
+		t.Fatalf("usage text names %v", want)
+	}
+	if got := flagsIn(blocks[0]); !slices.Equal(got, want) {
+		t.Errorf("command line of the page names %v, usage text %v", got, want)
+	}
+	if got := flagTable(text); !slices.Equal(got, want) {
+		t.Errorf("flag table of the page names %v, usage text %v", got, want)
+	}
+	_, flagList, _ := strings.Cut(usageText, "Flags:\n")
 	flagList, _, _ = strings.Cut(flagList, "\n\n")
 	if got := flagsIn(flagList); !slices.Equal(got, want) {
 		t.Errorf("flag list of the usage text names %v, synopsis %v", got, want)
 	}
-	// Every flag the usage text names is one the command accepts, in one of
-	// its two forms.
-	flags := []string{"--server", "https://vault.example.org", "--target", "t", "--recipients-file", "r", "--bw", "b", "--ca", "c",
-		"--organization", "0c000000-0000-4000-8000-00000000000a", "--email", "alice@example.org"}
-	if _, err := backupFlags(flags); err != nil {
-		t.Errorf("flags refused: %v", err)
-	}
+	return want
+}
+
+// The command lines and the flag tables of the usage page match the usage
+// texts of backup and backup-standalone.
+func TestUsagePageMatchesBackupFlags(t *testing.T) {
+	sec := section(t, usagePage(t), "Making a Backup")
+	backupPart, _, _ := strings.Cut(sec, "\n### ")
+	want := wantPageMatchesUsage(t, backupPart, backupUsage, 1)
 	file := writeConfig(t, filepath.Join(t.TempDir(), "config.toml"),
 		"[account.a]\nemail = \"a@example.org\"\nserver = \"https://vault.example.org\"\ntarget = \"t\"\nrecipients-file = \"r\"\n")
-	account := []string{"--account", "a", "--config", file}
-	if _, err := backupFlags(account); err != nil {
+	account := []string{"--config", file, "a"}
+	if _, err := backupArgs(account); err != nil {
 		t.Errorf("account refused: %v", err)
 	}
-	if got := flagsIn(strings.Join(append(flags, account...), " ")); !slices.Equal(got, want) {
+	if got := flagsIn(strings.Join(account, " ")); !slices.Equal(got, want) {
 		t.Errorf("the test gives %v, the usage text names %v", got, want)
+	}
+
+	standalone := subsection(t, sec, "Backup Without a Configuration File")
+	want = wantPageMatchesUsage(t, standalone, standaloneUsage, 7)
+	// Every flag the usage text names is one the command accepts.
+	flags := []string{"--server", "https://vault.example.org", "--target", "t", "--recipients-file", "r", "--bw", "b", "--ca", "c",
+		"--organization", "0c000000-0000-4000-8000-00000000000a", "--email", "alice@example.org"}
+	if _, err := standaloneFlags(flags); err != nil {
+		t.Errorf("flags refused: %v", err)
+	}
+	if got := flagsIn(strings.Join(flags, " ")); !slices.Equal(got, want) {
+		t.Errorf("the test gives %v, the usage text names %v", got, want)
+	}
+	// backup names each of them as belonging to backup-standalone.
+	if got := append([]string(nil), inputFlags...); len(got) != len(want) {
+		t.Errorf("backup refuses the input flags %v, backup-standalone has %v", got, want)
+	}
+	for _, f := range want {
+		if !slices.Contains(inputFlags, strings.TrimPrefix(f, "--")) {
+			t.Errorf("backup does not name %s as an input flag", f)
+		}
 	}
 }
 
@@ -112,7 +153,7 @@ func TestUsagePageMatchesBackupFlags(t *testing.T) {
 // encrypting to keys of unknown holders.
 func TestUsagePageRecipientsExample(t *testing.T) {
 	page := usagePage(t)
-	blocks := codeBlocks(section(t, page, "Making a Backup"), "text")
+	blocks := codeBlocks(subsection(t, section(t, page, "Making a Backup"), "Recipients File"), "text")
 	if len(blocks) != 1 {
 		t.Fatalf("%d text blocks", len(blocks))
 	}
