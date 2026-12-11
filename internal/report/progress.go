@@ -26,6 +26,7 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/printable"
 	"github.com/sercxanto/bw-takeout/internal/profile"
 	"github.com/sercxanto/bw-takeout/internal/run"
+	"github.com/sercxanto/bw-takeout/internal/version"
 )
 
 // Writer implements run.Progress and writes the final report. It is safe
@@ -52,9 +53,15 @@ func (w *Writer) line(format string, args ...any) {
 	fmt.Fprintf(w.stdout, format+"\n", args...)
 }
 
+// PreReleaseNote follows the version line of a run by a program whose
+// version is not a release version. Tests fix its wording, so that it
+// cannot be dropped by accident.
+const PreReleaseNote = "pre-release or development build; the archive format may still change, so this is a test backup. Make a new backup after an update."
+
 // Setup writes the lines that name the configuration file and the account,
-// bw, the server, the target, the number of recipients, the chosen
-// organizations, the crash dump protection and the profile.
+// the version of the program with the note for a pre-release, bw, the
+// server, the target, the number of recipients, the chosen organizations,
+// the crash dump protection and the profile.
 func (w *Writer) Setup(s run.Setup) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -71,6 +78,12 @@ func (w *Writer) setup(s run.Setup) {
 		w.line("Config:      %s", clean(s.ConfigFile))
 		w.line("Account:     %s", clean(s.Account))
 		recipients += " from " + clean(s.RecipientsFile)
+	}
+	// The version of the program, and the note for one that is not a
+	// release version (design D3 of first-release-candidate).
+	w.line("Version:     %s", clean(s.Version))
+	if !version.IsRelease(s.Version) {
+		w.line("Note:        %s", PreReleaseNote)
 	}
 	w.line("bw:          %s", clean(s.BWPath))
 	if s.BWVersion != "" || s.BWSHA256 != "" {

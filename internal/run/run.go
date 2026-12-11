@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -23,6 +22,7 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/profile"
 	"github.com/sercxanto/bw-takeout/internal/publish"
 	"github.com/sercxanto/bw-takeout/internal/verify"
+	"github.com/sercxanto/bw-takeout/internal/version"
 )
 
 // The causes that tell the two ends of a cancelled logout apart (design
@@ -364,6 +364,9 @@ func (r *runner) replace(p *profile.Profile, reason profile.Reason) error {
 func (r *runner) check() error {
 	// First, so that the report of every failed check can name them.
 	r.o.Setup.ConfigFile, r.o.Setup.Account = r.cfg.ConfigFile, r.cfg.Account
+	// The one version string of the run: the setup lines and the manifest
+	// read it (design D1 of first-release-candidate).
+	r.o.Setup.Version = version.Tool()
 	protection, err := r.d.LimitCrashDumps()
 	if err != nil {
 		return err
@@ -493,7 +496,7 @@ func (r *runner) session(client *bwcli.Client, loginStarted *bool) {
 	r.o.Planned = len(snap.Plan)
 	r.d.Progress.Snapshot(source, len(snap.Plan))
 
-	tool := manifest.Tool{Name: "bw-takeout", Version: toolVersion()}
+	tool := manifest.Tool{Name: version.Name, Version: r.o.Setup.Version}
 	bw := manifest.BW{Version: r.o.Setup.BWVersion}
 	r.at(PhaseBegin)
 	var writeErr error
@@ -684,15 +687,6 @@ func logoutResult(err, cause error) (LogoutResult, bwcli.Class) {
 		return LogoutNotLoggedIn, ""
 	}
 	return LogoutFailed, class
-}
-
-// toolVersion is the version of the main module, "(devel)" for a local
-// build.
-func toolVersion() string {
-	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
-		return info.Main.Version
-	}
-	return "(devel)"
 }
 
 type discard struct{}

@@ -197,6 +197,9 @@ type Setup struct {
 	// ConfigFile and Account name the configuration file and the account
 	// of the run, empty for a run from flags (design D8 of named-accounts).
 	ConfigFile, Account string
+	// Version is the version of the program, from version.Tool. The
+	// manifest of the generation stores the same string.
+	Version string
 	// BWPath is the absolute path of bw.
 	BWPath string
 	// BWVersion and BWSHA256 are empty when the version query failed.

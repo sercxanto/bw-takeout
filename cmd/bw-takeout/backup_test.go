@@ -152,7 +152,7 @@ func TestUsageNamesEveryCommand(t *testing.T) {
 	if o.code != exitUsage || o.stderr != usage {
 		t.Fatal(o)
 	}
-	for _, want := range []string{"usage: bw-takeout backup [", "usage: bw-takeout backup-standalone ", "usage: bw-takeout verify "} {
+	for _, want := range []string{"usage: bw-takeout backup [", "usage: bw-takeout backup-standalone ", "usage: bw-takeout verify ", "usage: bw-takeout --version"} {
 		if !strings.Contains(o.stderr, want) {
 			t.Errorf("usage lacks %q\n%s", want, o)
 		}

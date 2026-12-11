@@ -1189,6 +1189,78 @@ In `TestCtrlCAtAPromptEndsTheCall` the call ended 3.0 seconds after Ctrl-C at th
 
 Not run: macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
 
+## Version and Release Tests
+
+The change first-release-candidate added the package `internal/version`, which reads the version from the build information of the binary. Its function `version.Replace` swaps that information in tests of other packages, so that a run, the report and `--version` can be tested with a tagged version, a pre-release, a development build and a build without a commit. No test runs in parallel, which this swap needs.
+
+### Spec Scenario Coverage of tool-version
+
+Every scenario of the delta `tool-version` of the change first-release-candidate has at least one test. Names with `run.`, `report.`, `offline.` and `version.` are in the packages of those names, and `main.` in `cmd/bw-takeout`. The mapping was checked with `go test -run <name> -v` on 10 December 2026.
+
+| Requirement | Scenario | Test |
+|---|---|---|
+| The version command | Build from a tagged commit | `main.TestVersionOfTaggedBuild`, `version.TestLine` |
+|  | Build without a commit | `main.TestVersionOfBuildWithoutCommit`, `version.TestLine` |
+|  | Development build | `main.TestVersionOfDevelopmentBuild`, `version.TestNoBuildInformation` |
+|  | Nothing else runs | `main.TestVersionNeedsNothing` |
+|  | Further arguments | `main.TestVersionWithFurtherArgument` |
+| One version string everywhere | Manifest agrees with the command | `run.TestManifestNamesTheVersion` |
+| Only a plain version is a release version | Plain version | `version.TestIsRelease` |
+|  | Pre-release | `version.TestIsRelease` |
+|  | Untagged commit | `version.TestIsRelease` |
+|  | Modified tree and development build | `version.TestIsRelease` |
+| The report names the version and warns about a pre-release | Run by a pre-release | `run.TestReportOfARunByAPreRelease`, `report.TestReportOfTheDesignExample` |
+|  | Run by a release | `run.TestReportOfARunByARelease`, `report.TestReportOfACall` |
+|  | Each account of a call | `run.TestEachAccountOfACallNamesTheVersion` |
+| The offline check names the version that wrote a generation | Generation written by a pre-release | `offline.TestVerifyNamesTheTool` (pre-release, development), `main.TestVerifiedCapture` |
+|  | Generation written by a release | `offline.TestVerifyNamesTheTool` (release) |
+|  | Version text with control characters | `offline.TestVerifyNamesTheTool` (control characters) |
+
+Beyond the scenarios, `run.TestExitStatusDoesNotDependOnTheVersion` runs the same intact scenario as `v0.1.0` and as `v0.1.0-rc.1` and gets the same exit status. `main.TestAccountFromTheFile` runs the binary built from the working tree and expects the note exactly when the version it reports is not a release version, so that it also passes in a clean checkout of a release tag, where the release workflow runs the tests. `offline.TestNoNetworkOrProcessPackage` still passes with the new import of `internal/version` in `internal/offline`.
+
+### Spec Scenario Coverage of release-distribution
+
+Every scenario of the delta `release-distribution` of the change first-release-candidate has a test or a manual task. Names with `repocheck.` are in `internal/tools/repocheck` and `skipreport.` in `internal/tools/skipreport`. A scenario that needs the runner or a published release names the task of the change that checks it; the record of that task follows below once it ran.
+
+| Requirement | Scenario | Test or task |
+|---|---|---|
+| Only a valid version tag starts a release | Release candidate tag | `repocheck.TestReleaseTag`; the release of `v0.1.0-rc.1` (task 8.1) |
+|  | Final version tag | `repocheck.TestReleaseTag` |
+|  | Not a semantic version | `repocheck.TestReleaseTag`; `skipreport.TestReleaseWorkflow` (the job `check` runs `release-tag` first) |
+|  | Commit outside main | `skipreport.TestReleaseWorkflow` (the job `check` runs `git merge-base --is-ancestor`); not run on the runner |
+| A release is made once and never replaced | Release exists | `skipreport.TestReleaseWorkflow` (the release query of the job `check`, `gh release create` in `publish`); not run on the runner |
+| A pre-release tag makes a pre-release | Pre-release | `repocheck.TestReleaseTag` (`prerelease=true`); the release of `v0.1.0-rc.1` (task 8.1) |
+|  | Final release | `repocheck.TestReleaseTag` (`prerelease=false`); first exercised by `v0.1.0` |
+| One archive per supported platform | Files of a release | `skipreport.TestReleaseWorkflow`, the check of the job `publish`; the [local build run](#local-build-run-of-10-december-2026); the dry run (task 4.3) and the release (task 8.1) |
+|  | Content of an archive | the list check of the job `build`; the [local build run](#local-build-run-of-10-december-2026); the dry run (task 4.3) |
+| Every binary carries the tag as its version | Version of the binaries | the version check of the job `build`; the [local build run](#local-build-run-of-10-december-2026), with a commit after the tag and an untracked file refused; the release (task 8.1) |
+| Checksums and build provenance | Checksums match | the release (task 8.1) |
+|  | Provenance | the release (task 8.1) |
+| The release text is the changelog section | Text of the release | `repocheck.TestReleaseNotes`; the release (task 8.1) |
+|  | Section missing | `repocheck.TestReleaseNotesSectionMissing`, `repocheck.TestReleaseNotesSectionEmpty`, `repocheck.TestChangelogSectionWithOnlyHeadings` (review fix R4: a section of headings alone is empty) |
+| The changelog keeps one form | Well-formed file | `repocheck.TestChangelogWellFormed` |
+|  | Versions out of order | `repocheck.TestChangelogOutOfOrderNamesBothVersions`; `mise run lint` failed on a test edit of `CHANGELOG.md` on 10 December 2026 |
+|  | Unknown heading | `repocheck.TestChangelogForms` (unknown heading) |
+|  | Version twice | `repocheck.TestChangelogForms` (version twice) |
+| Notices of third-party code ship with every binary | Up to date | `repocheck.TestNoticesUpToDate`; `mise run lint` |
+|  | Dependency raised | `repocheck.TestNoticesDependencyRaised`; on a scratch copy with `golang.org/x/term` v0.47.0 the check named the module on 10 December 2026 |
+|  | New dependency | `repocheck.TestNoticesNewDependency` |
+|  | Standard library | `repocheck.TestNoticesNameTheStandardLibrary` |
+| The workflow holds no more rights than it needs | Permissions | `skipreport.TestReleaseWorkflow`, `skipreport.TestReleaseWorkflowMutations` |
+| Installable with mise | Install on Linux | the install from the release (task 8.2) |
+
+Beyond the scenarios, `repocheck.TestNoticesModuleWithoutLicense` shows that a module without a license file fails the run and writes nothing, `repocheck.TestNoticesModuleRemoved` and `repocheck.TestNoticesEditedByHand` that a module no longer linked and a changed license text fail the check, `repocheck.TestCompareVersions` the order of semantic versioning 2.0.0, and `repocheck.TestReleaseNotesRefusesTheTag` that the release text is looked up by the version without `v`.
+
+### Local Build Run of 10 December 2026
+
+The script of the step "Build the archives" of `release.yml`, taken from the file with the `yaml` package of the dev container, ran in a scratch clone of the branch with an annotated tag `v0.1.0-rc.1` on its commit, with `GITHUB_EVENT_NAME=push` and `VERSION=0.1.0-rc.1`, in the dev container on Linux amd64 with Go 1.27.3. It built `bw-takeout_0.1.0-rc.1_linux_amd64.tar.gz`, `bw-takeout_0.1.0-rc.1_linux_arm64.tar.gz` and `bw-takeout_0.1.0-rc.1_darwin_arm64.tar.gz`. Each held `LICENSE` and `THIRD_PARTY_NOTICES.md` with mode 0644 and `bw-takeout` with mode 0755, owner 0, and nothing else, and `go version -m` of each binary named `mod github.com/sercxanto/bw-takeout v0.1.0-rc.1` and `vcs.modified=false` with its `GOOS` and `GOARCH`. The Linux amd64 binary printed `bw-takeout v0.1.0-rc.1 (commit dbb7bebccd0f, go1.27.3, linux/amd64)`. A second run gave the same SHA-256 for all three archives. After an empty commit on top of the tag the step failed for the pseudo-version `v0.1.0-rc.1.0.20261210215811-91328b2490a8`, and with an untracked file in the clone for `v0.1.0-rc.1+dirty` and `vcs.modified=true`. Evidence level: local run of the workflow script; the runner, the pinned actions and the publishing job are not covered.
+
+### Dry Run of 11 December 2026, release.yml
+
+GitHub starts a workflow by hand only when its file is on the default branch, so `gh workflow run release.yml --ref first-release-candidate` was refused with HTTP 404 while `release.yml` existed only on the branch. With the maintainer's approval, a temporary copy `release-dry-run.yml`, equal to `release.yml` below its trigger and triggered by a push to the branch, ran once in commit `821d6178cf2f` and was removed in the next commit. A push to a branch is not a release run, so the copy ran as a dry run without a version input.
+
+Run [48863310173](https://github.com/sercxanto/bw-takeout/actions/runs/48863310173) on `ubuntu-24.04`, 1 minute 33 seconds from creation to end: the job `check` passed in 46 seconds, with the warning that `CHANGELOG.md` has no section for `0.0.0-dry-run`, the job `build` in 40 seconds, and the job `publish` was skipped. The steps "Tagged commit is on main", "No release exists yet" and "Keep the release notes" were skipped, as for every dry run. `gh run download 48863310173` gave the artifact `archives` with `bw-takeout_0.0.0-dry-run_darwin_arm64.tar.gz`, `bw-takeout_0.0.0-dry-run_linux_amd64.tar.gz` and `bw-takeout_0.0.0-dry-run_linux_arm64.tar.gz`; `tar -tzvf` listed for each exactly `LICENSE` and `THIRD_PARTY_NOTICES.md` with mode 0644 and `bw-takeout` with mode 0755, owner 0. The Linux amd64 binary printed `bw-takeout v0.0.0-20261211195514-821d6178cf2f (commit 821d6178cf2f, go1.27.3, linux/amd64)`, and `go version -m` named `vcs.modified=false`: the checkout and the setup with mise leave the tree clean on the runner, which the version check of a tag run needs. There was no `SHA256SUMS`, which only the job `publish` writes. Not covered: the checks of a tag, the attestation and the release, which run first for `v0.1.0-rc.1`. Evidence level: runner, dry run.
+
 ## Skip Report
 
 A skipped test is not a passed test. The program `internal/tools/skipreport` reads the output of `go test -json`, echoes it, and lists every skipped test with its reason. It exits with status 1 when a test failed or when a test was skipped that the list of expected skips does not allow for the platform. Run it the same way locally and in CI:

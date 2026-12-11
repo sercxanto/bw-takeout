@@ -3,13 +3,16 @@ package offline
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"filippo.io/age"
 
+	"github.com/sercxanto/bw-takeout/internal/archive"
 	"github.com/sercxanto/bw-takeout/internal/archive/archivetest"
 	"github.com/sercxanto/bw-takeout/internal/capture/capturetest"
 	"github.com/sercxanto/bw-takeout/internal/publish"
@@ -97,5 +100,65 @@ func TestStoredResultMatchesPackageVerify(t *testing.T) {
 	}
 	if publish.VerdictVerified != string(verify.Verified) || publish.VerdictUnverified != string(verify.Unverified) {
 		t.Fatal("verdict constants differ")
+	}
+}
+
+// writeWithTool publishes a generation of the intact fixture whose
+// manifest names the given tool version, and returns its directory and the
+// identity file.
+func writeWithTool(t *testing.T, toolVersion string) (string, string) {
+	t.Helper()
+	f, v := fixtureFor(t, verify.Verified)
+	id := archivetest.NewKey(t)
+	pub, err := (&publish.Publisher{}).Publish(t.TempDir(), func(w io.Writer, _ time.Time) ([]byte, error) {
+		aw, err := archive.NewWriter(w, []string{id.Recipient().String()}, archivetest.Created, archivetest.Documents(t, f))
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range archivetest.Attachments(f) {
+			if err := aw.AddAttachment(a); err != nil {
+				return nil, err
+			}
+		}
+		meta := archivetest.Meta(v)
+		meta.Tool.Version = toolVersion
+		meta.OrganizationNames = archivetest.OrganizationNames(f)
+		return aw.Finish(meta)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pub.Path, writeIdentity(t, id)
+}
+
+const noteLine = "Note:        " + PreReleaseNote + "\n"
+
+// Scenarios of "The offline check names the version that wrote a
+// generation" of the spec tool-version. The exit status is the one of the
+// stored verdict whatever the version.
+func TestVerifyNamesTheTool(t *testing.T) {
+	for _, c := range []struct {
+		name, version, want string
+	}{
+		{"pre-release", "v0.1.0-rc.1", "Tool:        bw-takeout v0.1.0-rc.1\n" + noteLine + "Server:"},
+		{"release", "v0.1.0", "Tool:        bw-takeout v0.1.0\nServer:"},
+		{"development", "(devel)", "Tool:        bw-takeout (devel)\n" + noteLine + "Server:"},
+		{"control characters", "v0.1.0\n\x1b[2J", "Tool:        bw-takeout v0.1.0??[2J\n" + noteLine + "Server:"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir, identity := writeWithTool(t, c.version)
+			var stdout, stderr bytes.Buffer
+			code := verifyGeneration(identity, dir, &stdout, &stderr)
+			if code != ExitVerified || stderr.Len() != 0 {
+				t.Fatalf("exit %d, stderr %q", code, stderr.String())
+			}
+			out := stdout.String()
+			if !strings.Contains(out, "\nCreated:     2026-11-14T17:00:00Z\n"+c.want) {
+				t.Errorf("output lacks %q\n%s", c.want, out)
+			}
+			if strings.ContainsRune(out, '\x1b') {
+				t.Errorf("output holds an escape character\n%q", out)
+			}
+		})
 	}
 }

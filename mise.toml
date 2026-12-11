@@ -34,10 +34,23 @@ run = "go run ./internal/tools/repocheck fmt"
 description = "Vet all packages, also the Vaultwarden tests behind their build tag"
 run = ["go vet ./...", "go vet -tags vaultwarden ./..."]
 
+[tasks.notices]
+description = "Write THIRD_PARTY_NOTICES.md from the modules the command links"
+run = "go run ./internal/tools/repocheck notices"
+
+[tasks.notices-check]
+description = "Fail when THIRD_PARTY_NOTICES.md does not match the linked modules"
+run = "go run ./internal/tools/repocheck notices -check"
+
 [tasks.lint]
-description = "Formatting, vet, module tidiness and the key-material search"
+description = "Formatting, vet, module tidiness, the key-material search, the changelog form and the notices"
 depends = ["fmt", "vet"]
-run = ["go mod tidy -diff", "go run ./internal/tools/repocheck keys"]
+run = [
+  "go mod tidy -diff",
+  "go run ./internal/tools/repocheck keys",
+  "go run ./internal/tools/repocheck changelog",
+  { task = "notices-check" },
+]
 
 [tasks.test]
 description = "Run the tests with the skip report"

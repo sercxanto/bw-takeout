@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/sercxanto/bw-takeout/internal/collect"
+	"github.com/sercxanto/bw-takeout/internal/report"
 	"github.com/sercxanto/bw-takeout/internal/run"
 )
 
@@ -19,6 +20,8 @@ func TestReportOfARunWithAConfigurationFile(t *testing.T) {
 	stdout, _ := render(o)
 	want := `Config:      /home/alice/.config/bw-takeout/config.toml
 Account:     home
+Version:     v0.1.0-rc.1
+Note:        ` + report.PreReleaseNote + `
 bw:          /usr/local/bin/bw
 bw version:  2026.10.1, sha256 ` + exampleHash + `
 Server:      https://vault.example.org

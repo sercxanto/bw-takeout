@@ -105,7 +105,7 @@ func TestReportOfACall(t *testing.T) {
 	home := run.Config{Account: "home", Email: "alice@example.org", Server: "https://vault.example.org"}
 	w := c.Start(1, 3, home)
 	o := verified("/backup/bw-home/bw-takeout-20261209T190211Z-1a2b3c4d")
-	w.Setup(run.Setup{BWPath: "/usr/bin/bw", Server: home.Server, Target: "/backup/bw-home", Recipients: 1})
+	w.Setup(run.Setup{Version: "v0.1.0", BWPath: "/usr/bin/bw", Server: home.Server, Target: "/backup/bw-home", Recipients: 1})
 	c.Finish(1, 3, o)
 	work := run.Config{Account: "work", Email: "alice@work.example.org", Server: "https://vault.example.org"}
 	c.Start(3, 3, work)
@@ -118,6 +118,7 @@ Generation:  none published
 Failed:      checks: target is not an existing directory
 
 Account 1 of 3: home, alice@example.org on https://vault.example.org
+Version:     v0.1.0
 bw:          /usr/bin/bw
 bw version:  unknown
 Server:      https://vault.example.org

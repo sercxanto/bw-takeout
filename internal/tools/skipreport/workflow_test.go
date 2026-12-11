@@ -1,8 +1,11 @@
 package main
 
 import (
+	"fmt"
+	"maps"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -317,5 +320,200 @@ func TestCheckRunsInOrder(t *testing.T) {
 	want := `run = [{ task = "lint" }, { task = "test" }, { task = "race" }]`
 	if !strings.Contains(section, want) {
 		t.Errorf("the task check lacks %s", want)
+	}
+}
+
+// jobBlocks returns the text of each job under the top-level key jobs:, by
+// its name, as the lines indented by more than two spaces below it.
+func jobBlocks(text string) map[string]string {
+	out := map[string]string{}
+	in, name := false, ""
+	var lines []string
+	flush := func() {
+		if name != "" {
+			out[name] = strings.Join(lines, "\n") + "\n"
+		}
+		name, lines = "", nil
+	}
+	for _, line := range strings.Split(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		indent := len(line) - len(strings.TrimLeft(line, " "))
+		switch {
+		case trimmed == "" || strings.HasPrefix(trimmed, "#"):
+			if name != "" {
+				lines = append(lines, line)
+			}
+		case indent == 0:
+			flush()
+			in = trimmed == "jobs:"
+		case in && indent == 2:
+			flush()
+			name = strings.TrimSuffix(trimmed, ":")
+		case name != "":
+			lines = append(lines, line)
+		}
+	}
+	flush()
+	return out
+}
+
+// jobPermissions returns the lines under "permissions:" of a job block,
+// sorted, or nil when the job declares none.
+func jobPermissions(block string) []string {
+	var out []string
+	lines := strings.Split(block, "\n")
+	for i, line := range lines {
+		if line != "    permissions:" {
+			continue
+		}
+		for _, next := range lines[i+1:] {
+			if !strings.HasPrefix(next, "      ") {
+				break
+			}
+			out = append(out, strings.TrimSpace(next))
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// releaseProblems checks the structure of release.yml that the requirement
+// "The workflow holds no more rights than it needs" of the spec
+// release-distribution relies on (design D4 of first-release-candidate).
+func releaseProblems(text string) []string {
+	var p []string
+	add := func(format string, args ...any) { p = append(p, fmt.Sprintf(format, args...)) }
+	if got := triggers(text); strings.Join(got, " ") != "push workflow_dispatch" {
+		add("triggers %v, want push and workflow_dispatch", got)
+	}
+	if !strings.Contains(text, "on:\n  push:\n    tags: [\"v*\"]\n  workflow_dispatch:\n") {
+		add("push does not trigger on the tags v* only")
+	}
+	if !strings.Contains(text, "\npermissions:\n  contents: read\n\n") {
+		add("the top-level permissions are not contents: read alone")
+	}
+	if !strings.Contains(text, "cancel-in-progress: false") {
+		add("a run can be cancelled halfway")
+	}
+	jobs := jobBlocks(text)
+	if len(jobs) != 3 {
+		add("jobs %v, want check, build and publish", slices.Sorted(maps.Keys(jobs)))
+	}
+	for _, name := range []string{"check", "build"} {
+		block, ok := jobs[name]
+		if !ok {
+			add("no job %s", name)
+			continue
+		}
+		if got := jobPermissions(block); strings.Join(got, " ") != "contents: read" {
+			add("job %s declares the permissions %v, want contents: read only", name, got)
+		}
+		if strings.Contains(block, "write") || strings.Contains(block, "gh release create") || strings.Contains(block, "attest-build-provenance") {
+			add("job %s writes or publishes", name)
+		}
+	}
+	publish, ok := jobs["publish"]
+	if !ok {
+		add("no job publish")
+		return p
+	}
+	want := []string{"attestations: write", "contents: write", "id-token: write"}
+	if got := jobPermissions(publish); !slices.Equal(got, want) {
+		add("job publish declares the permissions %v, want %v", got, want)
+	}
+	if !strings.Contains(publish, "\n    needs: [check, build]\n") {
+		add("job publish does not need check and build")
+	}
+	if !strings.Contains(publish, "\n    if: github.event_name == 'push' && github.ref_type == 'tag'\n") {
+		add("job publish does not run only for a pushed tag")
+	}
+	// The job with write rights runs no code of the repository and no tool
+	// of mise.toml: it publishes the archives the build job made.
+	for _, never := range []string{"actions/checkout", "mise", "go run", "go build"} {
+		if strings.Contains(publish, never) {
+			add("job publish uses %s", never)
+		}
+	}
+	for _, need := range []string{"attest-build-provenance", "gh release create", "--verify-tag", "--notes-file", "SHA256SUMS", "GH_TOKEN: ${{ github.token }}"} {
+		if !strings.Contains(publish, need) {
+			add("job publish lacks %q", need)
+		}
+	}
+	if !strings.Contains(jobs["build"], "\n    needs: check\n") {
+		add("job build does not need check")
+	}
+	// Only the push of a tag is a release run; the checks of the tag and
+	// of the binaries depend on it.
+	const release = "\n    env:\n      RELEASE: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}\n"
+	for _, name := range []string{"check", "build"} {
+		if !strings.Contains(jobs[name], release) {
+			add("job %s does not define RELEASE as the push of a tag", name)
+		}
+	}
+	for _, need := range []string{"fetch-depth: 0", "fetch-tags: true", "CGO_ENABLED=0", "-trimpath", "gzip -n", "vcs.modified=false"} {
+		if !strings.Contains(jobs["build"], need) {
+			add("job build lacks %q", need)
+		}
+	}
+	for _, need := range []string{"release-tag", "release-notes", "merge-base --is-ancestor", "mise run lint", "mise run test"} {
+		if !strings.Contains(jobs["check"], need) {
+			add("job check lacks %q", need)
+		}
+	}
+	// Inputs and the tag reach the shell only through environment
+	// variables, never through an expression inside a run script.
+	inRun := false
+	for i, line := range strings.Split(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "run: |") {
+			inRun = true
+			continue
+		}
+		if inRun && !strings.HasPrefix(line, "          ") && trimmed != "" {
+			inRun = false
+		}
+		if (inRun || strings.HasPrefix(trimmed, "run: ")) && strings.Contains(line, "${{") {
+			add("line %d: an expression inside a run script", i+1)
+		}
+	}
+	return p
+}
+
+func TestReleaseWorkflow(t *testing.T) {
+	text := readWorkflow(t, "release.yml")
+	if n := checkCommon(t, text); n != 9 {
+		t.Errorf("%d uses lines, want 9", n)
+	}
+	for _, p := range releaseProblems(text) {
+		t.Error(p)
+	}
+}
+
+// Each mutation of release.yml breaks one rule, and the check finds it.
+func TestReleaseWorkflowMutations(t *testing.T) {
+	text := readWorkflow(t, "release.yml")
+	for _, c := range []struct{ name, old, new string }{
+		{"write in build", "  build:\n    name: build\n    needs: check\n    runs-on: ubuntu-24.04\n    timeout-minutes: 30\n    permissions:\n      contents: read\n",
+			"  build:\n    name: build\n    needs: check\n    runs-on: ubuntu-24.04\n    timeout-minutes: 30\n    permissions:\n      contents: write\n"},
+		{"write in check", "  check:\n    name: check\n    runs-on: ubuntu-24.04\n    timeout-minutes: 30\n    permissions:\n      contents: read\n",
+			"  check:\n    name: check\n    runs-on: ubuntu-24.04\n    timeout-minutes: 30\n    permissions:\n      contents: read\n      packages: write\n"},
+		{"more rights in publish", "      id-token: write\n", "      id-token: write\n      packages: write\n"},
+		{"publish without needs", "    needs: [check, build]\n", "    needs: [build]\n"},
+		{"publish for any event", "    if: github.event_name == 'push' && github.ref_type == 'tag'\n", ""},
+		{"top-level write", "\npermissions:\n  contents: read\n\n", "\npermissions:\n  contents: write\n\n"},
+		{"branch trigger", "    tags: [\"v*\"]\n", "    tags: [\"v*\"]\n    branches: [main]\n"},
+		{"pull request", "  workflow_dispatch:\n    inputs:", "  pull_request:\n  workflow_dispatch:\n    inputs:"},
+		{"expression in a script", `mise exec -- go run ./internal/tools/repocheck release-tag "$tag"`, `mise exec -- go run ./internal/tools/repocheck release-tag "${{ inputs.version }}"`},
+		{"release on any push", "RELEASE: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}\n    outputs:", "RELEASE: ${{ github.event_name == 'push' }}\n    outputs:"},
+		{"checkout in publish", "      - name: Fetch the archives\n", "      - name: Check out\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n\n      - name: Fetch the archives\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if !strings.Contains(text, c.old) {
+				t.Fatalf("release.yml lacks %q", c.old)
+			}
+			if p := releaseProblems(strings.Replace(text, c.old, c.new, 1)); len(p) == 0 {
+				t.Error("no problem found")
+			}
+		})
 	}
 }
