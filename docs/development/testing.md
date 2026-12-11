@@ -1237,7 +1237,7 @@ Every scenario of the delta `release-distribution` of the change first-release-c
 | Checksums and build provenance | Checksums match | the release (task 8.1) |
 |  | Provenance | the release (task 8.1) |
 | The release text is the changelog section | Text of the release | `repocheck.TestReleaseNotes`; the release (task 8.1) |
-|  | Section missing | `repocheck.TestReleaseNotesSectionMissing`, `repocheck.TestReleaseNotesSectionEmpty` |
+|  | Section missing | `repocheck.TestReleaseNotesSectionMissing`, `repocheck.TestReleaseNotesSectionEmpty`, `repocheck.TestChangelogSectionWithOnlyHeadings` (review fix R4: a section of headings alone is empty) |
 | The changelog keeps one form | Well-formed file | `repocheck.TestChangelogWellFormed` |
 |  | Versions out of order | `repocheck.TestChangelogOutOfOrderNamesBothVersions`; `mise run lint` failed on a test edit of `CHANGELOG.md` on 10 December 2026 |
 |  | Unknown heading | `repocheck.TestChangelogForms` (unknown heading) |

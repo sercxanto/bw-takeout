@@ -10,5 +10,6 @@
 | Infrastructure changes | Designs under [superpowers/specs/](superpowers/specs/) and plans under [superpowers/plans/](superpowers/plans/), for tooling, CI and the dev container |
 | Specification | openspec/specs/ for agreed behavior, openspec/changes/ for changes in progress |
 | Contributing | [CONTRIBUTING](../CONTRIBUTING.md), and [SECURITY](../SECURITY.md) for reporting vulnerabilities |
+| Releases | [CHANGELOG](../CHANGELOG.md) for the changes users see, also the text of each release; [third-party notices](../THIRD_PARTY_NOTICES.md), generated; [releases](development/releases.md) for how a release is made |
 
 Maintain new findings, decisions and instructions in the place responsible for them and link to them from other documents.

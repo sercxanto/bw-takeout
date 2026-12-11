@@ -53,14 +53,15 @@ func (w *Writer) line(format string, args ...any) {
 	fmt.Fprintf(w.stdout, format+"\n", args...)
 }
 
-// Setup writes the lines that name the configuration file and the account,
-// bw, the server, the target, the number of recipients, the chosen
-// organizations, the crash dump protection and the profile.
 // PreReleaseNote follows the version line of a run by a program whose
 // version is not a release version. Tests fix its wording, so that it
 // cannot be dropped by accident.
 const PreReleaseNote = "pre-release or development build; the archive format may still change, so this is a test backup. Make a new backup after an update."
 
+// Setup writes the lines that name the configuration file and the account,
+// the version of the program with the note for a pre-release, bw, the
+// server, the target, the number of recipients, the chosen organizations,
+// the crash dump protection and the profile.
 func (w *Writer) Setup(s run.Setup) {
 	w.mu.Lock()
 	defer w.mu.Unlock()

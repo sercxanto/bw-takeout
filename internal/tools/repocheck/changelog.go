@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -156,6 +157,14 @@ func parseChangelog(lines []string) ([]section, problems) {
 	return sections, ps
 }
 
+// isContent reports whether a line of a section is content: neither empty
+// nor one of the entry headings, so that a section of headings alone is
+// empty (review fix C3).
+func isContent(l string) bool {
+	t := strings.TrimSpace(l)
+	return t != "" && !strings.HasPrefix(t, "### ")
+}
+
 // checkBody checks that every entry stands under one of the six headings,
 // and that a released version has content.
 func checkBody(s section, ps *problems) {
@@ -164,7 +173,7 @@ func checkBody(s section, ps *problems) {
 	code := fenced(s.body)
 	for i, l := range s.body {
 		n := s.line + 1 + i
-		if strings.TrimSpace(l) != "" {
+		if isContent(l) {
 			content = true
 		}
 		if code[i] {
@@ -326,7 +335,7 @@ func releaseNotes(dir, version string, stdout, stderr io.Writer) int {
 		for len(body) > 0 && strings.TrimSpace(body[len(body)-1]) == "" {
 			body = body[:len(body)-1]
 		}
-		if len(body) == 0 {
+		if !slices.ContainsFunc(body, isContent) {
 			fmt.Fprintf(stderr, "%s: the section of version %s is empty\n", ChangelogName, version)
 			return 1
 		}

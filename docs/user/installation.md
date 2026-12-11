@@ -46,10 +46,12 @@ Each archive must be reported as `OK`. Add `--ignore-missing` when you downloade
 Check where the archive comes from, with the GitHub CLI and a GitHub login:
 
 ```sh
-gh attestation verify bw-takeout_0.1.0-rc.1_linux_amd64.tar.gz --repo sercxanto/bw-takeout
+gh attestation verify bw-takeout_0.1.0-rc.1_linux_amd64.tar.gz --repo sercxanto/bw-takeout \
+  --signer-workflow sercxanto/bw-takeout/.github/workflows/release.yml \
+  --source-ref refs/tags/v0.1.0-rc.1 --deny-self-hosted-runners
 ```
 
-Name the archive you downloaded. The command must succeed and name the workflow `.github/workflows/release.yml`. See [security](security.md#checking-a-download) for what each check proves.
+Name the archive you downloaded. The command must succeed. `--signer-workflow` and `--source-ref` make it accept only an attestation of the release workflow for this tag; with `--repo` alone, any workflow of the repository would do. See [security](security.md#checking-a-download) for what each check proves.
 
 Then unpack the archive and put `bw-takeout` in a directory on your program search path, for example:
 

@@ -91,7 +91,7 @@ The tag is `v` + semantic version, as Go modules require. The pre-release part i
 
 `CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com): `## [Unreleased]`, then `## [0.1.0-rc.1] - 2026-12-12` and so on, with the six headings the spec names. It is English, written for the user: what a person who runs the program sees. Link references at the bottom are left out: the headings carry the versions and nothing else needs them.
 
-`repocheck changelog` checks the form of the spec. `repocheck release-notes <version>` prints the lines below one version's heading up to the next `## `, and fails for a missing or empty section. The release text is that output, byte for byte. `mise run lint` runs the first; `release.yml` runs both.
+`repocheck changelog` checks the form of the spec. `repocheck release-notes <version>` prints the lines below one version's heading up to the next `## `, and fails for a missing or empty section. A section that holds only entry headings counts as empty (review of 11 December 2026, fix R4). The release text is that output, byte for byte. `mise run lint` runs the first; `release.yml` runs both.
 
 **Who writes the lines.** Each OpenSpec change that users can see brings its own line under `Unreleased`, as a task in its `tasks.md` (decision of 10 December 2026): the line is written when the decision is fresh. The rule is added to the `tasks` rules of `openspec/config.yaml`; the apply session of this change does that with the maintainer's confirmation, because the file is workflow configuration. This change itself adds no line: the first section is written for `rc.1` as one summary.
 
@@ -113,12 +113,14 @@ The workflow refuses any tag that is not on `main`, because the CI of a pull req
 
 A published tag is never moved or deleted: the Go module proxy keeps its first answer for a version permanently, so a moved tag would give two different programs under one version. A GitHub tag ruleset for `v*` blocks updates and deletions; no workflow can set it, so task 6.1 creates it through the API with the maintainer's approval, and names the web steps as the fallback.
 
+*Review of 11 December 2026 (S1, C4, fix R1):* GitHub runs the `release.yml` of the tagged commit, so the check for `main` is a step of the workflow that the tag brings along. Someone who can push tags could tag a commit on another branch whose workflow leaves the step out, and its archives would pass `gh attestation verify --repo`. The ruleset restricts updates and deletions only, not the creation of tags. The documentation now says that the rule holds as long as only the maintainer can push tags (the maintainer is the only collaborator), and gives the stricter attestation check with `--signer-workflow` and `--source-ref`, which still cannot tell a branch from `main`. Restricting the creation of `v*` tags in the ruleset would make the rule hold against other writers; it is open as a maintainer decision.
+
 ### D9: Installation paths and what they prove
 
 Documented in `docs/user/installation.md`, in this order:
 
 1. **mise:** `mise use -g github:sercxanto/bw-takeout@0.1.0-rc.1`. mise takes the archive for the platform from the release; whether it also checks the attestation is not known and is recorded after the first install (open evidence of the proposal).
-2. **A downloaded archive:** download the archive and `SHA256SUMS`, run `sha256sum --check` (or `shasum -a 256 --check` on macOS), and for the origin run `gh attestation verify <archive> --repo sercxanto/bw-takeout`. The checksum file proves that the download is not damaged, not where it came from, because it lives next to the archive; only the attestation ties the archive to the workflow.
+2. **A downloaded archive:** download the archive and `SHA256SUMS`, run `sha256sum --check` (or `shasum -a 256 --check` on macOS), and for the origin run `gh attestation verify <archive> --repo sercxanto/bw-takeout --signer-workflow sercxanto/bw-takeout/.github/workflows/release.yml --source-ref refs/tags/<tag> --deny-self-hosted-runners` (review of 11 December 2026, fix R1: with `--repo` alone any workflow and ref of the repository passes). The checksum file proves that the download is not damaged, not where it came from, because it lives next to the archive; only the attestation ties the archive to the workflow.
 3. **`go install github.com/sercxanto/bw-takeout/cmd/bw-takeout@v0.1.0-rc.1`**, which builds from source with Go 1.27.3 or later.
 
 The binary for macOS is unsigned and not notarized. Go signs it ad hoc, which the system needs to run it. A file from a browser carries a quarantine mark and Gatekeeper may stop it; the page names `xattr -d com.apple.quarantine` and that mise, `curl` and `go install` do not set the mark. There is no archive for Windows; the page says `rc.2` follows the maintainer's own test and names `go install` as the way on Windows until then, untested.
@@ -134,8 +136,8 @@ ADR 0005 changes in place, as earlier changes did: "From the first release on" b
 - [The release workflow cannot be tried completely before the first tag] → The dry run by `workflow_dispatch` covers checks, builds, archives and notes. The tag-dependent steps (version assertion, attestation, release creation) run for the first time with `v0.1.0-rc.1`. If one fails before the release exists, the tag stays and the workflow is fixed through a new tag `rc.2`, never a moved tag (D8). The cost is a skipped number, which is what a candidate is for.
 - [mise may not find a pre-release or pick the wrong archive] → Names follow the pattern mise documents; the first install from the real release is task 8: the apply session runs the Linux part after the maintainer's tag, and the maintainer sends back the macOS result. A failure ships as `rc.2` and the installation page names `go install` and the manual download meanwhile.
 - [A user takes a pre-release for a finished backup tool] → README, SECURITY, installation and limitations say that `rc.1` is for testing, every report and `verify` repeat it, and the format promise starts with `v0.1.0`.
-- [A backup made by `rc.1` cannot be opened by a later version] → Accepted (maintainer decision of 10 December 2026) and documented. The vault stays in Bitwarden; the backup is a copy. `verify` of a later version fails on an unknown format version as the spec of `offline-verification` already requires, and says so; the user keeps the version that wrote the backup, whose name is in the output.
-- [An attestation proves where a file was built, not that the source is safe] → Documented as what it is. The source is public and reviewed by the apply process, and the workflow runs only for commits on `main`.
+- [A backup made by `rc.1` cannot be opened by a later version] → Accepted (maintainer decision of 10 December 2026) and documented. The vault stays in Bitwarden; the backup is a copy. `verify` of a later version fails on an unknown format version as the spec of `offline-verification` already requires, or, when a candidate changed the layout without a new format version, on entries that do not match the format (review of 11 December 2026, fix R3); the user keeps the version that wrote the backup, whose name is in the output.
+- [An attestation proves where a file was built, not that the source is safe] → Documented as what it is. The source is public and reviewed by the apply process, and the workflow refuses tags whose commit is not on `main`; that check is part of the tagged commit's own workflow, so it holds as long as only the maintainer can push tags (review of 11 December 2026, fix R1).
 - [The workflow has write rights and a supply chain of actions] → Only the publishing job writes; it uses `GITHUB_TOKEN`; every action is pinned by commit and bumped by Dependabot, as the other workflows. The independent security review of the apply process reads `release.yml` first.
 - [A dependency update breaks the notices check in a Dependabot pull request] → Intended, see D7; the pull request needs `mise run notices` and a commit.
 - [The Go license text differs between Go versions] → The generator reads the license of the Go that builds. The release job runs the check with the same Go as the build, through `go.mod` and mise.
@@ -149,4 +151,19 @@ No release exists, so nothing migrates. Order of work in this change: the versio
 ## Open Questions
 
 - Whether mise verifies the attestation of the `github` backend. Recorded after task 8; it changes one sentence of the installation page, not the approach.
+- Whether the tag ruleset should also restrict the creation of `v*` tags to the maintainer, so that the rule "only commits on `main`" holds against other people with write access (review of 11 December 2026, see D8). Open as a maintainer decision; needed at the latest before a second person gets write access.
 - Whether to add `v0.1.0`'s criteria as a checklist file for the later change that freezes the format. `releases.md` lists them now; a spec is not needed yet.
+
+## Review of 11 December 2026
+
+Independent code and security review before the merge, at the maintainer's request (the apply guidance places it after the last task; tasks 8.1 to 8.4 wait for the tag). No finding of high or medium severity.
+
+- **S1 (security) and C4 (code), low, confirmed:** the documentation claimed more for the attestation and for the rule "only commits on `main`" than GitHub enforces. Fixed in the documentation (R1), see D8. The restriction of tag creation is open as a maintainer decision.
+- **C1, low, confirmed:** `PreReleaseNote` stood between the doc comment of `Writer.Setup` and the method. Fixed (R2); a comment only, so no regression test.
+- **C2, low, confirmed:** the limitations page said a later version fails on an unknown format, which contradicts the rule that candidates may change the layout without a new format version. Fixed (R3), see Risks.
+- **C3, low, confirmed:** a changelog section with only entry headings passed the form check and became a release text. Fixed (R4) with `TestChangelogSectionWithOnlyHeadings`, which failed before the fix, see D6.
+- **C5, low, confirmed:** the navigator did not name `CHANGELOG.md` and the notices. Fixed (R5).
+
+No finding was rejected.
+
+Second round, with fresh reviewers: R2, R4 and R5 held. Three low findings, all confirmed and fixed in the documentation: the attestation command of the security page and ADR 0012 lacked `--deny-self-hosted-runners` (security S1 and code C1, fix R6); `releases.md` did not say that the rule "only commits on `main`" depends on who can push tags, and the open ruleset decision was not among the open questions (C2, fix R7); the wording of R3 claimed that a failing `verify` means an older candidate and prints the writing version (C3, fix R8). No third round, as the apply guidance says.

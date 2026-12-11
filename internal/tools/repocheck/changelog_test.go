@@ -196,3 +196,16 @@ func TestUsageOfReleaseCommands(t *testing.T) {
 		}
 	}
 }
+
+// Review fix C3: a section that holds only entry headings has no content,
+// so the form check and the release text refuse it.
+func TestChangelogSectionWithOnlyHeadings(t *testing.T) {
+	content := preface + "## [Unreleased]\n\n## [0.1.0-rc.1] - 2026-12-10\n\n### Added\n\n### Fixed\n"
+	dir := changelogDir(t, content)
+	if code, out, _ := runTool(dir, "changelog"); code != 1 || !strings.Contains(out, "0.1.0-rc.1 has no content") {
+		t.Errorf("changelog: exit %d, stdout %q", code, out)
+	}
+	if code, out, errOut := runTool(dir, "release-notes", "0.1.0-rc.1"); code != 1 || out != "" || !strings.Contains(errOut, "empty") {
+		t.Errorf("release-notes: exit %d, stdout %q, stderr %q", code, out, errOut)
+	}
+}
