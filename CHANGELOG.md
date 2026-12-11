@@ -1,7 +1,23 @@
 # Changelog
 
-All notable changes to bw-takeout are listed here, for the people who run it. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). A version with a pre-release part, such as `0.1.0-rc.1`, is a release candidate for testing: its archive format may still change, see [pre-releases](docs/user/limitations.md#pre-releases).
+All notable changes to bw-takeout are listed here, for the people who run it. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). A version with a pre-release part, such as `0.1.0-rc.1`, is a release candidate for testing: its archive format may still change, see [pre-releases](https://github.com/sercxanto/bw-takeout/blob/v0.1.0-rc.1/docs/user/limitations.md#pre-releases).
 
-Each change that users can see adds its line under `Unreleased`, below one of the headings `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` or `Security`. A release renames `Unreleased` to its version and date and starts a new empty `Unreleased`. The section of a version is the text of its GitHub release. `go run ./internal/tools/repocheck changelog` checks the form of this file.
+Each change that users can see adds its line under `Unreleased`, below one of the headings `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` or `Security`. A release renames `Unreleased` to its version and date and starts a new empty `Unreleased`. The section of a version is the text of its GitHub release. Links in a section are absolute, to the files of its tag, because the release page does not resolve relative links. `go run ./internal/tools/repocheck changelog` checks the form of this file.
 
 ## [Unreleased]
+
+## [0.1.0-rc.1] - 2026-12-10
+
+The first release candidate, for testing. Its archive format may still change, and a later version may not open its backups: keep your vault in Bitwarden and do not use bw-takeout as your only backup. See [pre-releases](https://github.com/sercxanto/bw-takeout/blob/v0.1.0-rc.1/docs/user/limitations.md#pre-releases).
+
+### Added
+
+- `bw-takeout backup` backs up the accounts of a configuration file one after the other, each with its own server, target directory and login address; `bw-takeout backup-standalone` backs up one account given by flags. Both drive the official Bitwarden CLI `bw`, with the login and its two-step code typed at the terminal.
+- A backup holds the encrypted and the plaintext JSON export of the personal vault, the item lists, every file attachment and the passkeys inside the exports, and, when chosen by ID, the exports of organizations that the account owns or administers.
+- Every backup gets a completeness verdict, `verified`, `unverified` or `failed`, with its findings. A failed backup is not published; the report says why.
+- A backup is one age-encrypted archive in a new generation directory, readable with any identity of a recipients file, also with the standard `age` and `tar` tools.
+- `bw-takeout verify` checks a generation offline, without network and without `bw`, and names the version that wrote it.
+- `bw-takeout --version` names the version, the commit, the Go version and the platform. The report of a backup names the version as well.
+- Archives for Linux on amd64 and arm64 and for macOS on Apple silicon, with checksums and build provenance, installable with `mise use -g github:sercxanto/bw-takeout@0.1.0-rc.1`.
+
+Not in this version: an archive for Windows, where the program is untested so far, and notarization on macOS. The limits of the completeness verdict, of `bw` and of the storage are listed in [limitations](https://github.com/sercxanto/bw-takeout/blob/v0.1.0-rc.1/docs/user/limitations.md).

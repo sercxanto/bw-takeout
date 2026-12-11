@@ -442,6 +442,14 @@ func releaseProblems(text string) []string {
 	if !strings.Contains(jobs["build"], "\n    needs: check\n") {
 		add("job build does not need check")
 	}
+	// Only the push of a tag is a release run; the checks of the tag and
+	// of the binaries depend on it.
+	const release = "\n    env:\n      RELEASE: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}\n"
+	for _, name := range []string{"check", "build"} {
+		if !strings.Contains(jobs[name], release) {
+			add("job %s does not define RELEASE as the push of a tag", name)
+		}
+	}
 	for _, need := range []string{"fetch-depth: 0", "fetch-tags: true", "CGO_ENABLED=0", "-trimpath", "gzip -n", "vcs.modified=false"} {
 		if !strings.Contains(jobs["build"], need) {
 			add("job build lacks %q", need)
@@ -496,6 +504,7 @@ func TestReleaseWorkflowMutations(t *testing.T) {
 		{"branch trigger", "    tags: [\"v*\"]\n", "    tags: [\"v*\"]\n    branches: [main]\n"},
 		{"pull request", "  workflow_dispatch:\n    inputs:", "  pull_request:\n  workflow_dispatch:\n    inputs:"},
 		{"expression in a script", `mise exec -- go run ./internal/tools/repocheck release-tag "$tag"`, `mise exec -- go run ./internal/tools/repocheck release-tag "${{ inputs.version }}"`},
+		{"release on any push", "RELEASE: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}\n    outputs:", "RELEASE: ${{ github.event_name == 'push' }}\n    outputs:"},
 		{"checkout in publish", "      - name: Fetch the archives\n", "      - name: Check out\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n\n      - name: Fetch the archives\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

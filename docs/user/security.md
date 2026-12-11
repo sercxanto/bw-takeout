@@ -112,6 +112,16 @@ Item names, attachment file names, organization names, IDs and all vault content
 
 Recipient encryption does not authenticate the sender. Anyone who knows a recipient key can create an archive that passes the offline check. A successful check proves that the archive is consistent and readable with your identity, not that this project or your system wrote it. Store archives where others cannot place files.
 
+## Checking a Download
+
+A release holds the archives, a file `SHA256SUMS` and, stored by GitHub, a build provenance attestation for each archive ([ADR 0012](../decisions/0012-versions-and-releases.md)). The [installation page](installation.md#from-a-downloaded-archive) gives the commands.
+
+- **The checksum** shows that the archive was not damaged on the way. It does not show where the archive comes from: `SHA256SUMS` sits next to the archives, so whoever could replace an archive could replace it as well.
+- **The attestation**, checked with `gh attestation verify <archive> --repo sercxanto/bw-takeout`, shows that the archive was built by the workflow `release.yml` of this repository from the tagged commit. The check needs the GitHub CLI and a GitHub login. It does not show that the source is free of mistakes or that the tagged commit is the one you expect; the release workflow only builds commits on `main`.
+- **Neither is a signature by the maintainer.** Tags, archives and the macOS executable are not signed with a personal or an Apple key. A published version is never replaced: the same version always means the same files.
+
+`go install` takes the source of the tag through the Go module proxy and the checksum database, which record the first content of a version for everyone.
+
 ## Leftovers
 
 An aborted run leaves a directory with the `.partial` marker that holds ciphertext only. It is never removed automatically, because it may belong to a run that is still in progress. Remove it by hand once you know that no run is active.

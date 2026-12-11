@@ -43,6 +43,9 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    # A release run is the push of a tag; any other run is a dry run.
+    env:
+      RELEASE: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
     outputs:
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
@@ -60,22 +63,23 @@ jobs:
           install_args: --locked
           cache: false
 
-      # The tag of a push, or v plus the version input of a dry run. Nothing
-      # else uses the tag or the input before this step accepted it.
+      # The tag of a release run, or v plus the version input of a dry run,
+      # 0.0.0-dry-run without one. Nothing else uses the tag or the input
+      # before this step accepted it.
       - name: Version
         id: version
         env:
           DRY_RUN_VERSION: ${{ inputs.version }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
+          if [ "$RELEASE" = true ]; then
             tag="$GITHUB_REF_NAME"
           else
-            tag="v$DRY_RUN_VERSION"
+            tag="v${DRY_RUN_VERSION:-0.0.0-dry-run}"
           fi
           mise exec -- go run ./internal/tools/repocheck release-tag "$tag" | tee -a "$GITHUB_OUTPUT"
 
       - name: Tagged commit is on main
-        if: github.event_name == 'push'
+        if: env.RELEASE == 'true'
         run: |
           commit="$(git rev-parse "refs/tags/$GITHUB_REF_NAME^{commit}")"
           if [ "$commit" != "$GITHUB_SHA" ]; then
@@ -88,7 +92,7 @@ jobs:
           fi
 
       - name: No release exists yet
-        if: github.event_name == 'push'
+        if: env.RELEASE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -113,7 +117,7 @@ jobs:
             printf '%s' "$notes" > "$RUNNER_TEMP/notes/release-notes.md"
             echo "found=true" >> "$GITHUB_OUTPUT"
             cat "$RUNNER_TEMP/notes/release-notes.md"
-          elif [ "$GITHUB_EVENT_NAME" = push ]; then
+          elif [ "$RELEASE" = true ]; then
             echo "::error::CHANGELOG.md has no section with content for $VERSION"
             exit 1
           else
@@ -144,6 +148,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    env:
+      RELEASE: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
     steps:
       # All history and the tags, so that Go records the tag as the version.
       - name: Check out
@@ -183,7 +189,7 @@ jobs:
             echo "$info"
             module="$(awk '$1 == "mod" && $2 == "github.com/sercxanto/bw-takeout" {print $3}' <<< "$info")"
             modified="$(awk '$1 == "build" && $2 ~ /^vcs\.modified=/ {print $2}' <<< "$info")"
-            if [ "$GITHUB_EVENT_NAME" = push ] && { [ "$module" != "v$VERSION" ] || [ "$modified" != vcs.modified=false ]; }; then
+            if [ "$RELEASE" = true ] && { [ "$module" != "v$VERSION" ] || [ "$modified" != vcs.modified=false ]; }; then
               echo "::error::$platform records version '$module' and '$modified', want v$VERSION and vcs.modified=false"
               exit 1
             fi
@@ -201,7 +207,7 @@ jobs:
           done
           line="$("$RUNNER_TEMP/stage/linux_amd64/bw-takeout" --version)"
           echo "$line"
-          if [ "$GITHUB_EVENT_NAME" = push ] && [[ "$line" != "bw-takeout v$VERSION (commit "* ]]; then
+          if [ "$RELEASE" = true ] && [[ "$line" != "bw-takeout v$VERSION (commit "* ]]; then
             echo "::error::--version prints '$line'"
             exit 1
           fi

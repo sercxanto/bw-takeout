@@ -4,7 +4,7 @@ bw-takeout is meant to handle the most sensitive data a user has: a full passwor
 
 ## Supported Versions
 
-There is no release yet. Fixes go to the `main` branch only. Until a first release, no version is supported for use with a real vault, see the [README](README.md).
+The only release is the release candidate `v0.1.0-rc.1`, a pre-release for testing. Fixes go to the `main` branch and ship in the next candidate; a published version is never changed. Until the first release version `v0.1.0`, no version is supported as the only backup of a real vault, see the [README](README.md) and [pre-releases](docs/user/limitations.md#pre-releases). To check that a downloaded release comes from this repository, see [checking a download](docs/user/security.md#checking-a-download).
 
 ## Reporting a Vulnerability
 
@@ -27,7 +27,7 @@ In scope, among others:
 - a capture or a generation reported as complete or verified although items, passkeys or attachments are missing,
 - text or behavior of `bw` that this project forwards or trusts against the rules of [ADR 0006](docs/decisions/0006-secret-boundary.md),
 - file permissions of generations and CLI profiles that are weaker than the [security page](docs/user/security.md) states,
-- a weakness in the CI workflows or the pinned dependencies of this repository.
+- a weakness in the CI workflows, the release workflow or the pinned dependencies of this repository, or a release whose files do not match its attestation.
 
 Out of scope:
 
