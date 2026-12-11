@@ -73,6 +73,8 @@ One file, `.github/workflows/release.yml`, with three jobs. Everything is pinned
 
 A concurrency group per tag without cancelling keeps two runs for the same tag from racing. The dry run by `workflow_dispatch` lets the maintainer check names, contents and the notes from any branch before the first tag; it cannot check the tag-dependent version assertion, which only a tag run exercises.
 
+*Apply of 10 and 11 December 2026:* GitHub starts a workflow by hand only when its file is on the default branch, so `workflow_dispatch` cannot run `release.yml` before the merge: the dry run of task 4.3 was refused with HTTP 404. With the maintainer's decision of 11 December 2026, a temporary copy `release-dry-run.yml` with a push trigger for the branch ran the dry run and was removed in the next commit. Since then a run is a release run only when it is the push of a tag (`RELEASE` in the jobs `check` and `build`); any other run, also a branch push, is a dry run, and a dry run without a version input names its archives `0.0.0-dry-run`. After the merge, `workflow_dispatch` on `main` is the dry run before a tag.
+
 *Alternatives considered:*
 
 - **GoReleaser.** Rejected: a tool that `mise.lock` does not pin yet, a configuration file larger than the 60 lines of shell this needs, and a second place that decides archive names. Revisit when Windows zips, Homebrew and signing make the shell longer.
@@ -97,7 +99,7 @@ The tag is `v` + semantic version, as Go modules require. The pre-release part i
 
 ### D7: Third-party notices
 
-`THIRD_PARTY_NOTICES.md` is generated, not written. `repocheck notices` writes it and `repocheck notices -check` compares and fails on a difference. The generator asks `go list -deps -json ./cmd/bw-takeout` for each of `linux/amd64`, `linux/arm64`, `darwin/arm64` and `windows/amd64`, takes the union of the modules (the `x/sys` files differ per system, and a later Windows archive needs the same file), reads the license file at the root of each module directory in the module cache (`LICENSE`, the name all current dependencies use; a module without one fails the run), and adds the Go standard library with `$GOROOT/LICENSE`. The output is sorted by module path and holds the path, the version and the verbatim text.
+`THIRD_PARTY_NOTICES.md` is generated, not written. `repocheck notices` writes it and `repocheck notices -check` compares and fails on a difference. The generator asks `go list -deps -json ./cmd/bw-takeout` for each of `linux/amd64`, `linux/arm64`, `darwin/arm64` and `windows/amd64`, takes the union of the modules (the `x/sys` files differ per system, and a later Windows archive needs the same file), reads the license file at the root of each module directory in the module cache (`LICENSE`, `LICENSE.md`, `LICENSE.txt`, `COPYING`, `COPYING.md` or `COPYING.txt`, the first that exists; a module without one fails the run. *Apply of 10 December 2026:* the design named `LICENSE` only, but `github.com/BurntSushi/toml` ships `COPYING`), and adds the Go standard library with `$GOROOT/LICENSE`. The output is sorted by module path and holds the path, the version and the verbatim text.
 
 The Go license is in the file because the standard library and runtime are compiled into every binary under its three-clause BSD license, which asks for the notice with binary distributions. The earlier note in `releases.md` lists only modules and is corrected.
 
