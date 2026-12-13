@@ -11,7 +11,7 @@ Versions, tags and the names of the release files are decided in [ADR 0012](../d
 3. In one commit on `main`, through a pull request: rename `## [Unreleased]` in [CHANGELOG.md](../../CHANGELOG.md) to `## [<version>] - <YYYY-MM-DD>`, with the version without `v` and the date of the day the tag is pushed, and add a new empty `## [Unreleased]` above it. `mise run lint` checks the form, and `go run ./internal/tools/repocheck release-notes <version>` prints the release text.
 4. After the merge: `git switch main && git pull --ff-only`, then `git tag -a v<version> -m "v<version>"` and `git push origin v<version>`. The tag is annotated, because an annotated tag carries a message and a date. It is not signed: the attestation of the archives ties them to the workflow and the tagged commit, which a signature on the tag would not add for a user who downloads a file.
 5. Watch the run with `gh run watch <run-id> --exit-status`. The job `check` stops a tag that is not a semantic version, a commit that is not on `main`, an existing release and a missing changelog section; the job `build` stops a binary that does not carry the tag.
-6. Check the release: `gh release view v<version> --json isPrerelease,assets`, then in an empty directory `gh release download v<version> --repo sercxanto/bw-takeout`, `sha256sum --check SHA256SUMS` and `gh attestation verify <archive> --repo sercxanto/bw-takeout --signer-workflow sercxanto/bw-takeout/.github/workflows/release.yml --source-ref refs/tags/v<version> --deny-self-hosted-runners`. Install it with mise as the [installation page](../user/installation.md) says and record the results in the test strategy and under [published releases](#published-releases).
+6. Check the release: `gh release view v<version> --json isPrerelease,assets`, then in an empty directory `gh release download v<version> --repo sercxanto/bw-takeout`, `sha256sum --check SHA256SUMS` and `gh attestation verify <archive> --repo sercxanto/bw-takeout --signer-workflow sercxanto/bw-takeout/.github/workflows/release.yml --source-ref refs/tags/v<version> --deny-self-hosted-runners`. Install it with `mise use -g -v` as the [installation page](../user/installation.md) says, from a directory outside the checkout, whose `mise.toml` refuses every tool that `mise.lock` does not pin, and record the results in the test strategy and under [published releases](#published-releases).
 
 A published tag is never moved or deleted, and a published release is never replaced: the Go module proxy keeps the first content of a version for everyone, so a moved tag would give two programs under one version. When a step fails after the tag was pushed, the tag stays, the fix goes to `main`, and the next candidate or patch version ships it. A GitHub tag ruleset blocks updates and deletions of the tags `v*`, see [repository settings](#repository-settings).
 
@@ -36,7 +36,12 @@ Not planned for the candidates of `0.1.0`, each a later change: Windows archives
 
 ## Repository Settings
 
-A tag ruleset `release tags` protects the tags `v*`: it restricts updates and deletions and has an empty bypass list. Creating a tag stays possible. A workflow cannot set it; it is a setting of the repository. The rule "only commits on `main`" is a step of the `release.yml` that the tagged commit brings along, so it holds only as long as nobody but the maintainer can push tags: someone else with write access could tag a commit on another branch whose workflow leaves the step out. Restricting the creation of `v*` tags to the maintainer in this ruleset would close that; it is an open decision, to be taken at the latest before a second person gets write access. It was created through the GitHub API on 10 December 2026 (ruleset ID 29233988, enforcement active).
+Two tag rulesets protect the tags `v*`. Workflows cannot set them; they are settings of the repository.
+
+- `release tags` restricts updates and deletions and has an empty bypass list, so nobody can move or delete a published tag. Created through the GitHub API on 10 December 2026 (ruleset ID 29233988, enforcement active).
+- `release tag creation` restricts the creation of tags `v*`, with the repository role admin as the only bypass, so only the maintainer can create a release tag. It is a ruleset of its own because a bypass applies to every rule of its ruleset: in `release tags` it would allow the admin to move tags too. Created through the GitHub API on 13 December 2026 (ruleset ID 29420820, enforcement active).
+
+The rule "only commits on `main`" is a step of the `release.yml` that the tagged commit brings along, so it holds against everybody who cannot create a tag `v*`. A person with the admin role could still tag a commit on another branch whose workflow leaves the step out. Give that role to nobody else unless you trust them with releases.
 
 ## Third-Party Notices
 
@@ -46,4 +51,12 @@ The file is generated, never edited: `mise run notices` writes it from the modul
 
 ## Published Releases
 
-None yet.
+| Version | Date | Commit | Run | Results |
+|---|---|---|---|---|
+| `v0.1.0-rc.1`, pre-release | 11 December 2026 | `2c72b48b09f9` | [48877835002](https://github.com/sercxanto/bw-takeout/actions/runs/48877835002), 2 min 3 s | checks, release text, checksums and attestation passed; installed with mise and `go install` on Linux amd64, with mise and from a browser download on macOS arm64 |
+
+The records are in the test strategy: [release](testing.md#release-of-v010-rc1-11-december-2026), [install on Linux](testing.md#install-from-the-release-11-december-2026) and [macOS](testing.md#macos-check-of-v010-rc1-13-december-2026). Findings of `v0.1.0-rc.1`:
+
+- mise gets the release data, with the digest GitHub lists for each archive, and the build provenance through `mise-versions.jdx.dev`, a service of the mise project, and checks the archive against both (seen on Linux amd64; the macOS output was not kept). Its log names no repository, workflow or ref that it requires, so `gh attestation verify` with `--signer-workflow` and `--source-ref` stays the stricter check, and the [security page](../user/security.md#checking-a-download) says so.
+- On macOS, an archive downloaded with a browser passes its quarantine mark to the unpacked executable, and Gatekeeper stops it until `xattr -d com.apple.quarantine` removes the mark. mise sets no mark. The [installation page](../user/installation.md#macos) says so.
+- `mise use` inside a checkout of this repository fails for any tool that `mise.lock` does not pin, because the project's `mise.toml` sets `locked = true`. Install the release from another directory.

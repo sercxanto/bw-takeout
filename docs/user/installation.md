@@ -25,7 +25,7 @@ mise use -g github:sercxanto/bw-takeout@0.1.0-rc.1
 bw-takeout --version
 ```
 
-The version line starts with `bw-takeout v0.1.0-rc.1`. Whether mise also checks the build provenance of the archive is not known yet and will be recorded here after the first install from the release.
+The version line starts with `bw-takeout v0.1.0-rc.1`. mise gets the release data, with the checksum GitHub lists for each archive, and the build provenance through `mise-versions.jdx.dev`, a service of the mise project, and checks the archive against both; the verbose output of `mise use -v` shows these steps. It does not say which repository, workflow and tag the provenance must name, so it shows less about the origin than the check of a downloaded archive below. If you need to know where the program comes from, install from a downloaded archive and run `gh attestation verify`, see [security](security.md#checking-a-download). This was seen on Linux amd64 ([install of 11 December 2026](../development/testing.md#install-from-the-release-11-december-2026)).
 
 ## From a Downloaded Archive
 
@@ -51,9 +51,9 @@ gh attestation verify bw-takeout_0.1.0-rc.1_linux_amd64.tar.gz --repo sercxanto/
   --source-ref refs/tags/v0.1.0-rc.1 --deny-self-hosted-runners
 ```
 
-Name the archive you downloaded. The command must succeed. `--signer-workflow` and `--source-ref` make it accept only an attestation of the release workflow for this tag; with `--repo` alone, any workflow of the repository would do. See [security](security.md#checking-a-download) for what each check proves.
+Name the archive you downloaded. The command must succeed, which it reports with `✓ Verification succeeded!`; without a terminal, as in a script, it prints nothing and only its exit status 0 says so. `--signer-workflow` and `--source-ref` make it accept only an attestation of the release workflow for this tag; with `--repo` alone, any workflow of the repository would do. See [security](security.md#checking-a-download) for what each check proves.
 
-Then unpack the archive and put `bw-takeout` in a directory on your program search path, for example:
+Then unpack the archive and put `bw-takeout` in a directory on your program search path, for example as below. On macOS read [macOS](#macos) first: an executable from a browser download must lose its quarantine mark before you copy and run it.
 
 ```sh
 tar -xzf bw-takeout_0.1.0-rc.1_linux_amd64.tar.gz
@@ -63,13 +63,13 @@ bw-takeout --version
 
 ### macOS
 
-The macOS executable is not signed with an Apple developer certificate and not notarized. Go signs it ad hoc, which macOS needs to run it at all. A file downloaded with a web browser carries a quarantine mark, and Gatekeeper may then refuse to open it. After the checks above, remove the mark:
+The macOS executable is not signed with an Apple developer certificate and not notarized. Go signs it ad hoc, which macOS needs to run it at all. An archive downloaded with a web browser carries a quarantine mark, the executable unpacked from it carries it too, and Gatekeeper then refuses to run it: macOS only offers to move it to the trash. Choose "Done" or "Cancel" in that dialog. After the checks above, remove the mark right after unpacking, before you copy the executable elsewhere:
 
 ```sh
 xattr -d com.apple.quarantine bw-takeout
 ```
 
-A file written by mise, `curl`, `gh release download` or `go install` carries no such mark. What happened on the first macOS install from the release will be recorded here.
+If you copied it already, run the command on the copy. A file written by mise, `curl`, `gh release download` or `go install` carries no such mark. On the first macOS install from the release, the archive downloaded with a browser and unpacked with `tar` was stopped this way and ran after `xattr -d`, and the install with mise ran without a stop ([macOS check](../development/testing.md#macos-check-of-v010-rc1-13-december-2026)).
 
 ## With Go
 

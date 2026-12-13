@@ -119,11 +119,11 @@ A published tag is never moved or deleted: the Go module proxy keeps its first a
 
 Documented in `docs/user/installation.md`, in this order:
 
-1. **mise:** `mise use -g github:sercxanto/bw-takeout@0.1.0-rc.1`. mise takes the archive for the platform from the release; whether it also checks the attestation is not known and is recorded after the first install (open evidence of the proposal).
+1. **mise:** `mise use -g github:sercxanto/bw-takeout@0.1.0-rc.1`. mise takes the archive for the platform from the release; whether it also checks the attestation is not known and is recorded after the first install (open evidence of the proposal). *Task 8.2 of 11 December 2026:* it checks the checksum and the attestation, see Open Questions.
 2. **A downloaded archive:** download the archive and `SHA256SUMS`, run `sha256sum --check` (or `shasum -a 256 --check` on macOS), and for the origin run `gh attestation verify <archive> --repo sercxanto/bw-takeout --signer-workflow sercxanto/bw-takeout/.github/workflows/release.yml --source-ref refs/tags/<tag> --deny-self-hosted-runners` (review of 11 December 2026, fix R1: with `--repo` alone any workflow and ref of the repository passes). The checksum file proves that the download is not damaged, not where it came from, because it lives next to the archive; only the attestation ties the archive to the workflow.
 3. **`go install github.com/sercxanto/bw-takeout/cmd/bw-takeout@v0.1.0-rc.1`**, which builds from source with Go 1.27.3 or later.
 
-The binary for macOS is unsigned and not notarized. Go signs it ad hoc, which the system needs to run it. A file from a browser carries a quarantine mark and Gatekeeper may stop it; the page names `xattr -d com.apple.quarantine` and that mise, `curl` and `go install` do not set the mark. There is no archive for Windows; the page says `rc.2` follows the maintainer's own test and names `go install` as the way on Windows until then, untested.
+The binary for macOS is unsigned and not notarized. Go signs it ad hoc, which the system needs to run it. A file from a browser carries a quarantine mark and Gatekeeper may stop it (*task 8.3 of 13 December 2026:* it did, for the executable unpacked with `tar` from a browser download, and the binary ran after `xattr -d`; the install with mise was not stopped); the page names `xattr -d com.apple.quarantine` and that mise, `curl` and `go install` do not set the mark. There is no archive for Windows; the page says `rc.2` follows the maintainer's own test and names `go install` as the way on Windows until then, untested.
 
 ### D10: ADR 0012 and ADR 0005
 
@@ -150,8 +150,8 @@ No release exists, so nothing migrates. Order of work in this change: the versio
 
 ## Open Questions
 
-- Whether mise verifies the attestation of the `github` backend. Recorded after task 8; it changes one sentence of the installation page, not the approach.
-- Whether the tag ruleset should also restrict the creation of `v*` tags to the maintainer, so that the rule "only commits on `main`" holds against other people with write access (review of 11 December 2026, see D8). Open as a maintainer decision; needed at the latest before a second person gets write access.
+- Whether mise verifies the attestation of the `github` backend. *Answered by task 8.2 on 11 December 2026:* yes. mise 2026.12.3 on Linux amd64 fetched the release data, with the asset digest, and the attestation through `mise-versions.jdx.dev`, compared the archive with the digest and logged `✓ GitHub artifact attestations verified`. Its log names no repository, workflow or ref that it requires, so the installation and security pages keep `gh attestation verify` with `--signer-workflow` and `--source-ref` as the stricter check (review of 13 December 2026, S1 and C4).
+- Whether the tag ruleset should also restrict the creation of `v*` tags to the maintainer, so that the rule "only commits on `main`" holds against other people with write access (review of 11 December 2026, see D8). *Decided by the maintainer on 13 December 2026:* yes. A second ruleset `release tag creation` (ID 29420820) restricts the creation of `v*` tags, with the repository role admin as the only bypass; it is separate so that the ruleset against updates and deletions keeps an empty bypass list.
 - Whether to add `v0.1.0`'s criteria as a checklist file for the later change that freezes the format. `releases.md` lists them now; a spec is not needed yet.
 
 ## Review of 11 December 2026
@@ -167,3 +167,15 @@ Independent code and security review before the merge, at the maintainer's reque
 No finding was rejected.
 
 Second round, with fresh reviewers: R2, R4 and R5 held. Three low findings, all confirmed and fixed in the documentation: the attestation command of the security page and ADR 0012 lacked `--deny-self-hosted-runners` (security S1 and code C1, fix R6); `releases.md` did not say that the rule "only commits on `main`" depends on who can push tags, and the open ruleset decision was not among the open questions (C2, fix R7); the wording of R3 claimed that a failing `verify` means an older candidate and prints the writing version (C3, fix R8). No third round, as the apply guidance says.
+
+## Review of 13 December 2026
+
+Independent code and security review after task 8.4, of the records of the release and the installs. No finding of high or medium severity; five low findings, all confirmed and fixed in the documentation and the records, none rejected.
+
+- **S1 (security), low, confirmed:** the pages said that mise compares the archive with "the checksum GitHub lists", but the log of task 8.2 shows that mise fetched the release data, with that digest, and the attestation only from `mise-versions.jdx.dev`. Fixed (R9), see the open question on mise.
+- **C1, low, confirmed:** on the installation page the step against the quarantine mark came after the unpack, copy and run block that it must precede. Fixed with a pointer before the block (R10), see D9.
+- **C2, low, confirmed:** the macOS record did not name the outputs that were not reported and claimed a version line that was not reported; the mise check was stated for all platforms on Linux evidence. Fixed (R11).
+- **C3, low, confirmed:** task 8.2 checked the mise install with `mise exec` instead of `bw-takeout` on the program search path. Run again as the task says, with the same result, and recorded (R12).
+- **C4, low, confirmed:** the security page did not say what the check of mise covers. Fixed (R13).
+
+Second round, with fresh reviewers: R9 to R13 held, and the security review found nothing. Four low findings, all confirmed and fixed in the documentation and the records: "Neither" on the security page after a third check (security note and C1, fix R14), step 6 of the release checklist without the hint to install outside the checkout, whose `mise.toml` sets `locked = true` (C2, fix R15), the macOS version missing from the macOS record, since recorded as 27.2.1 (C3, fix R16), and `MISE_GLOBAL_CONFIG_FILE` described as a directory (C4, fix R17). No third round, as the apply guidance says.
