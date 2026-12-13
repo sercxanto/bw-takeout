@@ -31,7 +31,7 @@ None. The report lines and the output of `verify` gain a line through new requir
 
 ## Impact
 
-**Product requirements addressed** ([requirements](../../../docs/product/requirements.md)): Linux, macOS and Windows are target platforms; `rc.1` covers two of them and says so. Offline readability stays tested through `verify`, which now also names the version that wrote a generation.
+**Product requirements addressed** ([requirements](../../../../docs/product/requirements.md)): Linux, macOS and Windows are target platforms; `rc.1` covers two of them and says so. Offline readability stays tested through `verify`, which now also names the version that wrote a generation.
 
 **Code:**
 
@@ -44,7 +44,7 @@ None. The report lines and the output of `verify` gain a line through new requir
 
 **Documentation to update:** `README.md`, `SECURITY.md`, `docs/user/installation.md`, `docs/user/usage.md`, `docs/user/limitations.md`, `docs/user/security.md` (how to verify a download), `docs/development/releases.md`, `docs/development/integrations.md` (the new workflow and its pins), `docs/development/testing.md` (coverage rows and the record of the first release), `docs/development/architecture.md` (roadmap item 6) and `docs/decisions/README.md`.
 
-**Existing ADRs:** [0005 Archive format](../../../docs/decisions/0005-archive-format.md), proposed: the sentence "From the first release on" is made precise, no other change. [0009 mise](../../../docs/decisions/0009-mise.md), accepted, is not changed. A new ADR 0012 "Versions and releases" starts as proposed, because the tag scheme, the names of the release files that mise and users depend on, and the rule that a published tag is never moved are hard to reverse once a version is out. 0001 to 0004 and 0006 to 0008, 0010 and 0011 are not touched.
+**Existing ADRs:** [0005 Archive format](../../../../docs/decisions/0005-archive-format.md), proposed: the sentence "From the first release on" is made precise, no other change. [0009 mise](../../../../docs/decisions/0009-mise.md), accepted, is not changed. A new ADR 0012 "Versions and releases" starts as proposed, because the tag scheme, the names of the release files that mise and users depend on, and the rule that a published tag is never moved are hard to reverse once a version is out. 0001 to 0004 and 0006 to 0008, 0010 and 0011 are not touched.
 
 **Open evidence:**
 
