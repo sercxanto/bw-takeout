@@ -95,7 +95,7 @@ The tag is `v` + semantic version, as Go modules require. The pre-release part i
 
 **Who writes the lines.** Each OpenSpec change that users can see brings its own line under `Unreleased`, as a task in its `tasks.md` (decision of 10 December 2026): the line is written when the decision is fresh. The rule is added to the `tasks` rules of `openspec/config.yaml`; the apply session of this change does that with the maintainer's confirmation, because the file is workflow configuration. This change itself adds no line: the first section is written for `rc.1` as one summary.
 
-**Sections of release candidates.** A section for `rc.N` lists what changed since the previous tag. The section of `v0.1.0` summarizes the whole first version again; the sections of the candidates stay as history. For `rc.1`, the section replaces 17 archived changes with a short account of what the program does and does not do, and points to [limitations](../../../docs/user/limitations.md). Making a release is one commit before the tag: rename `Unreleased` to the version with the date, add a new empty `Unreleased`, push, tag.
+**Sections of release candidates.** A section for `rc.N` lists what changed since the previous tag. The section of `v0.1.0` summarizes the whole first version again; the sections of the candidates stay as history. For `rc.1`, the section replaces 17 archived changes with a short account of what the program does and does not do, and points to [limitations](../../../../docs/user/limitations.md). Making a release is one commit before the tag: rename `Unreleased` to the version with the date, add a new empty `Unreleased`, push, tag.
 
 ### D7: Third-party notices
 
@@ -127,7 +127,7 @@ The binary for macOS is unsigned and not notarized. Go signs it ad hoc, which th
 
 ### D10: ADR 0012 and ADR 0005
 
-The criteria of [CONTRIBUTING](../../../CONTRIBUTING.md) hold for the tag scheme, the file names and the rule that a tag is never moved: hard to reverse once users have a version, and they fix an integration boundary with mise and the Go proxy. ADR 0012 "Versions and releases" is written as **proposed**, with the decisions D1, D4, D5 and D8, the alternatives named there, and the consequence list: a mistake in a published version is fixed by the next one, the names of the archives are a promise, and a version without a pre-release part is the moment the format freezes.
+The criteria of [CONTRIBUTING](../../../../CONTRIBUTING.md) hold for the tag scheme, the file names and the rule that a tag is never moved: hard to reverse once users have a version, and they fix an integration boundary with mise and the Go proxy. ADR 0012 "Versions and releases" is written as **proposed**, with the decisions D1, D4, D5 and D8, the alternatives named there, and the consequence list: a mistake in a published version is fixed by the next one, the names of the archives are a promise, and a version without a pre-release part is the moment the format freezes.
 
 ADR 0005 changes in place, as earlier changes did: "From the first release on" becomes "From the first release version on, that is, the first version without a pre-release part (`v0.1.0`)", and a line says that pre-releases may still change the format and that their backups are test backups. The decision is the maintainer's of 10 December 2026.
 

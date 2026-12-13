@@ -15,7 +15,7 @@ bw-takeout had no release: the only way to run it was `go install` of a commit. 
 - **A published tag is never moved or deleted, and a release is never replaced.** A mistake in a published version is corrected by the next version. A GitHub tag ruleset blocks updates and deletions of the tags `v*`.
 - **The attestation ties an archive to the workflow and the tagged commit.** `gh attestation verify <archive> --repo sercxanto/bw-takeout --signer-workflow sercxanto/bw-takeout/.github/workflows/release.yml --source-ref refs/tags/<tag> --deny-self-hosted-runners` proves that the archive was built on a GitHub-hosted runner by a workflow at `.github/workflows/release.yml` of this repository from the commit of that tag. It does not prove that the commit is on `main`: GitHub runs the workflow of the tagged commit, so the check for `main` holds only against tags whose `release.yml` has it. A tag ruleset therefore lets only the repository role admin, today only the maintainer, create tags `v*`. Nor does it prove that the source is free of mistakes. The checksum file lives next to the archives and proves only that a download is not damaged.
 
-The details are in the design of the change [first-release-candidate](../../openspec/changes/first-release-candidate/design.md), decisions D1, D4, D5 and D8; after the change is archived, in its archived design under `openspec/changes/archive/`.
+The details are in the design of the change [first-release-candidate](../../openspec/changes/archive/2026-12-13-first-release-candidate/design.md), decisions D1, D4, D5 and D8; after the change is archived, in its archived design under `openspec/changes/archive/`.
 
 ## Alternatives
 
