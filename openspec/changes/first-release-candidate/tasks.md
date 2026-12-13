@@ -111,4 +111,4 @@ Afterwards:
 - Archive the change after task 8.3 is recorded, so that the specs describe a release that worked.
 - Before `rc.2`: the maintainer's Windows test, and a change that adds a Windows archive if it passes.
 - Later: Homebrew, signing, and the change that freezes format version 1 with `v0.1.0`.
-- Decide whether the tag ruleset also restricts the creation of `v*` tags to the maintainer (open question of the design), at the latest before a second person gets write access.
+- Decided on 13 December 2026: a second ruleset `release tag creation` restricts the creation of `v*` tags to the repository role admin (open question of the design).

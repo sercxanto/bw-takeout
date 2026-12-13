@@ -151,7 +151,7 @@ No release exists, so nothing migrates. Order of work in this change: the versio
 ## Open Questions
 
 - Whether mise verifies the attestation of the `github` backend. *Answered by task 8.2 on 11 December 2026:* yes. mise 2026.12.3 on Linux amd64 fetched the release data, with the asset digest, and the attestation through `mise-versions.jdx.dev`, compared the archive with the digest and logged `✓ GitHub artifact attestations verified`. Its log names no repository, workflow or ref that it requires, so the installation and security pages keep `gh attestation verify` with `--signer-workflow` and `--source-ref` as the stricter check (review of 13 December 2026, S1 and C4).
-- Whether the tag ruleset should also restrict the creation of `v*` tags to the maintainer, so that the rule "only commits on `main`" holds against other people with write access (review of 11 December 2026, see D8). Open as a maintainer decision; needed at the latest before a second person gets write access.
+- Whether the tag ruleset should also restrict the creation of `v*` tags to the maintainer, so that the rule "only commits on `main`" holds against other people with write access (review of 11 December 2026, see D8). *Decided by the maintainer on 13 December 2026:* yes. A second ruleset `release tag creation` (ID 29420820) restricts the creation of `v*` tags, with the repository role admin as the only bypass; it is separate so that the ruleset against updates and deletions keeps an empty bypass list.
 - Whether to add `v0.1.0`'s criteria as a checklist file for the later change that freezes the format. `releases.md` lists them now; a spec is not needed yet.
 
 ## Review of 11 December 2026

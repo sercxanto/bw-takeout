@@ -36,7 +36,12 @@ Not planned for the candidates of `0.1.0`, each a later change: Windows archives
 
 ## Repository Settings
 
-A tag ruleset `release tags` protects the tags `v*`: it restricts updates and deletions and has an empty bypass list. Creating a tag stays possible. A workflow cannot set it; it is a setting of the repository. The rule "only commits on `main`" is a step of the `release.yml` that the tagged commit brings along, so it holds only as long as nobody but the maintainer can push tags: someone else with write access could tag a commit on another branch whose workflow leaves the step out. Restricting the creation of `v*` tags to the maintainer in this ruleset would close that; it is an open decision, to be taken at the latest before a second person gets write access. It was created through the GitHub API on 10 December 2026 (ruleset ID 29233988, enforcement active).
+Two tag rulesets protect the tags `v*`. Workflows cannot set them; they are settings of the repository.
+
+- `release tags` restricts updates and deletions and has an empty bypass list, so nobody can move or delete a published tag. Created through the GitHub API on 10 December 2026 (ruleset ID 29233988, enforcement active).
+- `release tag creation` restricts the creation of tags `v*`, with the repository role admin as the only bypass, so only the maintainer can create a release tag. It is a ruleset of its own because a bypass applies to every rule of its ruleset: in `release tags` it would allow the admin to move tags too. Created through the GitHub API on 13 December 2026 (ruleset ID 29420820, enforcement active).
+
+The rule "only commits on `main`" is a step of the `release.yml` that the tagged commit brings along, so it holds against everybody who cannot create a tag `v*`. A person with the admin role could still tag a commit on another branch whose workflow leaves the step out. Give that role to nobody else unless you trust them with releases.
 
 ## Third-Party Notices
 
