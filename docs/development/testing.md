@@ -1329,6 +1329,28 @@ Run by the maintainer on macOS 27.2.1 arm64 with mise 2026.12.6; the outputs wer
 
 Not reported: the version lines of both checks, the verbose output of `mise use -v`, so whether mise checked the checksum and the attestation on macOS is not recorded, and the output of `xattr -l bw-takeout`; that the mark was set follows from `xattr -d`, which fails with `No such xattr` when it is not. Evidence level: the published release on the maintainer's Mac, results reported by the maintainer.
 
+## Cloud and Windows Exercise
+
+The exercise answers two criteria for `v0.1.0` in [releases](releases.md#criteria-for-v010): a backup run against Bitwarden Cloud with a release candidate, and a test with the real `bw` on Windows. It is manual because the account is the maintainer's private one and stays out of CI, and because the master password and the two-step code are typed at the prompts of `bw`. The development tool `internal/tools/cloudcheck` does everything else ([design](../superpowers/specs/2026-12-14-cloudcheck-design.md)).
+
+It runs `bw-takeout backup-standalone` twice against the server with a throwaway age key, then `bw-takeout verify` on both generations, and prints a record with a table of checks on standard output. The reports of the runs appear on standard error. The record holds no account address, account ID, path or item ID, and `cloudcheck` stores and types no credential. The generations, which hold the whole vault, are removed at the end unless `-keep` is given.
+
+```sh
+cloudcheck -takeout <bw-takeout> -bw <bw> -email <address> [-expect-items 4 -expect-attachments 2] [-interrupt]
+```
+
+- `-expect-items` and `-expect-attachments` name the counts of the vault. The vault of the [Cloud spike](../research/bitwarden-cloud-spike-2026-12-06.md) held four items and two attachments. Without them the run still checks that both rounds agree.
+- `-interrupt` adds a third round: type the password and the code, then press Ctrl-C right after the code, while the run works. The check expects exit status 1, the interrupt message, a logout line and no published generation.
+- `-server` names another server, for example `https://vault.bitwarden.eu`. The default is `https://vault.bitwarden.com`.
+
+**What is checked.** For each round: exit status 0, verdict verified with no finding or warning, all attachment downloads ok, logout ok, and `verify` intact with the same version and counts. Across the rounds: round 2 reports the profile as `reused`, both rounds agree on the counts, the version is a release candidate, and the expected counts hold.
+
+**What stays manual.** Typing the password and the code in each round. Counting the device entries of the account in the web vault under Settings, Security, Devices before and after: one new entry is expected for the whole exercise, none for round 2. Pressing Ctrl-C in the optional round.
+
+**Preparation.** Build `bw-takeout` from the tag of the candidate with `CGO_ENABLED=0` for the system under test, because no Windows archive exists yet, and `cloudcheck` from the same branch. Use the official single-file `bw` of the version in [integrations](integrations.md#tested-bw-versions); it is the case that [limitations](../user/limitations.md#using-bw) call untested on Windows. The system needs no Go and no `age`.
+
+No result is recorded yet. A result goes into a subsection of this section with the record that `cloudcheck` printed, the version of `bw`, the system, and the device counts that the maintainer read.
+
 ## Skip Report
 
 A skipped test is not a passed test. The program `internal/tools/skipreport` reads the output of `go test -json`, echoes it, and lists every skipped test with its reason. It exits with status 1 when a test failed or when a test was skipped that the list of expected skips does not allow for the platform. Run it the same way locally and in CI:

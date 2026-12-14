@@ -23,8 +23,8 @@ Each change that users can see adds its line under `Unreleased` in the change it
 
 `v0.1.0` freezes format version 1 of the archive. Before it is tagged:
 
-- a backup run against Bitwarden Cloud with a release candidate, recorded in the test strategy,
-- a test on Windows by the maintainer, and either a Windows archive or the decision to ship `v0.1.0` without one,
+- a backup run against Bitwarden Cloud with a release candidate, recorded in the test strategy; the [Cloud and Windows exercise](testing.md#cloud-and-windows-exercise) makes it,
+- a test on Windows by the maintainer with the real `bw`, the same exercise on Windows, and either a Windows archive or the decision to ship `v0.1.0` without one,
 - an offline read test of a generation on a second system, with `bw-takeout verify` and with the [recovery](../user/recovery.md) steps,
 - the `bw` version the release was tested with recorded in the [list of tested versions](integrations.md#tested-bw-versions), and the known limitations up to date,
 - each proposed ADR either accepted or named as open in the release notes,
