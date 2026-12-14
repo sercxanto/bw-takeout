@@ -124,7 +124,7 @@ func run(args []string, stdout, stderr io.Writer, d deps) int {
 			return 2
 		}
 		round := Round{Run: parseRun(out.String()), RunExit: exit}
-		if n < 3 && round.Run.Generation != "" && !strings.HasPrefix(round.Run.Generation, "none") {
+		if n < 3 && published(round.Run) {
 			var vout bytes.Buffer
 			vexit, err := d.start(*takeout, []string{"verify", "--identity", identityFile, round.Run.Generation}, io.MultiWriter(&vout, stderr), false)
 			if err != nil {
@@ -134,6 +134,14 @@ func run(args []string, stdout, stderr io.Writer, d deps) int {
 			round.Verify, round.VerifyExit = parseVerify(vout.String()), vexit
 		}
 		all = append(all, round)
+		if n == 1 && !published(round.Run) {
+			// Nothing was backed up, so a second login would only cost a
+			// password, a code and perhaps a device entry.
+			fmt.Fprintln(stderr, "\nRound 1 published no generation, so the exercise ends here.")
+			all = append(all, Round{NotRun: true})
+			*interrupt = false
+			break
+		}
 	}
 
 	pair := [2]Round{all[0], all[1]}
@@ -189,4 +197,9 @@ func prepare(dir string) (identityFile, recipientsFile, target string, err error
 		return "", "", "", err
 	}
 	return identityFile, recipientsFile, target, nil
+}
+
+// published tells whether the run published a generation.
+func published(r RunReport) bool {
+	return r.Generation != "" && !strings.HasPrefix(r.Generation, "none")
 }

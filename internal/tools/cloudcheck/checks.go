@@ -12,6 +12,9 @@ type Round struct {
 	RunExit    int
 	Verify     VerifyReport
 	VerifyExit int
+	// NotRun marks a round that did not start because round 1 published no
+	// generation.
+	NotRun bool
 }
 
 // Expect holds the counts the maintainer expects in the vault. A negative

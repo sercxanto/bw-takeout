@@ -46,6 +46,10 @@ func renderRecord(m Meta, rounds [2]Round, interrupt *Round, checks []Check) str
 		line("Interrupt round: interrupted during %s, logout %s, exit status %d.", interrupt.Run.InterruptedIn, interrupt.Run.Logout, interrupt.RunExit)
 	}
 	for i, r := range rounds {
+		if r.NotRun {
+			line("")
+			line("Round %d did not run because round 1 published no generation.", i+1)
+		}
 		if r.Run.FailedPhase != "" {
 			line("")
 			line("Round %d ended with a failure in the phase %s.", i+1, r.Run.FailedPhase)

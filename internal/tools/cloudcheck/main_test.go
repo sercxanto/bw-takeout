@@ -332,3 +332,26 @@ func TestRealStartReportsAProgramThatCannotStart(t *testing.T) {
 		t.Fatal("no error for a missing program")
 	}
 }
+
+// A round that publishes no generation, for example because a check before
+// the login failed, ends the exercise, so that the maintainer is not asked
+// for the password and the code again.
+func TestRunStopsAfterARoundWithoutAGeneration(t *testing.T) {
+	s := newStub()
+	s.backup = func(n int) (string, int) {
+		return "Generation:  none published\nFailed:      checks: bw executable not found\n", 1
+	}
+	status, stdout, _ := runWith(s, "-takeout", "tk", "-work", workPath(t), "-interrupt")
+	if status != 1 {
+		t.Fatalf("status %d", status)
+	}
+	if len(s.backupCalls()) != 1 {
+		t.Fatalf("%d backup calls", len(s.backupCalls()))
+	}
+	if !strings.Contains(stdout, "Round 2 did not run") {
+		t.Errorf("the record does not say that round 2 did not run:\n%s", stdout)
+	}
+	if strings.Contains(stdout, "interrupt round") || strings.Contains(stdout, "Interrupt round") {
+		t.Errorf("the record holds an interrupt round that did not run:\n%s", stdout)
+	}
+}
