@@ -365,3 +365,34 @@ func TestRejectedDocumentRecordsNothing(t *testing.T) {
 		t.Fatal("plaintext export accepted")
 	}
 }
+
+// Task 3.1 of the change bw-version-2026-11-2: bw 2026.11.2 writes
+// login.httpAuthenticationEnabled in every form of the export (design D3).
+// It is a known key in the personal plaintext, the personal encrypted and
+// the organization encrypted export, with either boolean value, and a
+// sibling key with a longer name stays unknown.
+func TestHTTPAuthenticationEnabledIsKnown(t *testing.T) {
+	for _, value := range []bool{true, false} {
+		f := ct.IntactOrganization(t)
+		o := f.Organization(t, ct.ChosenOrganization)
+		for _, items := range [][]any{f.PlaintextItems(), f.EncryptedItems()} {
+			for _, id := range []string{ct.ItemPasskeyLogin, ct.ItemPlainLogin} {
+				itemIn(t, items, id)["login"].(map[string]any)["httpAuthenticationEnabled"] = value
+			}
+		}
+		for _, items := range [][]any{o.PlaintextItems(), o.EncryptedItems()} {
+			itemIn(t, items, ct.ItemOrgLogin)["login"].(map[string]any)["httpAuthenticationEnabled"] = value
+		}
+		noUnknown(t, mustParse(t, f))
+	}
+
+	f := ct.IntactOrganization(t)
+	itemIn(t, f.PlaintextItems(), ct.ItemPlainLogin)["login"].(map[string]any)["httpAuthenticationEnabledX"] = true
+	o := f.Organization(t, ct.ChosenOrganization)
+	itemIn(t, o.EncryptedItems(), ct.ItemOrgLogin)["login"].(map[string]any)["httpAuthenticationEnabledX"] = true
+	c := mustParse(t, f)
+	wantKeys(t, "plaintext", c.Plaintext.UnknownKeys, key("items[].login.httpAuthenticationEnabledX", 1))
+	wantKeys(t, "encrypted", c.Encrypted.UnknownKeys)
+	wantKeys(t, "organization encrypted", c.Organizations[0].Encrypted.UnknownKeys,
+		key("items[].login.httpAuthenticationEnabledX", 1))
+}

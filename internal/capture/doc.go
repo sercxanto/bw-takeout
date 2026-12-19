@@ -7,7 +7,7 @@
 //
 // # Evidence level
 //
-// Every shape below is derived from source code. Three sources were read:
+// Every shape below is derived from source code. Four sources were read:
 //
 //   - "source": bitwarden/clients at commit
 //     91214c3b978edb5496a32a946451960fe7d44531, the release commit of CLI
@@ -28,6 +28,15 @@
 //     the blob marker is unchanged
 //     (docs/research/bw-cli-code-notes-2026-11-24.md). The links below
 //     point to the 2026.10.1 commit.
+//   - "source 2026.11.2": bitwarden/clients at commit
+//     18917c0e7b189e7231d073c6b28e4a3de3d212cb, the release commit of CLI
+//     2026.11.2, compared with 2026.11.1 on 19 December 2026, and
+//     build/bw.js of npm @bitwarden/cli 2026.11.2 with SHA-256
+//     26d951e4a6d121269c433cb3ee0d13f4437738e3fba013d76725dcb3cb58ebf1.
+//     The login export model adds httpAuthenticationEnabled; every other
+//     export model, the document types and the export services are
+//     unchanged. A passkey may now declare the curve P-384
+//     (docs/research/bw-cli-code-notes-2026-12-19.md).
 //
 // One live run has since observed part of these shapes: bw 2026.10.1
 // against Vaultwarden 1.37.4 on 13 and 14 November 2026, reported in
@@ -85,6 +94,9 @@
 //
 // The item key is deleted before the document is written. The login object
 // holds uris, username, password, totp and fido2Credentials ([LoginExport]).
+// Since 2026.11.2 it also holds httpAuthenticationEnabled, a boolean that
+// stays in clear in the encrypted export and is absent when the login has
+// no value for it (source 2026.11.2).
 // The decrypted login view initializes fido2Credentials to an empty array
 // ([LoginView]), so a login item without passkeys shows "fido2Credentials":
 // [] here. The reproduced omission ends in the same empty array.
@@ -94,7 +106,7 @@
 //	credentialId     string, a UUID ([createKeyView])
 //	keyType          "public-key"
 //	keyAlgorithm     "ECDSA"
-//	keyCurve         "P-256"
+//	keyCurve         "P-256", or since 2026.11.2 "P-384" (source 2026.11.2)
 //	keyValue         private key, PKCS#8 DER in base64url without padding
 //	                 ([createKeyView], [arrayToString])
 //	rpId             string
@@ -280,10 +292,10 @@
 // The parsers of the four exports compare every key they meet with the keys
 // this project knows at that place (design D4 of the change
 // bw-version-2026-11). The known sets are the union of the keys the export
-// models write in 2026.10.1 and 2026.11.1: one set per document form, one
-// for an element of folders and of collections, one for an item in both
-// forms (with key and data), one per type-specific object, and one for an
-// element of login.uris, login.fido2Credentials, fields and
+// models write in 2026.10.1, 2026.11.1 and 2026.11.2: one set per document
+// form, one for an element of folders and of collections, one for an item
+// in both forms (with key and data), one per type-specific object, and one
+// for an element of login.uris, login.fido2Credentials, fields and
 // passwordHistory. [PlaintextExport.UnknownKeys] and
 // [EncryptedExport.UnknownKeys] list each unknown path once, sorted, with
 // the number of items, folders or collections that carry it. A path at

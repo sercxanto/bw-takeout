@@ -425,19 +425,35 @@ func (p passkeySpec) reference(t testing.TB) ReferencePasskey {
 // padding.
 func newP256Passkey(t testing.TB, n int, counter string) passkeySpec {
 	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	return newECDSAPasskey(t, elliptic.P256(), n, counter)
+}
+
+// newP384Passkey generates a fresh P-384 key in the same encoding. bw
+// 2026.11.2 creates such passkeys when a site allows ES384
+// (docs/research/bw-cli-code-notes-2026-12-19.md, "Passkeys").
+func newP384Passkey(t testing.TB, n int, counter string) passkeySpec {
+	t.Helper()
+	return newECDSAPasskey(t, elliptic.P384(), n, counter)
+}
+
+// newECDSAPasskey generates a fresh key on the curve and returns a passkey
+// that declares ECDSA on that curve under its name, such as "P-384".
+func newECDSAPasskey(t testing.TB, curve elliptic.Curve, n int, counter string) passkeySpec {
+	t.Helper()
+	name := curve.Params().Name
+	key, err := ecdsa.GenerateKey(curve, rand.Reader)
 	if err != nil {
-		t.Fatalf("generate P-256 key: %v", err)
+		t.Fatalf("generate %s key: %v", name, err)
 	}
 	der, err := x509.MarshalPKCS8PrivateKey(key)
 	if err != nil {
-		t.Fatalf("marshal P-256 key: %v", err)
+		t.Fatalf("marshal %s key: %v", name, err)
 	}
 	return passkeySpec{
 		n:            n,
 		credentialID: credentialID(n),
 		keyAlgorithm: "ECDSA",
-		keyCurve:     "P-256",
+		keyCurve:     name,
 		keyValue:     base64.RawURLEncoding.EncodeToString(der),
 		counter:      counter,
 	}

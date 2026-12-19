@@ -349,6 +349,59 @@ func TestUnknownKeyForm(t *testing.T) {
 	wantReasons(t, r, verify.PasskeyKeyFormUnknown)
 }
 
+// The scenarios of the change bw-version-2026-11-2 (design D4): P-384 is a
+// known curve, a key must lie on the curve its passkey declares, and any
+// other curve stays unknown.
+
+func TestValidP384Passkey(t *testing.T) {
+	r := run(t, variant(t, ct.ValidP384Passkey), false)
+	wantVerdict(t, r, verify.Verified)
+	for _, f := range r.Findings {
+		if f.Passkey != nil {
+			t.Errorf("passkey finding: %+v", f)
+		}
+	}
+	wantReasons(t, r)
+}
+
+func TestP384KeyDoesNotParse(t *testing.T) {
+	r := run(t, variant(t, ct.P384UnparsableKey), false)
+	wantVerdict(t, r, verify.Failed)
+	passkeyFinding(t, r, verify.PasskeyKeyInvalid, "keyValue")
+	wantReasons(t, r, verify.PasskeyKeyInvalid)
+}
+
+func TestKeyOnAnotherCurveThanDeclared(t *testing.T) {
+	for _, name := range []string{ct.P256DeclaredWithP384Key, ct.P384DeclaredWithP256Key} {
+		t.Run(name, func(t *testing.T) {
+			r := run(t, variant(t, name), false)
+			wantVerdict(t, r, verify.Failed)
+			passkeyFinding(t, r, verify.PasskeyKeyInvalid, "keyValue")
+			wantReasons(t, r, verify.PasskeyKeyInvalid)
+		})
+	}
+}
+
+func TestUnknownCurve(t *testing.T) {
+	r := run(t, variant(t, ct.P521Passkey), false)
+	wantVerdict(t, r, verify.Unverified)
+	got := only(t, r, verify.PasskeyKeyFormUnknown)
+	if got.Severity != verify.SeverityUnverified || got.ItemID != ct.ItemPasskeyLogin || got.Passkey == nil || *got.Passkey != 1 {
+		t.Errorf("finding = %+v", got)
+	}
+	wantReasons(t, r, verify.PasskeyKeyFormUnknown)
+}
+
+// Organization exports get the rule through the requirement "Organization
+// exports are compared like the personal exports".
+func TestP384PasskeyInOrganizationExport(t *testing.T) {
+	for _, withReference := range []bool{false, true} {
+		r := run(t, variant(t, ct.OrgP384Passkey), withReference)
+		wantVerdict(t, r, verify.Verified)
+		wantReasons(t, r)
+	}
+}
+
 func TestNonNumericCounter(t *testing.T) {
 	r := run(t, variant(t, ct.NonNumericCounter), false)
 	wantVerdict(t, r, verify.Failed)
@@ -695,6 +748,36 @@ func TestWrongKeyWithReference(t *testing.T) {
 	f := changeSecondPasskey(t, func(p map[string]any) { p["keyValue"] = otherKey })
 	wantVerdict(t, run(t, f, false), verify.Verified)
 	r := run(t, f, true)
+	wantVerdict(t, r, verify.Failed)
+	got := only(t, r, verify.ReferencePasskeyKeyMismatch)
+	if got.Passkey == nil || *got.Passkey != 1 {
+		t.Errorf("finding = %+v", got)
+	}
+}
+
+// The reference fingerprint is the SHA-256 of the decoded key and does not
+// depend on the curve: a P-384 passkey matches its reference, and another
+// valid P-384 key in its place does not.
+func TestP384PasskeyWithReference(t *testing.T) {
+	r := run(t, variant(t, ct.ValidP384Passkey), true)
+	wantVerdict(t, r, verify.Verified)
+	wantReasons(t, r)
+
+	other := variant(t, ct.ValidP384Passkey)
+	var otherKey any
+	for _, raw := range other.PlaintextItems() {
+		if item := raw.(map[string]any); item["id"] == ct.ItemPasskeyLogin {
+			otherKey = item["login"].(map[string]any)["fido2Credentials"].([]any)[1].(map[string]any)["keyValue"]
+		}
+	}
+	f := variant(t, ct.ValidP384Passkey)
+	for _, raw := range f.PlaintextItems() {
+		if item := raw.(map[string]any); item["id"] == ct.ItemPasskeyLogin {
+			item["login"].(map[string]any)["fido2Credentials"].([]any)[1].(map[string]any)["keyValue"] = otherKey
+		}
+	}
+	wantVerdict(t, run(t, f, false), verify.Verified)
+	r = run(t, f, true)
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.ReferencePasskeyKeyMismatch)
 	if got.Passkey == nil || *got.Passkey != 1 {

@@ -1,6 +1,7 @@
 package capturetest
 
 import (
+	"crypto/elliptic"
 	"encoding/base64"
 	"testing"
 )
@@ -34,6 +35,14 @@ const (
 
 	// Variant of the change capture-collection (design D9).
 	DecryptionErrorLines = "decryption-error-lines"
+
+	// Variants of the change bw-version-2026-11-2 (design D5). Each one
+	// changes the second passkey of the passkey login.
+	ValidP384Passkey        = "valid-p384-passkey"
+	P384UnparsableKey       = "p384-unparsable-key"
+	P256DeclaredWithP384Key = "p256-declared-with-p384-key"
+	P384DeclaredWithP256Key = "p384-declared-with-p256-key"
+	P521Passkey             = "p521-passkey"
 )
 
 // IDs that only variants use.
@@ -230,6 +239,64 @@ func Variants() []Variant {
 					p["keyAlgorithm"] = "EdDSA"
 					p["keyCurve"] = "Ed25519"
 					p["keyValue"] = keyValue
+				})
+			},
+		},
+		{
+			Name:    ValidP384Passkey,
+			Models:  "The second passkey is a valid passkey on P-384, as bw creates since 2026.11.2 when a site allows it; the reference inventory holds it.",
+			Changes: append(passkeyChanges(1, "keyCurve", "keyValue"), "~ reference"),
+			apply: func(t testing.TB, f *Fixture) {
+				p384 := newP384Passkey(t, 2, "6")
+				f.eachDecryptedPasskey(t, ItemPasskeyLogin, 1, func(p map[string]any) {
+					p["keyCurve"] = p384.keyCurve
+					p["keyValue"] = p384.keyValue
+				})
+				f.setReferencePasskey(t, ItemPasskeyLogin, 1, p384)
+			},
+		},
+		{
+			Name:    P384UnparsableKey,
+			Models:  "The second passkey declares P-384, but its key value is not a PKCS#8 key.",
+			Changes: passkeyChanges(1, "keyCurve", "keyValue"),
+			apply: func(t testing.TB, f *Fixture) {
+				garbage := base64.RawURLEncoding.EncodeToString([]byte(Marker + " bytes that are not a PKCS#8 key"))
+				f.eachDecryptedPasskey(t, ItemPasskeyLogin, 1, func(p map[string]any) {
+					p["keyCurve"] = "P-384"
+					p["keyValue"] = garbage
+				})
+			},
+		},
+		{
+			Name:    P256DeclaredWithP384Key,
+			Models:  "The second passkey declares P-256, but its key value is a valid P-384 key.",
+			Changes: passkeyChanges(1, "keyValue"),
+			apply: func(t testing.TB, f *Fixture) {
+				p384 := newP384Passkey(t, 2, "6")
+				f.eachDecryptedPasskey(t, ItemPasskeyLogin, 1, func(p map[string]any) {
+					p["keyValue"] = p384.keyValue
+				})
+			},
+		},
+		{
+			Name:    P384DeclaredWithP256Key,
+			Models:  "The second passkey declares P-384, but its key value is a valid P-256 key.",
+			Changes: passkeyChanges(1, "keyCurve"),
+			apply: func(t testing.TB, f *Fixture) {
+				f.eachDecryptedPasskey(t, ItemPasskeyLogin, 1, func(p map[string]any) {
+					p["keyCurve"] = "P-384"
+				})
+			},
+		},
+		{
+			Name:    P521Passkey,
+			Models:  "The second passkey declares ECDSA on P-521 with a valid P-521 key, a form bw does not create.",
+			Changes: passkeyChanges(1, "keyCurve", "keyValue"),
+			apply: func(t testing.TB, f *Fixture) {
+				p521 := newECDSAPasskey(t, elliptic.P521(), 2, "6")
+				f.eachDecryptedPasskey(t, ItemPasskeyLogin, 1, func(p map[string]any) {
+					p["keyCurve"] = p521.keyCurve
+					p["keyValue"] = p521.keyValue
 				})
 			},
 		},
@@ -434,6 +501,26 @@ func (f *Fixture) eachDecryptedPasskey(t testing.TB, itemID string, position int
 		}
 		fn(passkeys[position].(map[string]any))
 	})
+}
+
+// setReferencePasskey replaces the passkey at the given position of an item
+// in the reference inventory.
+func (f *Fixture) setReferencePasskey(t testing.TB, itemID string, position int, p passkeySpec) {
+	t.Helper()
+	for i := range f.Reference.Items {
+		item := &f.Reference.Items[i]
+		if item.ItemID != itemID {
+			continue
+		}
+		if position >= len(item.Passkeys) {
+			t.Fatalf("reference item %s has no passkey at position %d", itemID, position)
+		}
+		passkeys := append([]ReferencePasskey(nil), item.Passkeys...)
+		passkeys[position] = p.reference(t)
+		item.Passkeys = passkeys
+		return
+	}
+	t.Fatalf("reference has no item %s", itemID)
 }
 
 // seal replaces the legacy content of the passkey login in the encrypted

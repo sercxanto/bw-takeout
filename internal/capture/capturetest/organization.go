@@ -191,6 +191,10 @@ const (
 	OrgDecryptionErrorLines           = "org-decryption-error-lines"
 	OrgAttachmentDownloadMissing      = "org-attachment-download-missing"
 	OrgNotChosenItems                 = "org-not-chosen-items"
+
+	// OrgP384Passkey is a variant of the change bw-version-2026-11-2
+	// (design D5).
+	OrgP384Passkey = "org-p384-passkey"
 )
 
 // PasswordProtectedExport is the form of an export with a password. It
@@ -300,6 +304,27 @@ func OrganizationVariants() []Variant {
 				item := itemByID(f.Organization(t, ChosenOrganization).PlaintextItems(), ItemOrgLogin)
 				passkeys := item["login"].(map[string]any)["fido2Credentials"].([]any)
 				passkeys[0].(map[string]any)["keyValue"] = ""
+			},
+		},
+		{
+			Name:   OrgP384Passkey,
+			Models: "The passkey of the organization login is a valid passkey on P-384 in the plaintext organization export and the item list; the reference inventory holds it.",
+			Changes: []string{
+				"~ " + orgPlaintext + "[" + ItemOrgLogin + "]/login/fido2Credentials/0/keyCurve",
+				"~ " + orgPlaintext + "[" + ItemOrgLogin + "]/login/fido2Credentials/0/keyValue",
+				"~ list[" + ItemOrgLogin + "]/login/fido2Credentials/0/keyCurve",
+				"~ list[" + ItemOrgLogin + "]/login/fido2Credentials/0/keyValue",
+				"~ reference",
+			},
+			apply: func(t testing.TB, f *Fixture) {
+				p384 := newP384Passkey(t, 3, "4")
+				for _, items := range [][]any{f.Organization(t, ChosenOrganization).PlaintextItems(), f.ItemList} {
+					item := itemByID(items, ItemOrgLogin)
+					passkey := item["login"].(map[string]any)["fido2Credentials"].([]any)[0].(map[string]any)
+					passkey["keyCurve"] = p384.keyCurve
+					passkey["keyValue"] = p384.keyValue
+				}
+				f.setReferencePasskey(t, ItemOrgLogin, 0, p384)
 			},
 		},
 		{
