@@ -2,7 +2,7 @@
 
 The license is settled: MIT, with Georg Lutz as copyright holder, see [LICENSE](../../LICENSE).
 
-Versions, tags and the names of the release files are decided in [ADR 0012](../decisions/0012-versions-and-releases.md), proposed. A release is made by pushing a tag `v<semantic version>` on a commit of `main`; the workflow [`release.yml`](../../.github/workflows/release.yml) does the rest, see [integrations](integrations.md#continuous-integration). A tag with a pre-release part, such as `v0.1.0-rc.1`, makes a GitHub pre-release. The archive format is fixed from `v0.1.0` on ([ADR 0005](../decisions/0005-archive-format.md)); backups of candidates are test backups.
+Versions, tags and the names of the release files are decided in [ADR 0012](../decisions/0012-versions-and-releases.md). A release is made by pushing a tag `v<semantic version>` on a commit of `main`; the workflow [`release.yml`](../../.github/workflows/release.yml) does the rest, see [integrations](integrations.md#continuous-integration). A tag with a pre-release part, such as `v0.1.0-rc.1`, makes a GitHub pre-release. The archive format is fixed from `v0.1.0` on ([ADR 0005](../decisions/0005-archive-format.md)); backups of candidates are test backups.
 
 ## Making a Release
 
@@ -25,9 +25,9 @@ Each change that users can see adds its line under `Unreleased` in the change it
 
 - a backup run against Bitwarden Cloud with a release candidate, recorded in the test strategy; the [Cloud and Windows exercise](testing.md#cloud-and-windows-exercise) makes it,
 - a test on Windows by the maintainer with the real `bw`, the same exercise on Windows, and either a Windows archive or the decision to ship `v0.1.0` without one,
-- an offline read test of a generation on a second system, with `bw-takeout verify` and with the [recovery](../user/recovery.md) steps,
+- an offline read of a generation, covered by `TestRecoveryWithStandardTools`, which decrypts a current archive with the real `age` and `tar` in CI, and by the [macOS exercise of 15 November 2026](testing.md#offline-exercise-of-15-november-2026), which followed the [recovery](../user/recovery.md) steps and `bw-takeout verify` on a second operating system; the recovery steps on Windows were not exercised, and `bw-takeout verify` is the way there,
 - the `bw` version the release was tested with recorded in the [list of tested versions](integrations.md#tested-bw-versions), and the known limitations up to date,
-- each proposed ADR either accepted or named as open in the release notes,
+- each proposed ADR either accepted or named as open in the release notes, see [the status](#status-of-the-criteria),
 - a change that states the freeze of format version 1 in ADR 0005 and in the specs.
 
 ### Status of the Criteria
@@ -36,9 +36,11 @@ As of 19 December 2026, after the [Cloud and Windows exercise](testing.md#cloud-
 
 - **Done:** the backup run against Bitwarden Cloud with a candidate, and the test on Windows with the real `bw`. Both ran in one exercise, with `bw` 2026.11.2 installed with Chocolatey.
 - **Done, the version of `bw` (19 December 2026):** the change `bw-version-2026-11-2` checked 2026.11.2 against its release source ([code notes of 19 December 2026](../research/bw-cli-code-notes-2026-12-19.md)), took `items[].login.httpAuthenticationEnabled` into the known keys, so the `export_key_unknown` warning of the exercise no longer appears, made passkeys on P-384 a known form, moved the pin of the dev container to 2026.11.2 and recorded the version in the [list of tested versions](integrations.md#tested-bw-versions). `vaultwarden.yml` passed on Linux amd64 on the branch of the change ([CI run](testing.md#vaultwarden-ci-run-of-19-december-2026-bw-version-2026-11-2)).
-- **Open, the documents:** [limitations](../user/limitations.md) and the [installation page](../user/installation.md) still call the real `bw` on Windows and Bitwarden Cloud untested, and the known limitations must be up to date for `v0.1.0`. Nine of twelve ADRs are still proposed. The change that states the freeze of format version 1 is not written.
+- **Done, the documents (19 December 2026):** [limitations](../user/limitations.md), the [installation page](../user/installation.md) and the README now state what the exercise showed on Windows and Bitwarden Cloud, including what Ctrl-C does there and that the logout hit its limit of 10 seconds.
+- **Done, the ADRs (19 December 2026):** the maintainer accepted the ADRs 0002, 0004, 0006, 0007, 0011 and 0012. Three stay proposed and go into the release notes as open unless something changes first: ADR 0003 (age), until archives can be encrypted to hybrid post-quantum recipients, which `filippo.io/age` v1.4.0 supports and this project does not yet accept; ADR 0005 (archive format), which is accepted with the change that states the freeze; and ADR 0008 (organizations), tested on Vaultwarden only.
+- **Open, the freeze:** the change that states the freeze of format version 1 in ADR 0005 and in the specs is not written.
 - **Open, the Windows archive:** to be decided. It would come in `rc.2`. Checking it needs no Cloud login: download, checksum, attestation and `bw-takeout.exe --version`.
-- **Proposal, not decided:** the offline read test on a second system is covered by `TestRecoveryWithStandardTools`, which decrypts a current archive with the real `age` and `tar` in CI, and by the [macOS exercise of 15 November 2026](testing.md#offline-exercise-of-15-november-2026). The criterion could say so and name Windows recovery as not exercised, with `verify` as the way there.
+- **Done, the offline read (decided 19 December 2026):** the criterion now names `TestRecoveryWithStandardTools` and the macOS exercise as its evidence and Windows recovery as not exercised. No further manual test is planned for it.
 - **Not needed for `v0.1.0`:** further manual runs against the Cloud. Untested cases such as the EU region, an account without two-step login, organizations on the Cloud and a lapsed premium stay named in the limitations.
 
 ## Deferred

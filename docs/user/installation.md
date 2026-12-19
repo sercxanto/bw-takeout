@@ -12,7 +12,7 @@ bw-takeout is one executable. It needs the official Bitwarden CLI `bw` on the sy
 | Linux on amd64 | `bw-takeout_0.1.0-rc.1_linux_amd64.tar.gz` | automated tests against Vaultwarden, a manual run against Bitwarden Cloud (US) |
 | Linux on arm64 | `bw-takeout_0.1.0-rc.1_linux_arm64.tar.gz` | automated tests and a manual backup exercise against Vaultwarden |
 | macOS on Apple silicon (arm64) | `bw-takeout_0.1.0-rc.1_darwin_arm64.tar.gz` | automated tests and a manual backup exercise against Vaultwarden |
-| Windows | none | automated tests with a stand-in for `bw` only; a Windows archive may follow in `rc.2` after the maintainer's own test |
+| Windows | none | automated tests with a stand-in for `bw`, and a manual exercise with the real `bw` 2026.11.2 against Bitwarden Cloud (US) with a build from source; a Windows archive may follow in `rc.2` |
 
 The tests and their evidence are listed in [testing](../development/testing.md). Each archive holds the executable `bw-takeout`, the [license](../../LICENSE) and the [notices of third-party code](../../THIRD_PARTY_NOTICES.md). There is no archive for Intel Macs; `go install` below builds one.
 
@@ -80,7 +80,7 @@ go install github.com/sercxanto/bw-takeout/cmd/bw-takeout@v0.1.0-rc.1
 bw-takeout --version
 ```
 
-The program lands in `$(go env GOPATH)/bin`, or in `GOBIN` when it is set. Its version line names `v0.1.0-rc.1` and `commit unknown`, because a build from the module cache records no commit. This is also the way on Windows until a Windows archive exists, untested there so far.
+The program lands in `$(go env GOPATH)/bin`, or in `GOBIN` when it is set. Its version line names `v0.1.0-rc.1` and `commit unknown`, because a build from the module cache records no commit. This is also the way on Windows until a Windows archive exists. The exercise of 19 December 2026 ran a build made this way (cross-built from the tag) with the real `bw` against Bitwarden Cloud, see the [limitations](limitations.md#interrupting-a-backup) for what Ctrl-C does there ([exercise](../development/testing.md#cloud-and-windows-exercise-of-19-december-2026)).
 
 ## Checking the Version
 

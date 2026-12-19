@@ -2,6 +2,8 @@
 
 Status: proposed
 
+Maintainer decision of 19 December 2026: this ADR is accepted together with the change that states the freeze of format version 1 for `v0.1.0`, see the [criteria](../development/releases.md#criteria-for-v010). Until then it stays proposed.
+
 ## Context
 
 A backup must be readable years later, offline, with a separately stored key and without this project's software ([requirements](../product/requirements.md)). Each backup gets a new target. Older backups are never overwritten, even with concurrent runs, and an aborted run must not leave a result that looks successful. Plaintext may exist only in process memory and inside the encryption stream ([architecture](../development/architecture.md)). Backup targets include external drives with FAT or exFAT file systems. Users and scripts will rely on the names a generation gets, and every generation written must stay readable by later versions. Changing these choices later is therefore expensive.

@@ -2,6 +2,8 @@
 
 Status: proposed
 
+Maintainer decision of 19 December 2026: this ADR stays proposed and the release notes of `v0.1.0` name it as open, because organization backups were tested only against Vaultwarden 1.37.4 and not against Bitwarden Cloud.
+
 ## Context
 
 A backup covered the personal vault only. Items of organizations ended up in `documents/items.json`, as `bw list items` wrote them, but without attachments, without a second document to check them against and without any check. For an owner or admin, the vault that matters is often the organization's.
