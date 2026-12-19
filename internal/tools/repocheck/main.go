@@ -35,9 +35,13 @@ import (
 )
 
 // The patterns are built from pieces, so that the search does not find this
-// file. They are the patterns that checks.yml used before it called this tool.
+// file. They are the patterns that checks.yml used before it called this tool,
+// and the fixed first bytes of a P-384 and a P-521 key in PKCS#8, which the
+// fixtures generate since the change bw-version-2026-11-2.
 var keyPatterns = "BEGIN [A-Z ]*PRIVATE" + " KEY" +
 	"|MIGHAgEAMBMGByqGSM" + "49" +
+	"|MIG2AgEAMBAGByqGSM" + "49AgEGBSuBBAAiBIGe" +
+	"|MIHuAgEAMBAGByqGSM" + "49AgEGBSuBBAAjBIHW" +
 	"|MC4CAQAwBQYDK2" + "Vw" +
 	"|AGE-SECRET-" + "KEY-1"
 

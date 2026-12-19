@@ -6,6 +6,11 @@ Each change that users can see adds its line under `Unreleased`, below one of th
 
 ## [Unreleased]
 
+### Fixed
+
+- With `bw` 2026.11.2 a backup no longer shows the warning `export_key_unknown` for `items[].login.httpAuthenticationEnabled`.
+- Passkeys with a P-384 key, which Bitwarden apps of version 2026.11.2 can create when Bitwarden has turned this on and a site allows it, are checked like P-256 passkeys and no longer make a backup `unverified`.
+
 ## [0.1.0-rc.1] - 2026-12-11
 
 The first release candidate, for testing. Its archive format may still change, and a later version may not open its backups: keep your vault in Bitwarden and do not use bw-takeout as your only backup. See [pre-releases](https://github.com/sercxanto/bw-takeout/blob/v0.1.0-rc.1/docs/user/limitations.md#pre-releases).

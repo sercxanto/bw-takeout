@@ -41,16 +41,19 @@ func (s shape) arrayOf(key string, of shape) shape {
 
 // The known keys of each place (design D4 of the change bw-version-2026-11).
 // Each set is the union of the keys that the export model classes and the
-// document types write in bw 2026.10.1 and 2026.11.1, which are equal
-// (docs/research/bw-cli-code-notes-2026-11-24.md, "Export keys"). The item
-// set is one set for both forms, so that a legacy item with key and a blob
-// item with data pass alike.
+// document types write in bw 2026.10.1, 2026.11.1 and 2026.11.2. The first
+// two are equal (docs/research/bw-cli-code-notes-2026-11-24.md, "Export
+// keys"), and 2026.11.2 adds login.httpAuthenticationEnabled, a boolean that
+// no rule judges (docs/research/bw-cli-code-notes-2026-12-19.md, "Export
+// keys"; design D3 of the change bw-version-2026-11-2). The item set is one
+// set for both forms, so that a legacy item with key and a blob item with
+// data pass alike.
 var (
 	passkeyKeys = known("credentialId", "keyType", "keyAlgorithm", "keyCurve", "keyValue",
 		"rpId", "userHandle", "userName", "counter", "rpName", "userDisplayName",
 		"discoverable", "creationDate")
 	uriKeys   = known("uri", "uriChecksum", "match")
-	loginKeys = known("username", "password", "totp").
+	loginKeys = known("username", "password", "totp", "httpAuthenticationEnabled").
 			arrayOf("uris", uriKeys).
 			arrayOf("fido2Credentials", passkeyKeys)
 	fieldKeys   = known("name", "value", "type", "linkedId")

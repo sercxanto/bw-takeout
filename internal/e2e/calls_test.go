@@ -123,8 +123,8 @@ func TestTwoAccountsInOneCall(t *testing.T) {
 			t.Errorf("%s: verify does not name its address: %v\n%s", c.name, err, redactAddress(string(out), c.a.Email))
 		}
 		got := readGeneration(t, gen, r.Identity)
-		if len(got.attachments) != len(c.inv.Attachments) || len(got.passkeys) != 1 {
-			t.Errorf("%s: %d attachments and %d passkeys, want %d and 1", c.name, len(got.attachments), len(got.passkeys), len(c.inv.Attachments))
+		if len(got.attachments) != len(c.inv.Attachments) || !sameIDs(got.passkeys, c.inv.credentialIDs()) {
+			t.Errorf("%s: %d attachments and %d passkeys, want %d and %d", c.name, len(got.attachments), len(got.passkeys), len(c.inv.Attachments), len(c.inv.credentialIDs()))
 		}
 		// One device entry per account: the call added one to each, also
 		// to the account that reused the profile of the first.

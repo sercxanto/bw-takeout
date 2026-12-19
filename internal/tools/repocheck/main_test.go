@@ -2,6 +2,11 @@ package main
 
 import (
 	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/base64"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -63,6 +68,32 @@ func TestKeysFindsKeyMaterial(t *testing.T) {
 	code, out, _ := runTool(dir, "keys")
 	if code != 1 || !strings.Contains(out, "notes.txt") || !strings.Contains(out, "Key material found in the repository.") {
 		t.Errorf("got exit %d with output %q, want 1 naming notes.txt and the message", code, out)
+	}
+}
+
+// A P-384 or P-521 key in PKCS#8, base64url-encoded as bw stores a passkey
+// key, is found in an untracked file (design D5 of the change
+// bw-version-2026-11-2; P-521 from its review of 19 December 2026). The keys
+// are generated here, so this file holds no key material.
+func TestKeysFindsP384Key(t *testing.T) { wantKeyFound(t, elliptic.P384()) }
+
+func TestKeysFindsP521Key(t *testing.T) { wantKeyFound(t, elliptic.P521()) }
+
+func wantKeyFound(t *testing.T, curve elliptic.Curve) {
+	t.Helper()
+	k, err := ecdsa.GenerateKey(curve, rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.MarshalPKCS8PrivateKey(k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := gitRepo(t)
+	writeFile(t, dir, "passkey.json", `{"keyValue": "`+base64.RawURLEncoding.EncodeToString(der)+`"}`+"\n")
+	code, out, _ := runTool(dir, "keys")
+	if code != 1 || !strings.Contains(out, "passkey.json") {
+		t.Errorf("%s key: got exit %d with output %q, want 1 naming passkey.json", curve.Params().Name, code, out)
 	}
 }
 

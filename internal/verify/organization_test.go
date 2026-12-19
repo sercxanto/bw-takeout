@@ -50,6 +50,7 @@ func TestOrganizationVariants(t *testing.T) {
 		{ct.OrgDecryptionErrorLines, verify.Unverified, []verify.Reason{verify.DocumentDecryptionErrors}},
 		{ct.OrgAttachmentDownloadMissing, verify.Failed, []verify.Reason{verify.AttachmentDownloadMissing}},
 		{ct.OrgNotChosenItems, verify.Verified, nil},
+		{ct.OrgP384Passkey, verify.Verified, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := run(t, variant(t, tc.name), false)
@@ -80,8 +81,8 @@ func TestOrganizationVariants(t *testing.T) {
 	for _, v := range ct.OrganizationVariants() {
 		all = append(all, v.Name)
 	}
-	if len(all) != 14 {
-		t.Errorf("%d organization variants, the table above covers 14", len(all))
+	if len(all) != 15 {
+		t.Errorf("%d organization variants, the table above covers 15", len(all))
 	}
 }
 

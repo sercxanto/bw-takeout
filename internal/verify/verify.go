@@ -341,12 +341,22 @@ func (v *verifier) formats(p *exportPair) {
 	}
 }
 
-// The passkey form the verification knows (design D6).
+// The passkey forms the verification knows (design D6 of the change
+// capture-verification, design D4 of the change bw-version-2026-11-2): the
+// key type public-key with the algorithm ECDSA on one of the curves of
+// knownKeyCurves. bw 2026.11.2 creates passkeys on P-256 and P-384
+// (docs/research/bw-cli-code-notes-2026-12-19.md, "Passkeys").
 const (
 	knownKeyType      = "public-key"
 	knownKeyAlgorithm = "ECDSA"
-	knownKeyCurve     = "P-256"
 )
+
+// knownKeyCurves maps each known curve name to its Go curve. Any other
+// curve, such as P-521, is a form the verification does not know.
+var knownKeyCurves = map[string]elliptic.Curve{
+	"P-256": elliptic.P256(),
+	"P-384": elliptic.P384(),
+}
 
 // passkeys checks the structure of every passkey in the plaintext export
 // (design D6).
@@ -396,11 +406,12 @@ func (v *verifier) passkey(org, itemID string, position int, p capture.Passkey) 
 	if p.KeyType == "" || p.KeyAlgorithm == "" || p.KeyCurve == "" {
 		return
 	}
-	if p.KeyType != knownKeyType || p.KeyAlgorithm != knownKeyAlgorithm || p.KeyCurve != knownKeyCurve {
+	curve, knownCurve := knownKeyCurves[p.KeyCurve]
+	if p.KeyType != knownKeyType || p.KeyAlgorithm != knownKeyAlgorithm || !knownCurve {
 		v.add(Finding{Severity: SeverityUnverified, Reason: PasskeyKeyFormUnknown, OrganizationID: org, ItemID: itemID, Passkey: intp(position)})
 		return
 	}
-	if p.KeyValue != "" && !isP256Key(p.KeyValue) {
+	if p.KeyValue != "" && !isECDSAKeyOn(p.KeyValue, curve) {
 		failed(PasskeyKeyInvalid, "keyValue")
 	}
 }
@@ -415,10 +426,11 @@ func decodeKeyValue(keyValue string) ([]byte, error) {
 	return base64.RawURLEncoding.DecodeString(keyValue)
 }
 
-// isP256Key reports whether a key value decodes as base64url and parses as
-// a PKCS#8 P-256 private key. The parsed key is dropped at once and never
-// used.
-func isP256Key(keyValue string) bool {
+// isECDSAKeyOn reports whether a key value decodes as base64url and parses
+// as a PKCS#8 ECDSA private key on the given curve, the curve the passkey
+// declares. A valid key on another curve does not count. The parsed key is
+// dropped at once and never used.
+func isECDSAKeyOn(keyValue string, curve elliptic.Curve) bool {
 	der, err := decodeKeyValue(keyValue)
 	if err != nil {
 		return false
@@ -428,7 +440,7 @@ func isP256Key(keyValue string) bool {
 		return false
 	}
 	key, ok := parsed.(*ecdsa.PrivateKey)
-	return ok && key.Curve == elliptic.P256()
+	return ok && key.Curve == curve
 }
 
 // coverage compares the personal items of both item lists with the

@@ -3,8 +3,10 @@ package capturetest
 import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"sort"
 	"strings"
@@ -47,8 +49,8 @@ func TestVariantsDifferOnlyInTheIntendedPlace(t *testing.T) {
 
 // The variants cover every failure case that task 2.3 of the change
 // capture-verification, design D7 of the change archived-item-list, design
-// D9 of the change capture-collection and design D13 of the change
-// organization-export name.
+// D9 of the change capture-collection, design D13 of the change
+// organization-export and design D5 of the change bw-version-2026-11-2 name.
 func TestVariantsCoverTheNamedCases(t *testing.T) {
 	want := []string{
 		MissingItem, DuplicateID, OnePasskeyMissing, AllPasskeysDropped,
@@ -66,6 +68,9 @@ func TestVariantsCoverTheNamedCases(t *testing.T) {
 		OrgExportedItemNotListed, OrgBlobLoginItem, OrgEmptyPasskeyKey,
 		OrgPasswordProtectedExport, OrgDocumentAbsent, OrgDecryptionErrorLines,
 		OrgAttachmentDownloadMissing, OrgNotChosenItems,
+		// Design D5 of the change bw-version-2026-11-2.
+		ValidP384Passkey, P384UnparsableKey, P256DeclaredWithP384Key,
+		P384DeclaredWithP256Key, P521Passkey, OrgP384Passkey,
 	}
 	seen := map[string]bool{}
 	for _, v := range append(Variants(), OrganizationVariants()...) {
@@ -175,6 +180,67 @@ func TestVariantContent(t *testing.T) {
 		}
 		if _, ok := key.(ed25519.PrivateKey); !ok {
 			t.Errorf("key is %T, want an Ed25519 key", key)
+		}
+	})
+
+	// The variants of design D5 of the change bw-version-2026-11-2: the
+	// declared curve, and the curve of the key value.
+	curveOf := func(t *testing.T, p map[string]any) string {
+		t.Helper()
+		key, err := parse(p)
+		if err != nil {
+			t.Fatalf("key value does not parse: %v", err)
+		}
+		ec, ok := key.(*ecdsa.PrivateKey)
+		if !ok {
+			t.Fatalf("key is %T, want an ECDSA key", key)
+		}
+		return ec.Curve.Params().Name
+	}
+	for _, c := range []struct{ name, declared, keyCurve string }{
+		{ValidP384Passkey, "P-384", "P-384"},
+		{P256DeclaredWithP384Key, "P-256", "P-384"},
+		{P384DeclaredWithP256Key, "P-384", "P-256"},
+		{P521Passkey, "P-521", "P-521"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := secondPasskey(build(c.name))
+			if p["keyAlgorithm"] != "ECDSA" || p["keyCurve"] != c.declared {
+				t.Errorf("passkey declares %v on %v, want ECDSA on %s", p["keyAlgorithm"], p["keyCurve"], c.declared)
+			}
+			if got := curveOf(t, p); got != c.keyCurve {
+				t.Errorf("key lies on %s, want %s", got, c.keyCurve)
+			}
+		})
+	}
+
+	t.Run(P384UnparsableKey, func(t *testing.T) {
+		p := secondPasskey(build(P384UnparsableKey))
+		if p["keyAlgorithm"] != "ECDSA" || p["keyCurve"] != "P-384" {
+			t.Error("passkey does not declare P-384")
+		}
+		if _, err := parse(p); err == nil {
+			t.Error("key value parses as PKCS#8")
+		}
+	})
+
+	t.Run(ValidP384Passkey+"/reference", func(t *testing.T) {
+		f := build(ValidP384Passkey)
+		p := secondPasskey(f)
+		der, _ := base64.RawURLEncoding.DecodeString(p["keyValue"].(string))
+		sum := sha256.Sum256(der)
+		if got := f.Reference.Items[0].Passkeys[1].KeySHA256; got != hex.EncodeToString(sum[:]) {
+			t.Error("reference does not hold the fingerprint of the P-384 key")
+		}
+	})
+
+	t.Run(OrgP384Passkey, func(t *testing.T) {
+		f := build(OrgP384Passkey)
+		for _, items := range [][]any{f.Organization(t, ChosenOrganization).PlaintextItems(), f.ItemList} {
+			p := passkeysOf(t, items, ItemOrgLogin)[0]
+			if p["keyCurve"] != "P-384" || curveOf(t, p) != "P-384" {
+				t.Errorf("organization passkey declares %v, want a P-384 key on P-384", p["keyCurve"])
+			}
 		}
 	})
 

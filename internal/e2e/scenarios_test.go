@@ -135,8 +135,8 @@ func wantVerifiedBackup(t *testing.T, s *vaultServer, a *account, inv *inventory
 	if !archived {
 		t.Error("the attachment of the archived item is not in the generation")
 	}
-	if len(got.passkeys) != 1 || got.passkeys[0] != inv.CredentialID {
-		t.Errorf("the plaintext export holds %d passkeys, want the seeded one", len(got.passkeys))
+	if !sameIDs(got.passkeys, inv.credentialIDs()) {
+		t.Errorf("the plaintext export holds %d passkeys, want the %d seeded ones", len(got.passkeys), len(inv.credentialIDs()))
 	}
 	r.wantNoUnknownExportKeys(t)
 	r.wantKeptProfile(t, s)
@@ -144,8 +144,8 @@ func wantVerifiedBackup(t *testing.T, s *vaultServer, a *account, inv *inventory
 }
 
 // TestTamperedPasskeyFails is the tampered scenario of design D8: the
-// keyValue of the passkey is replaced on the server with a well-formed
-// ciphertext under a foreign key.
+// keyValue of the P-256 passkey is replaced on the server with a
+// well-formed ciphertext under a foreign key. The P-384 login stays intact.
 func TestTamperedPasskeyFails(t *testing.T) {
 	s, a, inv := seededServer(t)
 	api, err := a.login(s.Client, s.URL)
