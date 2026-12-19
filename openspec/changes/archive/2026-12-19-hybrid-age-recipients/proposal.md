@@ -2,7 +2,7 @@
 
 ## Why
 
-Every archive is encrypted to native age X25519 recipients only. That scheme can be broken by a large quantum computer, and an attacker can copy an archive today and open it years later. The archives hold passkey private keys and the whole plaintext vault, and a backup is meant to be kept for years, often on media the user does not control. [ADR 0003](../../../docs/decisions/0003-age.md) names this as an open point and stays proposed until it is dealt with. The maintainer decided on 19 December 2026 to add hybrid post-quantum recipients before `v0.1.0`, so that the ADR can be accepted and the release does not freeze a format that only offers the weaker choice.
+Every archive is encrypted to native age X25519 recipients only. That scheme can be broken by a large quantum computer, and an attacker can copy an archive today and open it years later. The archives hold passkey private keys and the whole plaintext vault, and a backup is meant to be kept for years, often on media the user does not control. [ADR 0003](../../../../docs/decisions/0003-age.md) names this as an open point and stays proposed until it is dealt with. The maintainer decided on 19 December 2026 to add hybrid post-quantum recipients before `v0.1.0`, so that the ADR can be accepted and the release does not freeze a format that only offers the weaker choice.
 
 `filippo.io/age` v1.3.2, which the project already pins, has hybrid recipients (`ParseHybridRecipient`, `ParseHybridIdentity`), and the age command 1.3.2 creates the keys (`age-keygen -pq`), writes the archives and reads them. Checked on 19 December 2026 in the dev container. No library or tool update is needed. Only this project's own parsing refuses them.
 
@@ -30,7 +30,7 @@ None.
 
 ## Impact
 
-**Product requirements addressed** ([requirements](../../../docs/product/requirements.md)): a backup that stays readable and confidential for years, offline and with a separately stored key. The loss of one key stays covered by several recipients of one kind.
+**Product requirements addressed** ([requirements](../../../../docs/product/requirements.md)): a backup that stays readable and confidential for years, offline and with a separately stored key. The loss of one key stays covered by several recipients of one kind.
 
 **Code:**
 
@@ -42,7 +42,7 @@ None.
 
 **Documentation to update:** `docs/user/usage.md` (recipients file), `docs/user/recovery.md` (keys, the age version), `docs/user/security.md` (key separation), `docs/user/limitations.md` if it names the scheme, `docs/development/testing.md` (coverage rows and the record of the run), `docs/development/architecture.md` if it says X25519 only, `docs/development/releases.md` (the open ADR point and its status), and `CHANGELOG.md` under `Unreleased`.
 
-**Existing ADRs:** [0003 age](../../../docs/decisions/0003-age.md), proposed: the recipient model and the open point on hybrid recipients. [0005 archive format](../../../docs/decisions/0005-archive-format.md), proposed: not changed, the format stays the same. No new ADR: the choice is within ADR 0003, and nothing here is hard to reverse, because a later release can accept more recipient forms and archives written with either form stay readable.
+**Existing ADRs:** [0003 age](../../../../docs/decisions/0003-age.md), proposed: the recipient model and the open point on hybrid recipients. [0005 archive format](../../../../docs/decisions/0005-archive-format.md), proposed: not changed, the format stays the same. No new ADR: the choice is within ADR 0003, and nothing here is hard to reverse, because a later release can accept more recipient forms and archives written with either form stay readable.
 
 **Open evidence:**
 
