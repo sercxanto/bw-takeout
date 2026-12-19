@@ -2,12 +2,12 @@
 
 ## Why
 
-`bw` 2026.11.2 was released on 10 December 2026 (npm on 11 December), and it is the version that Chocolatey installed for the [Cloud and Windows exercise of 19 December 2026](../../../docs/development/testing.md#cloud-and-windows-exercise-of-19-december-2026). It has not been checked against its source ([ADR 0007](../../../docs/decisions/0007-bw-versions.md)) and is not in the [list of tested versions](../../../docs/development/integrations.md#tested-bw-versions). The exercise showed one `export_key_unknown` warning in every run, for `items[].login.httpAuthenticationEnabled` in the encrypted export. The [status of the release criteria](../../../docs/development/releases.md#status-of-the-criteria) names this as open for `v0.1.0`.
+`bw` 2026.11.2 was released on 10 December 2026 (npm on 11 December), and it is the version that Chocolatey installed for the [Cloud and Windows exercise of 19 December 2026](../../../../docs/development/testing.md#cloud-and-windows-exercise-of-19-december-2026). It has not been checked against its source ([ADR 0007](../../../../docs/decisions/0007-bw-versions.md)) and is not in the [list of tested versions](../../../../docs/development/integrations.md#tested-bw-versions). The exercise showed one `export_key_unknown` warning in every run, for `items[].login.httpAuthenticationEnabled` in the encrypted export. The [status of the release criteria](../../../../docs/development/releases.md#status-of-the-criteria) names this as open for `v0.1.0`.
 
 A first reading during explore (19 December 2026) found the cause and a second effect:
 
-- PM-45265 (bitwarden/clients #24508) adds `httpAuthenticationEnabled` to `LoginExport`. It is the only change in `libs/common/src/models/export/` between `cli-v2026.11.1` and `cli-v2026.11.2`. The key came with `bw`, not with the server: the login domain model already held it in 2026.11.1 ([code notes of 24 November 2026](../../../docs/research/bw-cli-code-notes-2026-11-24.md)).
-- PM-48348 adds P-384 passkeys. `Fido2CredentialView.keyCurve` is now `"P-256" | "P-384"`, and `preferredAlgorithm` in the new `fido2-algorithms.ts` prefers ES384 (P-384) whenever a site allows it. The verification knows only P-256, so every such passkey makes a backup `unverified` with `passkey_key_form_unknown`. Clients of this generation create such passkeys when the server flag `p384-passkeys` is on (default off; found while applying the change, see the [code notes of 19 December 2026](../../../docs/research/bw-cli-code-notes-2026-12-19.md#passkeys)), and every client of this generation signs with a stored P-384 passkey, whatever the flag says.
+- PM-45265 (bitwarden/clients #24508) adds `httpAuthenticationEnabled` to `LoginExport`. It is the only change in `libs/common/src/models/export/` between `cli-v2026.11.1` and `cli-v2026.11.2`. The key came with `bw`, not with the server: the login domain model already held it in 2026.11.1 ([code notes of 24 November 2026](../../../../docs/research/bw-cli-code-notes-2026-11-24.md)).
+- PM-48348 adds P-384 passkeys. `Fido2CredentialView.keyCurve` is now `"P-256" | "P-384"`, and `preferredAlgorithm` in the new `fido2-algorithms.ts` prefers ES384 (P-384) whenever a site allows it. The verification knows only P-256, so every such passkey makes a backup `unverified` with `passkey_key_form_unknown`. Clients of this generation create such passkeys when the server flag `p384-passkeys` is on (default off; found while applying the change, see the [code notes of 19 December 2026](../../../../docs/research/bw-cli-code-notes-2026-12-19.md#passkeys)), and every client of this generation signs with a stored P-384 passkey, whatever the flag says.
 
 The release diff is much larger than the one from 2026.11.0 to 2026.11.1. It touches login, logout, `list`, `get`, `export`, the cipher service, the sync services and the policy for restricted items, so the assumptions the client makes about `bw` need the same check as in the change bw-version-2026-11.
 
@@ -37,7 +37,7 @@ None.
 
 ## Impact
 
-**Product requirements addressed** ([requirements](../../../docs/product/requirements.md)): "Personal vault data, passkeys including key material, and attachments belong in the archive", and "Export scope, errors and areas that cannot be verified must stay visible." A warning that every user of `bw` 2026.11.2 sees on every run, and an `unverified` verdict for an ordinary new passkey, both weaken that signal.
+**Product requirements addressed** ([requirements](../../../../docs/product/requirements.md)): "Personal vault data, passkeys including key material, and attachments belong in the archive", and "Export scope, errors and areas that cannot be verified must stay visible." A warning that every user of `bw` 2026.11.2 sees on every run, and an `unverified` verdict for an ordinary new passkey, both weaken that signal.
 
 **Requirements touched without a delta:**
 
@@ -68,10 +68,10 @@ None.
 
 **Existing ADRs:**
 
-- [0001 Official bw CLI](../../../docs/decisions/0001-official-cli.md), accepted: unchanged.
-- [0004 Completeness verdict](../../../docs/decisions/0004-completeness-verdict.md), proposed: unchanged. P-384 passkeys are judged by the same rules as P-256 passkeys.
-- [0006 Secret boundary](../../../docs/decisions/0006-secret-boundary.md), proposed: unchanged. No new text reaches a result.
-- [0007 Handling of bw versions](../../../docs/decisions/0007-bw-versions.md), proposed: unchanged. This change is the case it describes: a release of this project adds a new key to the known set.
+- [0001 Official bw CLI](../../../../docs/decisions/0001-official-cli.md), accepted: unchanged.
+- [0004 Completeness verdict](../../../../docs/decisions/0004-completeness-verdict.md), proposed: unchanged. P-384 passkeys are judged by the same rules as P-256 passkeys.
+- [0006 Secret boundary](../../../../docs/decisions/0006-secret-boundary.md), proposed: unchanged. No new text reaches a result.
+- [0007 Handling of bw versions](../../../../docs/decisions/0007-bw-versions.md), proposed: unchanged. This change is the case it describes: a release of this project adds a new key to the known set.
 - 0002, 0003, 0005 and 0008 to 0012 are not touched.
 
 **Open evidence:**
