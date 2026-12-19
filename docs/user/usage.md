@@ -18,7 +18,7 @@ The flags come before the account names: a flag after a name is a usage error. T
 
 You type the master password and the two-step code at the terminal, where `bw` prompts for them. The configuration file gives the login address, so `bw` does not ask for it. An account with more than one two-step method is first asked to choose one, and a login that the server treats as a new device can be asked for a code sent by email, see [limitations](limitations.md#using-bw). Standard input and standard error must be a terminal. Standard output can be redirected to a file.
 
-Before it starts `bw`, a run first limits crash dumps: on Linux and macOS it sets the core file size limit of its process to zero, which every `bw` process inherits, and on Linux it also marks its own process as not dumpable, see [security](security.md#swap-hibernation-and-core-dumps). On Linux and macOS a run whose limit or mark cannot be set ends here with `Failed:      checks:` and the part that failed, and exit status 1. On Windows crash dumps are not limited, and the run continues. Then the run checks that the target is an existing directory, that the recipients file holds at least one recipient, that `bw` can be found and is a regular file, and that a given CA file can be read. On Windows it also refuses a server or email address that holds one of `&`, `|`, `<`, `>`, `^`, `"` or `%` unless `bw` is an `.exe` file, see [limitations](limitations.md#using-bw). A mistake then costs no login and no two-step code.
+Before it starts `bw`, a run first limits crash dumps: on Linux and macOS it sets the core file size limit of its process to zero, which every `bw` process inherits, and on Linux it also marks its own process as not dumpable, see [security](security.md#swap-hibernation-and-core-dumps). On Linux and macOS a run whose limit or mark cannot be set ends here with `Failed:      checks:` and the part that failed, and exit status 1. On Windows crash dumps are not limited, and the run continues. Then the run checks that the target is an existing directory, that the recipients file holds at least one recipient, all of one kind, that `bw` can be found and is a regular file, and that a given CA file can be read. On Windows it also refuses a server or email address that holds one of `&`, `|`, `<`, `>`, `^`, `"` or `%` unless `bw` is an `.exe` file, see [limitations](limitations.md#using-bw). A mistake then costs no login and no two-step code.
 
 ### Several Accounts in One Call
 
@@ -117,7 +117,14 @@ Each export is recorded as an event in the organization's event log, visible to 
 
 ### Recipients File
 
-The recipients file holds one native age X25519 recipient per line, in the form `age1...`. Empty lines and lines starting with `#` are skipped. A line that is neither is refused with its line number, never its content. The file holds public keys only. Keep the matching identities away from the backing-up system, see [security](security.md).
+The recipients file holds one age recipient per line, in one of two forms:
+
+- a native age X25519 recipient, in the form `age1...`, as `age-keygen` makes it;
+- a hybrid post-quantum recipient, in the form `age1pq1...`, as `age-keygen -pq` makes it. It protects an archive copied today against a future quantum computer, see [security](security.md#key-separation). Reading such an archive needs age 1.3.0 or later.
+
+A file holds one kind. A file with both kinds is refused before `bw` starts, with the line numbers of the first recipient of each kind, because a native recipient next to a hybrid one would let an attacker who breaks X25519 open the archive. To encrypt to two keys with post-quantum protection, make two hybrid key pairs.
+
+Empty lines and lines starting with `#` are skipped. A line that is neither is refused with its line number, never its content. The file holds public keys only. Keep the matching identities away from the backing-up system, see [security](security.md).
 
 ```text
 # Backup key at home
@@ -126,7 +133,18 @@ age1<public key of your first identity>
 age1<public key of your second identity>
 ```
 
-Replace both placeholder lines with your own recipients: `age-keygen -y <identity-file>` prints the recipient of an identity. The placeholders do not parse, so a copied example is refused instead of encrypting to a key you do not hold. Check the number of recipients in the report.
+Replace both placeholder lines with your own recipients: `age-keygen -y <identity-file>` prints the recipient of an identity. The placeholders do not parse, so a copied example is refused instead of encrypting to a key you do not hold. Check the number of recipients in the report. The report does not show the kind; the first characters of each line do.
+
+A hybrid recipient is about 2,000 characters long. Do not copy it by hand; let `age-keygen` write it into the file. To make a hybrid key pair and a new recipients file that holds its recipient:
+
+```sh
+age-keygen -pq -o <identity-file>
+age-keygen -y <identity-file> > <recipients-file>
+```
+
+For a second hybrid key pair, run the same commands with another identity file and `>>` in place of `>`, which adds its recipient to the file. If your recipients file holds native recipients, the hybrid ones replace the native recipients: write a new file as above, do not add to the old one, and keep the old identities for the generations written to them.
+
+Do this on a system other than the backing-up one when you can, and keep `<identity-file>` there, see [recovery](recovery.md).
 
 Each identity alone opens the archive.
 

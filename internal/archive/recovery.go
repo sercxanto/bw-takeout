@@ -77,7 +77,8 @@ OPENING THE ARCHIVE
 
 The archive file vault.tar.age is a tar file encrypted with age
 (https://age-encryption.org). You need the age identity (secret key) that
-belongs to one of the recipient keys the backup was encrypted to.
+belongs to one of the recipient keys the backup was encrypted to. An
+identity made with age-keygen -pq needs age 1.3.0 or later.
 
 To check the archive without writing any plaintext:
 

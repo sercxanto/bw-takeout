@@ -43,7 +43,8 @@ var keyPatterns = "BEGIN [A-Z ]*PRIVATE" + " KEY" +
 	"|MIG2AgEAMBAGByqGSM" + "49AgEGBSuBBAAiBIGe" +
 	"|MIHuAgEAMBAGByqGSM" + "49AgEGBSuBBAAjBIHW" +
 	"|MC4CAQAwBQYDK2" + "Vw" +
-	"|AGE-SECRET-" + "KEY-1"
+	"|AGE-SECRET-" + "KEY-1" +
+	"|AGE-SECRET-" + "KEY-PQ-1"
 
 // The test strategy page names the patterns on purpose.
 var excluded = []string{":!docs/development/testing.md"}

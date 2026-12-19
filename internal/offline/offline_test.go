@@ -162,3 +162,40 @@ func TestVerifyNamesTheTool(t *testing.T) {
 		})
 	}
 }
+
+// Scenarios "Archive written to a hybrid recipient" and "Line that is no
+// identity" of offline-verification (change hybrid-age-recipients).
+func TestHybridIdentityFile(t *testing.T) {
+	f, v := fixtureFor(t, verify.Verified)
+	id := archivetest.NewHybridKey(t)
+	pub, err := (&publish.Publisher{}).Publish(t.TempDir(), func(w io.Writer, _ time.Time) ([]byte, error) {
+		return archivetest.WriteTo(t, w, f, v, id.Recipient().String()), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(content string) string {
+		path := filepath.Join(t.TempDir(), "identity.txt")
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	t.Run("hybrid identity", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		if code := verifyGeneration(write(id.String()+"\n"), pub.Path, &stdout, &stderr); code != ExitVerified {
+			t.Fatalf("exit %d\n%s%s", code, stdout.String(), stderr.String())
+		}
+	})
+	t.Run("second line is no identity", func(t *testing.T) {
+		line2 := capturetest.Marker + "-" + id.String()[20:60]
+		var stdout, stderr bytes.Buffer
+		code := verifyGeneration(write(id.String()+"\n"+line2+"\n"), pub.Path, &stdout, &stderr)
+		if code != ExitFailed || stdout.Len() != 0 || !strings.Contains(stderr.String(), "line 2") {
+			t.Fatalf("exit %d\n%s%s", code, stdout.String(), stderr.String())
+		}
+		if strings.Contains(stderr.String(), capturetest.Marker) || strings.Contains(stderr.String(), id.String()[20:36]) {
+			t.Errorf("content in error: %s", stderr.String())
+		}
+	})
+}

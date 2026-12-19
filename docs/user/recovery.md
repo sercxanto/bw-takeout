@@ -6,11 +6,16 @@ A directory name ending in `.partial` belongs to a run that has not finished or 
 
 ## What to Keep Outside the Archive
 
-- **The age identity** (secret key) that belongs to one of the recipient keys the backup was encrypted to. Without it the archive cannot be opened. Keep it separately from the archive, and keep more than one identity in different places if you encrypt to several recipients.
-- **An age program.** The [reference implementation](https://github.com/FiloSottile/age) and other implementations read the format. This project was tested with age 1.3.2 and, before 17 November 2026, with age 1.2.1. Both read the archives of this project.
+- **The age identity** (secret key) that belongs to one of the recipient keys the backup was encrypted to. Without it the archive cannot be opened. Keep it separately from the archive, and keep more than one identity in different places if you encrypt to several recipients. When you change your recipients, keep the old identity as long as you keep the generations written to it.
+- **An age program.** The [reference implementation](https://github.com/FiloSottile/age) and other implementations read the format. A generation encrypted to a hybrid post-quantum recipient needs age 1.3.0 or later; older versions cannot read it. This project was tested with age 1.3.2, for both kinds of recipient, and, before 17 November 2026, with age 1.2.1 for native recipients. The age command is a single file that can be kept next to the identity.
 - **These steps**, for example printed, in case the documentation is not reachable.
 
-A key pair can be created with `age-keygen -o identity.txt`. The command `age-keygen -y identity.txt` prints the recipient key, which is the only part the backing-up system needs.
+A key pair is one of two kinds:
+
+- **Hybrid post-quantum**: `age-keygen -pq -o identity.txt`. It protects an archive copied today against a future quantum computer, see [security](security.md#key-separation).
+- **Native X25519**: `age-keygen -o identity.txt`. It is read by every age version and by more implementations.
+
+For either kind, the command `age-keygen -y identity.txt` prints the recipient key, which is the only part the backing-up system needs. A recipients file holds one kind, see [usage](usage.md#recipients-file). An identity file for `bw-takeout verify` and for `age -d -i` may hold identities of both kinds, one per line; the one that matches opens the archive.
 
 ## Checking a Generation Without Writing Plaintext
 

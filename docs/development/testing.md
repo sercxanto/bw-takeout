@@ -21,7 +21,7 @@ The first three items are in the default item list. Every test therefore runs wi
 
 Rules the fixtures follow:
 
-- Passkey keys are generated with the Go standard library on every test run. The repository contains no key material. Search for it with `git grep --untracked -I -E 'BEGIN [A-Z ]*PRIVATE KEY|MIGHAgEAMBMGByqGSM49|MIG2AgEAMBAGByqGSM49AgEGBSuBBAAiBIGe|MIHuAgEAMBAGByqGSM49AgEGBSuBBAAjBIHW|MC4CAQAwBQYDK2Vw|AGE-SECRET-KEY-1' -- . ':!docs/development/testing.md' ':!.github/workflows/checks.yml'`. The four base64 patterns are the fixed first bytes of a P-256, a P-384, a P-521 and an Ed25519 key in PKCS#8; the P-384 and P-521 patterns were added on 19 December 2026, when the fixtures began to generate such keys, and checked against `x509.MarshalPKCS8PrivateKey` of fresh keys. This page and the workflow `checks.yml` are excluded because they name the patterns; that workflow runs the same search on every change. The search printed nothing on 13 November 2026.
+- Passkey keys are generated with the Go standard library on every test run. The repository contains no key material. Search for it with `git grep --untracked -I -E 'BEGIN [A-Z ]*PRIVATE KEY|MIGHAgEAMBMGByqGSM49|MIG2AgEAMBAGByqGSM49AgEGBSuBBAAiBIGe|MIHuAgEAMBAGByqGSM49AgEGBSuBBAAjBIHW|MC4CAQAwBQYDK2Vw|AGE-SECRET-KEY-1|AGE-SECRET-KEY-PQ-1' -- . ':!docs/development/testing.md' ':!.github/workflows/checks.yml'`. The four base64 patterns are the fixed first bytes of a P-256, a P-384, a P-521 and an Ed25519 key in PKCS#8; the P-384 and P-521 patterns were added on 19 December 2026, when the fixtures began to generate such keys, and checked against `x509.MarshalPKCS8PrivateKey` of fresh keys. The last two patterns are the start of a native age identity and of a hybrid post-quantum age identity as `age-keygen -pq` writes it; the hybrid one was added on 19 December 2026 with the change hybrid-age-recipients, because the native pattern does not match it. This page and the workflow `checks.yml` are excluded because they name the patterns; that workflow runs the same search on every change. The search printed nothing on 13 November 2026.
 - Every sensitive field of the decrypted documents carries a value that contains the word `sentinel`. Key value, credential ID and user handle have a fixed format and are tracked by value instead. `Fixture.Sensitive` returns all of them, the encrypted placeholder strings and the attachment contents, so that a test can search a result for leaks.
 - Encrypted fields are opaque placeholders in the CLI's encrypted-string notation. They are not ciphertext.
 - The fixture records a reference inventory outside the documents: credential ID, key fingerprint and counter per passkey, and a content hash per attachment. A variant that changes a document leaves the reference untouched.
@@ -138,7 +138,7 @@ Not run: macOS, Windows, Linux/amd64, any live capture, any authenticated CLI pr
 The change archive-generation adds tests in four packages. All of them use the synthetic fixtures above and age key pairs generated at test time. No key is committed.
 
 - `internal/manifest`: serialization, the byte-identical embedded verification result, format version and entry validation.
-- `internal/archive`: the encrypted tar stream. Malformed archives are built for the purpose by re-encrypting changed tar entries. Truncation and altered bytes are tested at several positions of an archive whose payload spans several age chunks. `TestRecoveryWithStandardTools` decrypts with the `age` command and unpacks with the `tar` command from the search path. It is skipped with a message where either is missing, and it is the only test that writes synthetic plaintext to a test directory on purpose.
+- `internal/archive`: the encrypted tar stream. Malformed archives are built for the purpose by re-encrypting changed tar entries. Truncation and altered bytes are tested at several positions of an archive whose payload spans several age chunks. `TestRecoveryWithStandardTools` decrypts with the `age` command and unpacks with the `tar` command from the search path. It is skipped with a message where either is missing, and it is the only test that writes synthetic plaintext to a test directory on purpose. `TestRecoveryWithStandardToolsHybrid` does the same for an archive written to a hybrid post-quantum recipient and needs the age command 1.3.0 or later (change hybrid-age-recipients).
 - `internal/publish`: the target directory. A fault-injecting file system fails each step of design D8 in turn, and every pre-existing file in the target is hashed before and after. Eight publishers run concurrently with the same clock value and the same first random value. `TestProcessKilledWhileWriting` starts the test binary as a helper process, lets it write more than one age chunk into a new generation and kills it. `TestKillHelper` is that helper and reports a skip when run on its own.
 - `cmd/bw-takeout`: the command is built once and run as a separate process against generations made from the fixtures, including runs with an empty search path. `TestEndToEnd` runs the whole chain from fixture capture to the verify command.
 
@@ -162,8 +162,10 @@ Every scenario of the three specs of the change archive-generation has at least 
 | backup-archive | Content of a generation | `publish.TestNoNamesFromTheVault`, `publish.TestVerdictDecidesPublication` |
 | | Recovery with the age and tar commands | `archive.TestRecoveryWithStandardTools` |
 | | Two recipients | `archive.TestTwoRecipients` |
+| | Two hybrid recipients | `archive.TestTwoHybridRecipientsOpenEach` (change hybrid-age-recipients) |
+| | Both kinds | `archive.TestBothKindsRefusedAtWriting` (change hybrid-age-recipients) |
 | | No recipient | `archive.TestRecipients`, `main.TestEndToEnd/no_recipient` |
-| | Unsupported recipient | `archive.TestRecipients` |
+| | Unsupported recipient | `archive.TestRecipients`, `archive.TestUnsupportedRecipientNamesPosition` (damaged `age1pq1` strings, change hybrid-age-recipients) |
 | | Plaintext export round trip | `archive.TestRoundTripIntactFixture` |
 | | Both item lists round trip | `archive.TestBothItemListsRoundTrip` |
 | | Empty archived item list | `archive.TestEmptyArchivedItemList` |
@@ -202,7 +204,7 @@ Every scenario of the three specs of the change archive-generation has at least 
 | | Item count differs from the export | `archive.TestReaderScenarios/item_count_differs_from_the_export` |
 | | Truncated archive file | `archive.TestTruncatedArchive`, `main.TestFailedVerification/truncated_archive` |
 | | Altered byte | `archive.TestAlteredByte`, `main.TestFailedVerification/altered_byte` |
-| | Identity of another key pair | `archive.TestIdentityOfAnotherKeyPair`, `main.TestFailedVerification/identity_of_another_key_pair` |
+| | Identity of another key pair | `archive.TestIdentityOfAnotherKeyPair`, `main.TestFailedVerification/identity_of_another_key_pair`, for hybrid identities `archive.TestHybridIdentityOfAnotherKeyPair` and `TestBackupToHybridRecipients/hybrid_identity_of_another_key` in `internal/run` (review fix 7.4 of the change hybrid-age-recipients) |
 | | Partial generation | `main.TestPartialGeneration`, `main.TestDirectoryWithoutArchive` |
 | | Partial generation reached through another path | `offline.TestPartialGenerationByAnotherPath` |
 | | Symbolic link entry | `archive.TestReaderScenarios/symbolic_link_entry` |
@@ -220,10 +222,15 @@ Every scenario of the three specs of the change archive-generation has at least 
 | | Failed verification | `main.TestFailedVerification` |
 | | Generation with an organization | `main.TestGenerationWithAnOrganization` |
 | | Generation with sentinel values | `main.TestGenerationWithSentinelValues` |
+| | Archive written to a hybrid recipient | `offline.TestHybridIdentityFile/hybrid_identity`, `TestBackupToHybridRecipients/first_hybrid_identity` in `internal/run`, the parser in `archive.TestParseIdentityFileHybrid/one_hybrid_identity` |
+| | Mixed identity file | `TestBackupToHybridRecipients/mixed_identity_file` in `internal/run`, `archive.TestParseIdentityFileHybrid/native_on_line_1,_hybrid_on_line_2` |
+| | Line that is no identity | `main.TestIdentityFileWithALineThatIsNoIdentity`, `offline.TestHybridIdentityFile/second_line_is_no_identity`, `archive.TestParseIdentityFileHybrid` |
 
 The change organization-export added the rows of the organization documents, the organization IDs, the manifest section and the offline checks (21 November 2026). The tests in `cmd/bw-takeout/organization_test.go` run the built command against generations of the intact organization fixture, with a synthetic organization name that carries the sentinel and appears in no output. `TestLeaveGenerationForOfflineExercise` now leaves a generation with one chosen organization; the steps of [recovery](../user/recovery.md) were run as written against such a generation on 21 November 2026 in the dev container.
 
 The change interactive-backup-run replaced the check of the whole binary for "System without bw" with `offline.TestNoNetworkOrProcessPackage`, which checks the dependencies of the package that holds the `verify` command, because the binary now also holds the backup command (design D9 of that change).
+
+The change hybrid-age-recipients added the rows "Two hybrid recipients", "Both kinds", the three offline-verification rows from "Archive written to a hybrid recipient" on, and in the [coverage of backup-run](#spec-scenario-coverage-of-backup-run) the rows "Hybrid recipients" and "Both kinds in one file"; see the [test run of that change](#test-run-of-19-december-2026-hybrid-age-recipients). `TestBackupToHybridRecipients` in `internal/run` runs a backup against the fake `bw` and checks the generation with `offline.Run`, the function behind `bw-takeout verify`.
 
 ## Test Run of 14 November 2026, archive-generation
 
@@ -232,6 +239,19 @@ In the dev container on Debian 12, Linux 6.8 aarch64, with Go 1.27.3, age 1.2.1,
 The module cache of this container belonged to root, so the session used a `GOPATH` under the ignored `.local/` ([integrations](integrations.md)). After the image was rebuilt on 14 November 2026, `/go/pkg/mod` belongs to `vscode`, and `go mod download` and `go test ./...` passed with the default `GOPATH=/go`.
 
 Not run: macOS, Windows, Linux/amd64, FAT or exFAT media, network shares, the manual offline exercise on a second system, attachments larger than a few hundred kilobytes, any live capture and the real `bw` binary.
+
+## Test Run of 19 December 2026, hybrid-age-recipients
+
+In the dev container on Debian 12.15, Linux 7.0 x86_64, with Go 1.27.3, age and age-keygen 1.3.2 from `mise.toml` (library `filippo.io/age` v1.3.2), GNU tar 1.34 and `bw-takeout (devel)` built from the working tree on top of `3f27694`:
+
+- `gofmt -l .` printed nothing; `go vet ./...`, `go test -race ./...`, `mise run lint`, `mise run notices-check` and `mise run check` passed. `THIRD_PARTY_NOTICES.md`, `go.mod` and `go.sum` did not change: `filippo.io/hpke`, which the hybrid recipients use, was already listed. The skip report showed only the expected skips; none of the new tests skipped.
+- `go test -v -run TestRecovery ./internal/archive` passed `TestRecoveryWithStandardTools` and `TestRecoveryWithStandardToolsHybrid`, both run with the age command 1.3.2, not skipped.
+- `go run ./internal/tools/repocheck keys` printed nothing. `TestKeysFindsAgeIdentities` finds a generated hybrid identity; the earlier patterns did not match one, checked by hand with a fresh identity.
+- The commands of the [usage page](../user/usage.md#recipients-file), `age-keygen -pq -o identity.txt` and `age-keygen -y identity.txt`, ran as written; the recipient had 1,959 characters, the identity file 2,084 bytes. A recipients file with that recipient passed the checks of `bw-takeout backup-standalone`, by hand and in `main.TestUsagePageHybridKeyCommands` with the fake `bw`. The age command opened a message encrypted to the hybrid recipient with an identity file that held a native identity before the hybrid one. An age header with one hybrid recipient was 1,662 bytes for a 3-byte message, against 203 bytes with one native recipient.
+- `openspec validate hybrid-age-recipients --strict` passed.
+- After the fixes of the first review round (tasks 7.1 to 7.4 of the change), `main.TestPagesAboutHybridRecipients` failed before the changes of the pages and passed after them; the checks above passed again. After the fixes of the second round (tasks 7.5 and 7.6) and the acceptance of ADR 0003 (task 6.3), the extended `main.TestPagesAboutHybridRecipients` failed before the page edits and passed after them, and `mise run lint`, `mise run check` and `openspec validate hybrid-age-recipients --strict` passed.
+
+The Vaultwarden suite did not run: the change touches code only in `internal/archive` and `internal/tools/repocheck`, and tests in `internal/run`, `internal/offline` and `cmd/bw-takeout`, none of which changes how `bw` is driven (task 6.2 of the change). No backup of a real vault was encrypted to a hybrid recipient. Not run here: macOS, Windows and age versions other than 1.3.2; CI runs the recovery tests on all three systems. Evidence level: mock, and the real age command for recovery.
 
 ## bw Process and Profile Tests
 
@@ -579,7 +599,9 @@ Every scenario of the backup-run delta has at least one test. Names without a pa
 | | Same organization twice | `main.TestSameOrganizationTwice` |
 | | No organization flag | `main.TestNoOrganizationFlag`, `TestNoOrganizationFlag` |
 | Recipients come from a file | Two recipients with a comment | `archive.TestTwoRecipientsWithAComment` |
-| | Invalid line | `archive.TestInvalidLine` |
+| | Hybrid recipients | `archive.TestParseRecipientFileHybrid/two_hybrid_recipients_with_comments`, `TestBackupToHybridRecipients`, `main.TestHybridRecipientsFileAccepted`, `main.TestUsagePageHybridKeyCommands` (change hybrid-age-recipients) |
+| | Invalid line | `archive.TestInvalidLine`, for a damaged hybrid line `archive.TestParseRecipientFileHybrid/damaged_hybrid_line` |
+| | Both kinds in one file | `TestBothKindsInOneFile`, `main.TestBothKindsInTheRecipientsFile`, the parser in `archive.TestParseRecipientFileHybrid` (change hybrid-age-recipients) |
 | Inputs are checked before the first bw process | Target missing | `TestTargetMissing`, `main.TestBackupTargetMissingWithoutBW`, with a kept profile in `TestFailedCheckLeavesTheKeptProfile` |
 | | bw not found | `TestBWNotFound`, `main.TestBackupBWNotFound`, with a kept profile in `TestFailedCheckLeavesTheKeptProfile` |
 | A run against a server in use ends before bw | Two runs against one server | `TestTwoRunsAgainstOneServer`, the lock itself in `profile.TestLockHeldByAChildProcess` |
@@ -1530,7 +1552,7 @@ Reason: the platform-specific code holds no concurrency of its own. It is the pr
 
 ## age 1.3.2, 17 November 2026
 
-The library `filippo.io/age` and the age CLI in the Dockerfile and in `ci.yml` moved from v1.2.1 to v1.3.2. From now on the library is updated through Dependabot and the CLI by hand, so their versions may differ ([integrations](integrations.md)). The update was made to leave behind the old `golang.org/x/crypto` v0.24.0 and other old modules that age 1.2.1 required and that Dependabot reported. `golang.org/x/crypto` is now v0.55.0, and `filippo.io/hpke` v0.4.0 is new in the build. The project still parses only X25519 recipients and identities ([ADR 0003](../decisions/0003-age.md)).
+The library `filippo.io/age` and the age CLI in the Dockerfile and in `ci.yml` moved from v1.2.1 to v1.3.2. From now on the library is updated through Dependabot and the CLI by hand, so their versions may differ ([integrations](integrations.md)). The update was made to leave behind the old `golang.org/x/crypto` v0.24.0 and other old modules that age 1.2.1 required and that Dependabot reported. `golang.org/x/crypto` is now v0.55.0, and `filippo.io/hpke` v0.4.0 is new in the build. The project still parsed only X25519 recipients and identities then ([ADR 0003](../decisions/0003-age.md)), until the change hybrid-age-recipients of 19 December 2026.
 
 In the dev container on Debian 12, Linux 6.8 aarch64, with Go 1.27.3, before the image was rebuilt, so with the age CLI v1.2.1: `gofmt -l .` printed nothing, `go vet ./...` passed, `go test -count=1 -json ./... | go run ./internal/tools/skipreport` passed in all packages with only expected skips, and `go test -race ./...` passed. `TestRecoveryWithStandardTools` ran, so the age CLI v1.2.1 opened archives written by the library v1.3.2. `GOOS=darwin` and `GOOS=windows` `go vet ./...` passed. Evidence level: mock. The CLI v1.3.2 against the library v1.3.2 is shown by the next CI run and by the dev container after a rebuild.
 

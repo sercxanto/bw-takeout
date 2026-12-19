@@ -2,7 +2,7 @@
 
 - accepted · [Unmodified official bw CLI](0001-official-cli.md)
 - accepted · [Go](0002-go.md)
-- proposed · [age](0003-age.md)
+- accepted · [age](0003-age.md)
 - accepted · [Completeness verdict and scope claim](0004-completeness-verdict.md)
 - proposed · [Archive format and generation layout](0005-archive-format.md)
 - accepted · [Secret boundary around the bw process](0006-secret-boundary.md)

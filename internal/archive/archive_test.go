@@ -624,6 +624,11 @@ func TestRecoveryInstructions(t *testing.T) {
 			t.Errorf("recovery text contains %q", v)
 		}
 	}
+	// The age version that reads a hybrid identity (design D4 of
+	// hybrid-age-recipients), in every generation.
+	if !strings.Contains(strings.Join(strings.Fields(text), " "), "An identity made with age-keygen -pq needs age 1.3.0 or later.") {
+		t.Error("recovery text does not name the age version for a hybrid identity")
+	}
 	for _, name := range []string{
 		archive.RecoveryPath, archive.PlaintextExportPath, archive.EncryptedExportPath,
 		archive.ItemListPath, archive.ArchivedItemListPath, "attachments/", archive.ManifestPath,
@@ -755,4 +760,234 @@ func TestParseRecipientFile(t *testing.T) {
 			t.Fatalf("got %v", err)
 		}
 	})
+}
+
+// errorHoldsNoKey fails the test when the error text contains a key, or any
+// part of the given values.
+func errorHoldsNoKey(t *testing.T, err error, values ...string) {
+	t.Helper()
+	msg := err.Error()
+	for _, s := range []string{"AGE-SECRET-KEY", "age1", capturetest.Marker} {
+		if strings.Contains(msg, s) {
+			t.Errorf("error contains %q: %v", s, err)
+		}
+	}
+	for _, v := range values {
+		// A long key is checked by pieces, so that a truncated copy is
+		// found as well.
+		for i := 0; i+16 <= len(v); i += 16 {
+			if strings.Contains(msg, v[i:i+16]) {
+				t.Errorf("error contains a part of a value: %v", err)
+				break
+			}
+		}
+	}
+}
+
+func TestTwoHybridRecipientsOpenEach(t *testing.T) {
+	f := capturetest.Intact(t)
+	a, b := archivetest.NewHybridKey(t), archivetest.NewHybridKey(t)
+	v, _ := archivetest.Verification(t, f, true)
+	data := archivetest.Build(t, f, v, a.Recipient().String(), b.Recipient().String())
+	for name, id := range map[string]*age.HybridIdentity{"first": a, "second": b} {
+		if _, err := archive.Read(bytes.NewReader(data), []age.Identity{id}, nil); err != nil {
+			t.Errorf("%s identity alone: %v", name, err)
+		}
+	}
+	if _, err := archive.Read(bytes.NewReader(data), []age.Identity{archivetest.NewKey(t)}, nil); !errors.Is(err, archive.ErrNoIdentityMatch) {
+		t.Errorf("native identity of another key pair: %v", err)
+	}
+}
+
+func TestBothKindsRefusedAtWriting(t *testing.T) {
+	f := capturetest.Intact(t)
+	docs := archivetest.Documents(t, f)
+	native := archivetest.NewKey(t).Recipient().String()
+	hybrid := archivetest.NewHybridKey(t).Recipient().String()
+	for name, tc := range map[string]struct {
+		recipients []string
+		want       string
+	}{
+		"native first": {
+			[]string{native, native, hybrid},
+			"recipient 1 is a native age X25519 recipient and recipient 3 is a hybrid post-quantum recipient",
+		},
+		"hybrid first": {
+			[]string{hybrid, native},
+			"recipient 1 is a hybrid post-quantum recipient and recipient 2 is a native age X25519 recipient",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var b bytes.Buffer
+			_, err := archive.NewWriter(&b, tc.recipients, archivetest.Created, docs)
+			if err == nil {
+				t.Fatal("both kinds accepted")
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("got %v", err)
+			}
+			errorHoldsNoKey(t, err, native, hybrid)
+			if b.Len() != 0 {
+				t.Errorf("%d bytes written", b.Len())
+			}
+		})
+	}
+}
+
+func TestUnsupportedRecipientNamesPosition(t *testing.T) {
+	f := capturetest.Intact(t)
+	docs := archivetest.Documents(t, f)
+	good := archivetest.NewHybridKey(t).Recipient().String()
+	other := archivetest.NewHybridKey(t).Recipient().String()
+	for name, damaged := range map[string]string{
+		"truncated":       other[:len(other)-10],
+		"changed letter":  other[:100] + flip(other[100]) + other[101:],
+		"prefix only":     "age1pq1",
+		"sentinel":        "age1pq1" + capturetest.Marker,
+		"hybrid identity": archivetest.NewHybridKey(t).String(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			var b bytes.Buffer
+			_, err := archive.NewWriter(&b, []string{good, damaged}, archivetest.Created, docs)
+			if err == nil {
+				t.Fatal("damaged recipient accepted")
+			}
+			if !strings.Contains(err.Error(), "recipient 2 is neither") {
+				t.Errorf("position not named: %v", err)
+			}
+			errorHoldsNoKey(t, err, good, damaged)
+			if b.Len() != 0 {
+				t.Errorf("%d bytes written", b.Len())
+			}
+		})
+	}
+}
+
+// flip returns a different bech32 letter for c.
+func flip(c byte) string {
+	if c == 'q' {
+		return "p"
+	}
+	return "q"
+}
+
+func TestParseRecipientFileHybrid(t *testing.T) {
+	a, b := archivetest.NewHybridKey(t), archivetest.NewHybridKey(t)
+	ra, rb := a.Recipient().String(), b.Recipient().String()
+	native := archivetest.NewKey(t).Recipient().String()
+
+	t.Run("two hybrid recipients with comments", func(t *testing.T) {
+		content := recipientFile("# post-quantum keys", "", ra, "# second", rb)
+		got, err := archive.ParseRecipientFile(strings.NewReader(content))
+		if err != nil || len(got) != 2 || got[0] != ra || got[1] != rb {
+			t.Fatalf("got %d recipients, %v", len(got), err)
+		}
+		f := capturetest.Intact(t)
+		v, _ := archivetest.Verification(t, f, true)
+		data := archivetest.Build(t, f, v, got...)
+		for name, id := range map[string]*age.HybridIdentity{"first": a, "second": b} {
+			if _, err := archive.Read(bytes.NewReader(data), []age.Identity{id}, nil); err != nil {
+				t.Errorf("%s identity alone: %v", name, err)
+			}
+		}
+	})
+	for name, tc := range map[string]struct {
+		content string
+		want    string
+	}{
+		"native on line 2, hybrid on line 4": {
+			recipientFile("# keys", native, "", ra),
+			"line 2 is a native age X25519 recipient and line 4 is a hybrid post-quantum recipient; a file holds one kind",
+		},
+		"hybrid on line 2, native on line 4": {
+			recipientFile("# keys", ra, "", native),
+			"line 2 is a hybrid post-quantum recipient and line 4 is a native age X25519 recipient; a file holds one kind",
+		},
+		"first of each kind": {
+			recipientFile(ra, rb, "# old key", native, native),
+			"line 1 is a hybrid post-quantum recipient and line 4 is a native age X25519 recipient",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := archive.ParseRecipientFile(strings.NewReader(tc.content))
+			if !errors.Is(err, archive.ErrRecipientFile) || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v", err)
+			}
+			errorHoldsNoKey(t, err, ra, rb, native)
+		})
+	}
+	t.Run("damaged hybrid line", func(t *testing.T) {
+		damaged := rb[:len(rb)-1]
+		_, err := archive.ParseRecipientFile(strings.NewReader(recipientFile("# keys", ra, damaged)))
+		if !errors.Is(err, archive.ErrRecipientFile) || !strings.Contains(err.Error(), "line 3 is neither") {
+			t.Fatalf("got %v", err)
+		}
+		errorHoldsNoKey(t, err, ra, damaged)
+	})
+}
+
+func TestParseIdentityFileHybrid(t *testing.T) {
+	native, hybrid := archivetest.NewKey(t), archivetest.NewHybridKey(t)
+	t.Run("one hybrid identity", func(t *testing.T) {
+		ids, err := archive.ParseIdentityFile(strings.NewReader("# created by age-keygen -pq\n" + hybrid.String() + "\n"))
+		if err != nil || len(ids) != 1 {
+			t.Fatalf("got %d identities, %v", len(ids), err)
+		}
+		if _, ok := ids[0].(*age.HybridIdentity); !ok {
+			t.Errorf("got %T", ids[0])
+		}
+	})
+	t.Run("native on line 1, hybrid on line 2", func(t *testing.T) {
+		ids, err := archive.ParseIdentityFile(strings.NewReader(native.String() + "\n" + hybrid.String() + "\n"))
+		if err != nil || len(ids) != 2 {
+			t.Fatalf("got %d identities, %v", len(ids), err)
+		}
+		f := capturetest.Intact(t)
+		v, _ := archivetest.Verification(t, f, true)
+		data := archivetest.Build(t, f, v, hybrid.Recipient().String())
+		if _, err := archive.Read(bytes.NewReader(data), ids, nil); err != nil {
+			t.Errorf("mixed identities: %v", err)
+		}
+	})
+	for name, line2 := range map[string]string{
+		"damaged hybrid identity": hybrid.String()[:len(hybrid.String())-3],
+		"sentinel":                capturetest.Marker + "-identity-line",
+		"hybrid recipient":        hybrid.Recipient().String(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := archive.ParseIdentityFile(strings.NewReader(native.String() + "\n" + line2 + "\n"))
+			if !errors.Is(err, archive.ErrIdentityFile) || !strings.Contains(err.Error(), "line 2 is not") {
+				t.Fatalf("got %v", err)
+			}
+			errorHoldsNoKey(t, err, native.String(), line2)
+		})
+	}
+	t.Run("empty", func(t *testing.T) {
+		if _, err := archive.ParseIdentityFile(strings.NewReader("")); !errors.Is(err, archive.ErrIdentityFile) {
+			t.Fatalf("got %v", err)
+		}
+	})
+}
+
+// Review fix 7.4 (C5) of the change hybrid-age-recipients: a hybrid identity
+// that does not match is reported as no match, as a native one is.
+func TestHybridIdentityOfAnotherKeyPair(t *testing.T) {
+	f := capturetest.Intact(t)
+	v, _ := archivetest.Verification(t, f, true)
+	hybrid := archivetest.NewHybridKey(t)
+	for name, tc := range map[string]struct {
+		recipient string
+		id        age.Identity
+	}{
+		"hybrid archive, other hybrid identity": {hybrid.Recipient().String(), archivetest.NewHybridKey(t)},
+		"native archive, hybrid identity":       {archivetest.NewKey(t).Recipient().String(), hybrid},
+	} {
+		t.Run(name, func(t *testing.T) {
+			data := archivetest.Build(t, f, v, tc.recipient)
+			_, err := archive.Read(bytes.NewReader(data), []age.Identity{tc.id}, nil)
+			if !errors.Is(err, archive.ErrNoIdentityMatch) || !strings.Contains(err.Error(), "no identity matches") {
+				t.Fatalf("got %v", err)
+			}
+		})
+	}
 }

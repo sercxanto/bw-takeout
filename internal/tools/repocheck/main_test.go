@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"filippo.io/age"
 )
 
 // The key strings are built from pieces, so that the key-material search of
@@ -94,6 +96,30 @@ func wantKeyFound(t *testing.T, curve elliptic.Curve) {
 	code, out, _ := runTool(dir, "keys")
 	if code != 1 || !strings.Contains(out, "passkey.json") {
 		t.Errorf("%s key: got exit %d with output %q, want 1 naming passkey.json", curve.Params().Name, code, out)
+	}
+}
+
+// A native and a hybrid age identity, as age-keygen and age-keygen -pq
+// write them, are found in an untracked file (design D8 of the change
+// hybrid-age-recipients). The identities are generated here.
+func TestKeysFindsAgeIdentities(t *testing.T) {
+	native, err := age.GenerateX25519Identity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hybrid, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, identity := range map[string]string{"native": native.String(), "hybrid": hybrid.String()} {
+		t.Run(name, func(t *testing.T) {
+			dir := gitRepo(t)
+			writeFile(t, dir, "identity.txt", "# created: 2026-12-19\n# public key: ...\n"+identity+"\n")
+			code, out, _ := runTool(dir, "keys")
+			if code != 1 || !strings.Contains(out, "identity.txt") {
+				t.Errorf("got exit %d with output %q, want 1 naming identity.txt", code, out)
+			}
+		})
 	}
 }
 

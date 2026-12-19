@@ -4,7 +4,14 @@ The archive contains passkey keys and other highly sensitive data. Anyone who ha
 
 ## Key Separation
 
-Archives are encrypted with age to one or more recipient keys ([ADR 0003](../decisions/0003-age.md)). The backing-up system needs only the public recipient keys and holds no secret that opens an archive. Keep the identities, the secret keys, away from the archive and from the backing-up system. Each matching identity alone opens an archive, so encrypting to two recipients whose identities are stored in different places protects against losing one.
+Archives are encrypted with age to one or more recipient keys ([ADR 0003](../decisions/0003-age.md)). The backing-up system needs only the public recipient keys and holds no secret that opens an archive. Keep the identities, the secret keys, away from the archive and from the backing-up system. Each matching identity alone opens an archive, so encrypting to two recipients whose identities are stored in different places protects against losing one. The recipients of one archive must be of one kind, see below.
+
+A recipient is a native age X25519 recipient or a hybrid post-quantum recipient, see [usage](usage.md#recipients-file):
+
+- **What a hybrid recipient protects against.** A large quantum computer could break X25519. Someone who copies an archive today, from a backup medium you do not control, could then open it years later. A hybrid recipient wraps the key of the archive with ML-KEM-768 and X25519 together, so such a copy stays closed unless both schemes are broken. The scheme includes X25519, so an archive written to a hybrid recipient is at least as hard to open as one written to a native recipient.
+- **What it does not protect against.** It does not authenticate the sender: anyone who holds the recipient keys can write an archive that `bw-takeout verify` and age accept. It does not protect an archive whose identity is stolen, and it does not change the plaintext that a recovery writes to disk.
+- **One kind per archive.** A native recipient next to a hybrid one would let anyone who breaks X25519 open the archive, so age refuses the mix and `bw-takeout` refuses a recipients file with both kinds before it starts `bw`. To protect against losing one key with post-quantum protection, use two hybrid recipients.
+- **What was tested.** The post-quantum protection is the one that age 1.3 gives. This project tests that archives written to hybrid recipients open with their identities, in the library and with the age command 1.3.2. It does not test the cryptography beyond the library.
 
 The verify command reads the identity only from a file. Error messages about an identity file name the line, never its content.
 
