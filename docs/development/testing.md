@@ -1227,6 +1227,10 @@ With the permission of the maintainer, the workflow `vaultwarden.yml` was starte
 
 The findings equal those of the [runs in the dev container](#vaultwarden-test-run-of-19-december-2026-bw-version-2026-11-2): six verified backups without warnings, among them the intact vault with both seeded passkeys, and the tampered passkey with `failed passkey_count_mismatch item=<passkey item> expected=1 found=0` and `unverified document_decryption_errors` with `count=3` for the plaintext export, the item list and the archived item list. Every seeding logged 4 items and 2 passkeys in both exports, 1 login with `httpAuthenticationEnabled` in each, and 1 passkey that declares P-384 in the plaintext export.
 
+### Vaultwarden CI Run of 19 December 2026 on main, bw-version-2026-11-2
+
+After the merge of the change ([PR #25](https://github.com/sercxanto/bw-takeout/pull/25)), the workflow `vaultwarden.yml` was started by hand on `main`, on the merge commit `1d16899` ([run 50515559898](https://github.com/sercxanto/bw-takeout/actions/runs/50515559898), ubuntu-24.04, Linux amd64, Go 1.27.3, Node 24.23.0, `bw` 2026.11.2 with the SHA-256 of `bw.js` `26d951e4a6d121269c433cb3ee0d13f4437738e3fba013d76725dcb3cb58ebf1`). The run succeeded in 4 minutes 11 seconds, all 46 tests of `internal/e2e` passed in 221 seconds, none skipped, and the log check found none of the 93 recorded values. The findings and the seed counts equal those of the [run on the branch](#vaultwarden-ci-run-of-19-december-2026-bw-version-2026-11-2), with `count=3` for each document of the tampered scenario. The report of `TestOrganizationRoleIsRefused` names another SHA-256, that of the recording shim the test puts in front of `bw`.
+
 ## Version and Release Tests
 
 The change first-release-candidate added the package `internal/version`, which reads the version from the build information of the binary. Its function `version.Replace` swaps that information in tests of other packages, so that a run, the report and `--version` can be tested with a tagged version, a pre-release, a development build and a build without a commit. No test runs in parallel, which this swap needs.
