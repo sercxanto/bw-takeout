@@ -57,5 +57,5 @@ Findings of the independent reviews of 19 December 2026 (code review C1 to C4, s
 
 ## Workflow follow-up
 
-- After the merge, start `vaultwarden.yml` by hand on `main` and record the run on Linux amd64 in the test strategy and the tested versions table, as the earlier changes did.
+- After the merge, start `vaultwarden.yml` by hand on `main` and record the run on Linux amd64 in the test strategy and the tested versions table, as the earlier changes did. Done on the branch of the change on 19 December 2026 (run 50513717876, recorded); a run on `main` after the merge is still open.
 - Archive the change after the reviews of the apply guidance and a passing `vaultwarden.yml` run.

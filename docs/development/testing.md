@@ -1219,7 +1219,13 @@ Durations with 2026.11.1 and 2026.11.2: seeding 6.3 and 6.7 seconds, the intact 
 The regular checks of the same day, with Go 1.27.3: `mise run check` passed (lint with `gofmt`, `go vet` for Linux, macOS and Windows, the key-material search with the P-384 pattern, the changelog and notices checks; `go test -count=1 -json ./... | go run ./internal/tools/skipreport` with only expected skips; `go test -race ./...`), `go vet -tags vaultwarden ./internal/e2e/` passed, and `openspec validate bw-version-2026-11-2 --strict` passed. The change added no skip. With the curve comparison of the passkey key check removed on purpose, `TestKeyOnAnotherCurveThanDeclared` failed; the change was reverted. After the review fixes of the same day, which added the P-521 pattern to the key-material search with `TestKeysFindsP521Key` (it failed before the pattern was added), `mise run check`, `go vet -tags vaultwarden ./internal/e2e/` and `openspec validate bw-version-2026-11-2 --strict` passed again, with the same expected skips.
 
 
-Not run here: Linux amd64 through `vaultwarden.yml`, which runs after the merge, Linux arm64, macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
+Not run here: Linux amd64 through `vaultwarden.yml`, which the [CI run of the same day](#vaultwarden-ci-run-of-19-december-2026-bw-version-2026-11-2) covered, Linux arm64, macOS, Windows and Bitwarden Cloud. Evidence level: automated end-to-end against Vaultwarden 1.37.4 only.
+
+### Vaultwarden CI Run of 19 December 2026, bw-version-2026-11-2
+
+With the permission of the maintainer, the workflow `vaultwarden.yml` was started by hand on the branch `bw-version-2026-11-2`, on the commit `1af9880` ([run 50513717876](https://github.com/sercxanto/bw-takeout/actions/runs/50513717876), ubuntu-24.04, Linux amd64, Go 1.27.3, Node 24.23.0 of `mise.toml`, `bw` 2026.11.2 from the lockfile of the pin with the SHA-256 of `bw.js` `26d951e4a6d121269c433cb3ee0d13f4437738e3fba013d76725dcb3cb58ebf1`). The run succeeded in 5 minutes 2 seconds, all 46 tests of `internal/e2e` passed in 265 seconds, none skipped, and the log check found none of the 93 recorded values. The commit holds the code of the change and the fixes of its two review rounds.
+
+The findings equal those of the [runs in the dev container](#vaultwarden-test-run-of-19-december-2026-bw-version-2026-11-2): six verified backups without warnings, among them the intact vault with both seeded passkeys, and the tampered passkey with `failed passkey_count_mismatch item=<passkey item> expected=1 found=0` and `unverified document_decryption_errors` with `count=3` for the plaintext export, the item list and the archived item list. Every seeding logged 4 items and 2 passkeys in both exports, 1 login with `httpAuthenticationEnabled` in each, and 1 passkey that declares P-384 in the plaintext export.
 
 ## Version and Release Tests
 
