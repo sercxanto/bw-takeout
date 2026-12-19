@@ -222,3 +222,54 @@ func TestUserPagesAboutTheConfigurationFile(t *testing.T) {
 		}
 	}
 }
+
+// Review fixes 7.1 and 7.2 of the change hybrid-age-recipients (C2, C3):
+// the pages state what the code does with hybrid recipients, and the usage
+// page does not lead a user with native recipients into a mixed file.
+func TestPagesAboutHybridRecipients(t *testing.T) {
+	read := func(path string) string {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(strings.Fields(string(data)), " ")
+	}
+	for path, outdated := range map[string][]string{
+		"../../docs/decisions/0003-age.md": {
+			"What holds the project back is its own code",
+			"A recipients file or a list with both kinds is refused before the first `bw` process",
+			// Review fix 7.5.
+			"The maintainer keeps this ADR proposed until",
+		},
+		"../../docs/development/architecture.md": {
+			"ADR 0003 on age stays proposed until archives can be encrypted to hybrid post-quantum recipients",
+			// Review fix 7.6: the lists of the checks name the one-kind rule.
+			"the recipients file yields a recipient,",
+		},
+		"../../docs/development/releases.md": {
+			// Review fix 7.5.
+			"which `filippo.io/age` v1.4.0 supports and this project did not accept on that day;",
+		},
+		"../../internal/run/doc.go": {
+			"the recipients file yields at least one recipient, bw",
+		},
+		"../../docs/user/usage.md": {
+			">> <recipients-file>",
+			"the recipients file holds at least one recipient, that",
+		},
+	} {
+		text := read(path)
+		for _, s := range outdated {
+			if strings.Contains(text, s) {
+				t.Errorf("%s still says %q", path, s)
+			}
+		}
+	}
+	sec := subsection(t, section(t, usagePage(t), "Making a Backup"), "Recipients File")
+	if !strings.Contains(sec, "age-keygen -y <identity-file> > <recipients-file>") {
+		t.Error("the usage page does not write a new recipients file")
+	}
+	if !strings.Contains(strings.Join(strings.Fields(sec), " "), "replace the native recipients") {
+		t.Error("the usage page does not say that hybrid recipients replace native ones")
+	}
+}

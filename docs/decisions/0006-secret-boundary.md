@@ -1,6 +1,8 @@
 # Secret Boundary around the bw Process
 
-Status: proposed
+Status: accepted
+
+Accepted by the maintainer on 19 December 2026.
 
 ## Context
 

@@ -38,6 +38,17 @@ func NewKey(t testing.TB) *age.X25519Identity {
 	return id
 }
 
+// NewHybridKey generates a hybrid post-quantum age key pair. Its recipient
+// is id.Recipient().
+func NewHybridKey(t testing.TB) *age.HybridIdentity {
+	t.Helper()
+	id, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
 // Documents returns the rendered documents of the fixture, with those of
 // its organizations.
 func Documents(t testing.TB, f *capturetest.Fixture) archive.Documents {

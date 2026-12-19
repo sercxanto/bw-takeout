@@ -17,8 +17,9 @@
 //
 //  1. The checks before the first bw process (D3): crash dumps are limited
 //     (design D2 of the change memory-hardening), the target is an existing
-//     directory, the recipients file yields at least one recipient, bw
-//     resolves to a regular file, a given CA file is a regular file, and
+//     directory, the recipients file yields at least one recipient, all
+//     of one kind (change hybrid-age-recipients), bw resolves to a
+//     regular file, a given CA file is a regular file, and
 //     the partial generations of the target are listed.
 //  2. The lock and the profile of the server, the leftovers, and the
 //     version (D4, and D4 and D5 of the change reuse-cli-profile). A lock

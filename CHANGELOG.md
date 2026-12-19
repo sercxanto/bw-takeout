@@ -6,6 +6,10 @@ Each change that users can see adds its line under `Unreleased`, below one of th
 
 ## [Unreleased]
 
+### Added
+
+- A backup can be encrypted to hybrid post-quantum age recipients: lines of the form `age1pq1...` in the recipients file, as `age-keygen -pq` makes them. They protect an archive copied today against a future quantum computer. A recipients file holds one kind, native or hybrid, and a file with both is refused before the login; reading such an archive needs age 1.3.0 or later, and `bw-takeout verify` accepts hybrid identities.
+
 ### Fixed
 
 - With `bw` 2026.11.2 a backup no longer shows the warning `export_key_unknown` for `items[].login.httpAuthenticationEnabled`.

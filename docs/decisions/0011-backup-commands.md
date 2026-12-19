@@ -1,6 +1,8 @@
 # Backup Commands
 
-Status: proposed
+Status: accepted
+
+Accepted by the maintainer on 19 December 2026.
 
 ## Context
 

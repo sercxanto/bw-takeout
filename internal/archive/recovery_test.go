@@ -19,6 +19,28 @@ import (
 // included (design D7 of organization-export). It writes synthetic plaintext to a test
 // directory, the only test that does so on purpose.
 func TestRecoveryWithStandardTools(t *testing.T) {
+	f := capturetest.IntactOrganization(t)
+	id, data := organizationArchive(t, f)
+	recoverWithStandardTools(t, f, id.String(), data)
+}
+
+// TestRecoveryWithStandardToolsHybrid is the same for an archive written to
+// a hybrid post-quantum recipient, opened with the identity that
+// age-keygen -pq writes (design D6 of hybrid-age-recipients). It needs the
+// age command 1.3.0 or later.
+func TestRecoveryWithStandardToolsHybrid(t *testing.T) {
+	f := capturetest.IntactOrganization(t)
+	id := archivetest.NewHybridKey(t)
+	v, _ := archivetest.Verification(t, f, true)
+	data := archivetest.Build(t, f, v, id.Recipient().String())
+	recoverWithStandardTools(t, f, id.String(), data)
+}
+
+// recoverWithStandardTools decrypts data with the age command and the
+// identity, unpacks it with tar and compares every file with the captured
+// bytes of f. It skips when age or tar is not in the search path.
+func recoverWithStandardTools(t *testing.T, f *capturetest.Fixture, identityText string, data []byte) {
+	t.Helper()
 	agePath, err := exec.LookPath("age")
 	if err != nil {
 		t.Skip("skipped: the age command is not in the search path")
@@ -27,11 +49,9 @@ func TestRecoveryWithStandardTools(t *testing.T) {
 	if err != nil {
 		t.Skip("skipped: the tar command is not in the search path")
 	}
-	f := capturetest.IntactOrganization(t)
-	id, data := organizationArchive(t, f)
 	dir := t.TempDir()
 	identity := filepath.Join(dir, "identity.txt")
-	if err := os.WriteFile(identity, []byte(id.String()+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(identity, []byte(identityText+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	encrypted := filepath.Join(dir, "vault.tar.age")
