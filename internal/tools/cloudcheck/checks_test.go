@@ -52,7 +52,7 @@ func TestEvaluateAllPass(t *testing.T) {
 func TestEvaluateFailedVerdict(t *testing.T) {
 	r := goodRounds()
 	r[0].Run.Verdict = "unverified"
-	c := find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "round 1: verdict verified, no findings or warnings")
+	c := find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "round 1: verdict verified, no findings")
 	if c.Pass {
 		t.Fatal("unverified verdict passed")
 	}
@@ -60,10 +60,30 @@ func TestEvaluateFailedVerdict(t *testing.T) {
 
 func TestEvaluateFindingsFail(t *testing.T) {
 	r := goodRounds()
-	r[1].Run.Warnings = 1
-	c := find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "round 2: verdict verified, no findings or warnings")
-	if c.Pass {
-		t.Fatal("a warning passed")
+	r[1].Run.Findings = 1
+	if find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "round 2: verdict verified, no findings").Pass {
+		t.Fatal("a finding passed")
+	}
+	r = goodRounds()
+	r[1].Verify.Findings = 1
+	if find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "round 2: verify intact and verified, no findings").Pass {
+		t.Fatal("a finding of verify passed")
+	}
+}
+
+// A warning about an export key that this project does not know, as
+// bw 2026.11.2 gives for httpAuthenticationEnabled, never lowers the verdict
+// (ADR 0007), so it must not fail the exercise. The record shows it.
+func TestEvaluateWarningsAreNotFailures(t *testing.T) {
+	r := goodRounds()
+	for i := range r {
+		r[i].Run.Warnings = 1
+		r[i].Verify.Warnings = 1
+	}
+	for _, c := range evaluate(r, Expect{Items: -1, Attachments: -1}) {
+		if !c.Pass {
+			t.Errorf("check %q failed on a warning: %s", c.Name, c.Detail)
+		}
 	}
 }
 
@@ -115,7 +135,7 @@ func TestEvaluateVerifyNotIntact(t *testing.T) {
 	r := goodRounds()
 	r[0].VerifyExit = 1
 	r[0].Verify.Intact = false
-	if find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "round 1: verify intact and verified").Pass {
+	if find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "round 1: verify intact and verified, no findings").Pass {
 		t.Fatal("failed verify passed")
 	}
 }

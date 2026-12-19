@@ -1343,13 +1343,31 @@ cloudcheck -takeout <bw-takeout> -bw <bw> -email <address> [-expect-items 4 -exp
 - `-interrupt` adds a third round: type the password and the code, then press Ctrl-C right after the code, while the run works. The check expects exit status 1, the interrupt message, a logout line and no published generation.
 - `-server` names another server, for example `https://vault.bitwarden.eu`. The default is `https://vault.bitwarden.com`.
 
-**What is checked.** For each round: exit status 0, verdict verified with no finding or warning, all attachment downloads ok, logout ok, and `verify` intact with the same version and counts. Across the rounds: round 2 reports the profile as `reused`, both rounds agree on the counts, the version is a release candidate, and the expected counts hold.
+**What is checked.** For each round: exit status 0, verdict verified with no finding, all attachment downloads ok, logout ok, and `verify` intact with the same version and counts. Warnings are listed in the record and do not fail a check, because they never change the verdict ([ADR 0007](../decisions/0007-bw-versions.md)). Across the rounds: round 2 reports the profile as `reused`, both rounds agree on the counts, the version is a release candidate, and the expected counts hold.
 
 **What stays manual.** Typing the password and the code in each round. Counting the device entries of the account in the web vault under Settings, Security, Devices before and after: one new entry is expected for the whole exercise, none for round 2. Pressing Ctrl-C in the optional round.
 
 **Preparation.** Build `bw-takeout` from the tag of the candidate with `CGO_ENABLED=0` for the system under test, because no Windows archive exists yet, and `cloudcheck` from the same branch. Use the official single-file `bw` of the version in [integrations](integrations.md#tested-bw-versions); it is the case that [limitations](../user/limitations.md#using-bw) call untested on Windows. The system needs no Go and no `age`.
 
-No result is recorded yet. A result goes into a subsection of this section with the record that `cloudcheck` printed, the version of `bw`, the system, and the device counts that the maintainer read.
+A result goes into a subsection of this section with the record that `cloudcheck` printed, the version of `bw`, the system, and the device counts that the maintainer read.
+
+### Cloud and Windows Exercise of 19 December 2026
+
+The maintainer ran `cloudcheck -takeout .\bw-takeout.exe -email <address> -expect-items 4 -expect-attachments 2 -interrupt` in a Windows VM on amd64, against Bitwarden Cloud (US, `https://vault.bitwarden.com`). The Windows version of the VM was not recorded. `bw-takeout.exe` was cross-built with Go 1.27.3 from the tag `v0.1.0-rc.1` (commit `2c72b48b09f9`), not taken from an archive, because there is no Windows archive. `bw` was version **2026.11.2**, installed with Chocolatey, a version that [ADR 0007](../decisions/0007-bw-versions.md) has not checked against its source. The report named `C:\ProgramData\chocolatey\bin\bw.exe`, which is most likely a Chocolatey shim that starts the real `bw.exe` from the package directory. If so, the SHA-256 in the report (`18fd72ba59db834559b91cdbbd5885e7e9de39529338b2e11cefee34cd3cfd89`) is the one of the shim and not of `bw`, and the real program was started through a second process. This was not checked. The account is the maintainer's private account, with two-step login by an authenticator app. It held the four items and two attachments of the [spike](../research/bitwarden-cloud-spike-2026-12-06.md). The throwaway key and the generations lived in a temporary directory that the program removes at the end.
+
+| Round | Profile at the start | Counts in `verify` | Logout | Profile at the end |
+|---|---|---|---|---|
+| 1 | new, the server will list a new device | 4 items, 2 attachments | ok (1.3 s) | kept |
+| 2 | reused | 4 items, 2 attachments | ok (1.3 s) | kept |
+| 3, Ctrl-C after the code | reused | no generation | stopped at the limit (10.3 s) | removed |
+
+- **Both backups** ended with exit status 0, `Verdict: verified`, two of two attachments downloaded and an intact archive of 7 entries in `verify`. The crash dump line read `not limited on this platform`, as [usage](../user/usage.md#what-the-report-shows) says for Windows. The profile was created under `AppData\Local\bw-takeout\profiles`. Round 2 reported the profile as `reused`, so the kept profile works with the real `bw.exe` on Windows and on the Cloud. The prompts of `bw` (master password, choice of the two-step method, code) reached the maintainer in the console.
+- **One warning in each round:** `export_key_unknown`, document `encrypted_export`, field `items[].login.httpAuthenticationEnabled`, on all four items. The verdict stayed verified, as [ADR 0007](../decisions/0007-bw-versions.md) decides. The [spike](../research/bitwarden-cloud-spike-2026-12-06.md) with `bw` 2026.11.1 against the same four items gave no warning, so the key came with `bw` 2026.11.2 or with the server; the exercise cannot tell which. The [code notes of 24 November 2026](../research/bw-cli-code-notes-2026-11-24.md) had found that the model of 2026.11.1 holds the key and its login export does not write it.
+- **Ctrl-C right after the code** ended the run as `Interrupted during login`, exit status 1, no generation. The logout hit the limit of 10 seconds and the run removed the profile, as the [limitations](../user/limitations.md#interrupting-a-backup) describe, so the next run creates a new profile and the server lists a new device. Whether the login had reached the server before the interrupt, and so whether a session stayed there, was not observed.
+- **The printed record** showed four `fail` rows: the checks of the first version counted the warning as a failure. The checks were corrected afterwards (warnings are listed, findings fail), and a replay of the same values through them passes all 20 checks. That replay is not a new run.
+- **Not recorded:** the number of device entries before and after, the Windows version, and whether `bw.exe` was started directly or through the shim. The shim may be why the logout after the interrupt took the whole limit of 10 seconds; that is a guess. **Not run:** the `bw.cmd` of an npm installation on Windows, an account without two-step login, the EU region, and an organization.
+
+Evidence level: manual end-to-end run against Bitwarden Cloud, one account, one afternoon.
 
 ## Skip Report
 

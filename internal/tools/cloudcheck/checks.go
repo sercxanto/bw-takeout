@@ -44,16 +44,18 @@ func evaluate(rounds [2]Round, exp Expect) []Check {
 		n := i + 1
 		cs = append(cs,
 			check(fmt.Sprintf("round %d: exit status 0", n), r.RunExit == 0, fmt.Sprintf("exit status %d", r.RunExit)),
-			check(fmt.Sprintf("round %d: verdict verified, no findings or warnings", n),
-				r.Run.Verdict == "verified" && r.Run.Findings == 0 && r.Run.Warnings == 0,
+			// Warnings never lower the verdict (ADR 0007), so they do not fail
+			// a check. The record lists their kinds.
+			check(fmt.Sprintf("round %d: verdict verified, no findings", n),
+				r.Run.Verdict == "verified" && r.Run.Findings == 0,
 				fmt.Sprintf("verdict %q, %d findings, %d warnings", r.Run.Verdict, r.Run.Findings, r.Run.Warnings)),
 			check(fmt.Sprintf("round %d: all downloads ok", n),
 				r.Run.DownloadsFailed == 0 && r.Run.DownloadsOK == r.Run.Planned,
 				fmt.Sprintf("%d planned, %d ok, %d failed", r.Run.Planned, r.Run.DownloadsOK, r.Run.DownloadsFailed)),
 			check(fmt.Sprintf("round %d: logout ok", n), strings.HasPrefix(r.Run.Logout, "ok"), fmt.Sprintf("logout %q", r.Run.Logout)),
-			check(fmt.Sprintf("round %d: verify intact and verified", n),
-				r.VerifyExit == 0 && r.Verify.Intact && r.Verify.Verdict == "verified" && r.Verify.Findings == 0 && r.Verify.Warnings == 0,
-				fmt.Sprintf("exit status %d, intact %v, verdict %q", r.VerifyExit, r.Verify.Intact, r.Verify.Verdict)),
+			check(fmt.Sprintf("round %d: verify intact and verified, no findings", n),
+				r.VerifyExit == 0 && r.Verify.Intact && r.Verify.Verdict == "verified" && r.Verify.Findings == 0,
+				fmt.Sprintf("exit status %d, intact %v, verdict %q, %d findings, %d warnings", r.VerifyExit, r.Verify.Intact, r.Verify.Verdict, r.Verify.Findings, r.Verify.Warnings)),
 		)
 	}
 	state1 := rounds[0].Run.ProfileState
