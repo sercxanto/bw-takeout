@@ -23,12 +23,23 @@ Each change that users can see adds its line under `Unreleased` in the change it
 
 `v0.1.0` freezes format version 1 of the archive. Before it is tagged:
 
-- a backup run against Bitwarden Cloud with a release candidate, recorded in the test strategy,
-- a test on Windows by the maintainer, and either a Windows archive or the decision to ship `v0.1.0` without one,
+- a backup run against Bitwarden Cloud with a release candidate, recorded in the test strategy; the [Cloud and Windows exercise](testing.md#cloud-and-windows-exercise) makes it,
+- a test on Windows by the maintainer with the real `bw`, the same exercise on Windows, and either a Windows archive or the decision to ship `v0.1.0` without one,
 - an offline read test of a generation on a second system, with `bw-takeout verify` and with the [recovery](../user/recovery.md) steps,
 - the `bw` version the release was tested with recorded in the [list of tested versions](integrations.md#tested-bw-versions), and the known limitations up to date,
 - each proposed ADR either accepted or named as open in the release notes,
 - a change that states the freeze of format version 1 in ADR 0005 and in the specs.
+
+### Status of the Criteria
+
+As of 19 December 2026, after the [Cloud and Windows exercise](testing.md#cloud-and-windows-exercise-of-19-december-2026) of `v0.1.0-rc.1`.
+
+- **Done:** the backup run against Bitwarden Cloud with a candidate, and the test on Windows with the real `bw`. Both ran in one exercise, with `bw` 2026.11.2 installed with Chocolatey.
+- **Open, the version of `bw`:** 2026.11.2 is not checked against its source and not in the [list of tested versions](integrations.md#tested-bw-versions). Its encrypted export holds the key `items[].login.httpAuthenticationEnabled`, which this project does not know, so every run with it shows one `export_key_unknown` warning. A small change, as `bw-version-2026-11` was, checks the version, takes the key into the known set and records the version.
+- **Open, the documents:** [limitations](../user/limitations.md) and the [installation page](../user/installation.md) still call the real `bw` on Windows and Bitwarden Cloud untested, and the known limitations must be up to date for `v0.1.0`. Nine of twelve ADRs are still proposed. The change that states the freeze of format version 1 is not written.
+- **Open, the Windows archive:** to be decided. It would come in `rc.2`. Checking it needs no Cloud login: download, checksum, attestation and `bw-takeout.exe --version`.
+- **Proposal, not decided:** the offline read test on a second system is covered by `TestRecoveryWithStandardTools`, which decrypts a current archive with the real `age` and `tar` in CI, and by the [macOS exercise of 15 November 2026](testing.md#offline-exercise-of-15-november-2026). The criterion could say so and name Windows recovery as not exercised, with `verify` as the way there.
+- **Not needed for `v0.1.0`:** further manual runs against the Cloud. Untested cases such as the EU region, an account without two-step login, organizations on the Cloud and a lapsed premium stay named in the limitations.
 
 ## Deferred
 
