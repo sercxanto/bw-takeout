@@ -26,7 +26,7 @@ A profile SHALL provide one directory for the CLI data and a different, empty di
 - **AND** both are empty
 
 ### Requirement: Teardown keeps a logged-out profile
-Teardown SHALL attempt the logout once a login was started. It SHALL keep the profile directory when the logout succeeded or counted as not needed and the working directory is empty, and SHALL remove it with everything in it otherwise. The directory SHALL be removed also when the logout fails, ends at its limit or is skipped. A failed logout and a failed removal SHALL each be reported, and a failed removal SHALL name the directory.
+Teardown SHALL attempt the logout once a login was started. It SHALL keep the profile directory when `bw` is logged out afterwards and the working directory is empty, and SHALL remove it with everything in it otherwise, also when the logout stopped at its limit or by a second interrupt. A failed logout and a failed removal SHALL each be reported, and a failed removal SHALL name the directory.
 
 #### Scenario: Teardown after a successful run
 - **WHEN** teardown runs after a login and the logout succeeds
@@ -35,9 +35,9 @@ Teardown SHALL attempt the logout once a login was started. It SHALL keep the pr
 - **AND** `bw status` with the profile reports unauthenticated
 
 #### Scenario: Logout fails
-- **WHEN** the logout fails during teardown
+- **WHEN** the logout fails during teardown and the status afterwards reports locked
 - **THEN** the profile directory no longer exists
-- **AND** the failed logout is reported
+- **AND** the failed logout is reported with its reason
 
 #### Scenario: File in the working directory at teardown
 - **WHEN** teardown runs after a logout that succeeded and the working directory holds a file

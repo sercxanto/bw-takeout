@@ -75,7 +75,7 @@ The run SHALL NOT create anything in the target before the forced sync, the fres
 - **AND** the target holds exactly the entries it held before the run
 
 ### Requirement: Logout after every login attempt
-Once the login was started, teardown SHALL call the logout, also when the login failed, because `bw` can be logged in although its session key was refused. A logout whose failure has the class not logged in SHALL count as not needed, because `bw` reported that no account was logged in. Teardown SHALL keep the profile after a logout that succeeded or counts as not needed, and SHALL remove it after any other logout, on every path of the run, including failures, a failed verdict and interrupts.
+Once the login was started, teardown SHALL call the logout, also when the login failed, because `bw` can be logged in although its session key was refused. `bw` SHALL count as logged out when the logout succeeded, or when a status query without the session key after a failed logout reports unauthenticated. Teardown SHALL keep the profile when `bw` is logged out and SHALL remove it otherwise, on every path of the run.
 
 #### Scenario: Login refused
 - **WHEN** the login ends with an output that is not a session key and the logout succeeds
@@ -86,24 +86,34 @@ Once the login was started, teardown SHALL call the logout, also when the login 
 #### Scenario: Login refused by the server
 - **WHEN** the login exits with code 1, the answer to the question is no, the logout exits with code 1 and the status afterwards reports unauthenticated
 - **THEN** the logout is called once
-- **AND** the logout counts as not needed because `bw` reported no login
+- **AND** `bw` counts as logged out and the logout as not needed
 - **AND** the profile directory still exists
 - **AND** the run ends with the status for no generation
 
 #### Scenario: Login refused twice
-- **WHEN** two logins exit with code 1, the first answer is yes, the second is no, and each logout counts as not needed
+- **WHEN** two logins exit with code 1, the first answer is yes, the second is no, and after each logout the status reports unauthenticated
 - **THEN** the logout is called twice, once before the second login and once in teardown
 - **AND** the profile directory still exists
 
 #### Scenario: bw logged itself out during the run
 - **WHEN** the login succeeded, a later command fails, `bw` is no longer logged in, the logout exits with code 1 and the status afterwards reports unauthenticated
-- **THEN** the logout counts as not needed because `bw` reported no login
+- **THEN** `bw` counts as logged out and the logout as not needed
 - **AND** the profile directory still exists
 
 #### Scenario: Logout refused while bw stays logged in
 - **WHEN** the logout exits with code 1 and the status afterwards reports locked
-- **THEN** the logout counts as failed with the class locked
+- **THEN** the logout counts as failed because `bw` is still logged in
 - **AND** the profile directory no longer exists
+
+#### Scenario: Status query after a failed logout fails
+- **WHEN** the logout exits with code 1 and the status query that follows fails as well
+- **THEN** the logout counts as failed because the status query failed
+- **AND** the profile directory no longer exists
+
+#### Scenario: Successful logout
+- **WHEN** the logout exits with code 0
+- **THEN** no status query follows it
+- **AND** the profile directory still exists
 
 #### Scenario: Failure before the login
 - **WHEN** the version query fails with a new profile
@@ -111,20 +121,25 @@ Once the login was started, teardown SHALL call the logout, also when the login 
 - **AND** the run ends with the status for no generation
 
 ### Requirement: Logout is bounded
-The logout SHALL end after at most 10 seconds. A logout that has not ended by then SHALL be stopped and counted as not successful. The profile SHALL then be removed as after any other logout that was not successful.
+The logout SHALL end after at most 10 seconds, the status query that follows a failed logout included. A logout that has not ended by then SHALL be stopped and counted as failed because it stopped at the limit. The profile SHALL then be removed as after any other failed logout.
 
 #### Scenario: Logout hangs
 - **WHEN** the logout does not end within 10 seconds
-- **THEN** it is stopped and reported as not successful
+- **THEN** it is stopped and reported as failed because it stopped at the limit
+- **AND** the profile directory no longer exists
+
+#### Scenario: Status query after the logout hangs
+- **WHEN** the logout exits with code 1 and the status query that follows does not end before the 10 seconds are over
+- **THEN** the status query is stopped and the logout is reported as failed because it stopped at the limit
 - **AND** the profile directory no longer exists
 
 ### Requirement: Interrupts end the run and keep teardown
-The first interrupt SHALL end the run. A generation that is not committed yet SHALL be aborted, so that nothing of it stays in the target. The run SHALL print a message on standard error that the logout follows within the limit and that another interrupt skips it. It SHALL then tear down.
+The first interrupt SHALL end the run. A generation that is not committed yet SHALL be aborted, so that nothing of it stays in the target. The run SHALL print a message on standard error that the logout follows within the limit and that another interrupt stops it. It SHALL then tear down. A first interrupt that arrives during teardown SHALL NOT stop the logout.
 
 #### Scenario: Interrupt during the attachments
 - **WHEN** an interrupt arrives while an attachment is downloaded and the logout then succeeds
 - **THEN** no generation and no partial directory of this run are in the target
-- **AND** the message about the logout is printed on standard error
+- **AND** `Interrupted. Logging out, at most 10 s. Press Ctrl-C again to stop the logout.` is printed on standard error
 - **AND** the logout is called and the profile directory still exists
 - **AND** the run ends with the status for no generation
 
@@ -132,14 +147,26 @@ The first interrupt SHALL end the run. A generation that is not committed yet SH
 - **WHEN** an interrupt arrives during the snapshot
 - **THEN** the target holds exactly the entries it held before the run
 
+#### Scenario: First interrupt during the logout
+- **WHEN** the first interrupt arrives while the logout of teardown runs and the logout then succeeds
+- **THEN** the logout is not stopped
+- **AND** the profile directory still exists
+- **AND** the report states that the run was interrupted
+
 ### Requirement: An interrupt during teardown ends the logout
-An interrupt during teardown SHALL stop the logout at once and SHALL count it as not successful. Removing the profile SHALL NOT be interrupted. An interrupt that arrives after the first one but before the logout starts SHALL make the logout end without starting a `bw` process.
+The second interrupt SHALL stop the logout, and the status query that follows it, as the limit does, and SHALL count the logout as failed because the second interrupt stopped it. Removing the profile SHALL NOT be interrupted. A second interrupt that arrives before the logout starts SHALL make the logout end without starting a `bw` process. The run SHALL print a message on standard error that the logout stops.
 
 #### Scenario: Second interrupt during the logout
 - **WHEN** a second interrupt arrives while the logout runs
 - **THEN** the logout is stopped
+- **AND** `Interrupted again. Stopping the logout.` is printed on standard error
 - **AND** the profile directory no longer exists
-- **AND** the report states that the logout was skipped
+- **AND** the report states that the logout failed because the second interrupt stopped it
+
+#### Scenario: Second interrupt before the logout
+- **WHEN** two interrupts arrive during the snapshot
+- **THEN** no logout process is started
+- **AND** the profile directory no longer exists
 
 ### Requirement: The run decides on interrupts itself
 The run SHALL record that it was interrupted and SHALL report an interrupted run as interrupted, whatever class the failure of the last `bw` command has. On Unix, the interrupt, quit, terminate and hangup signals SHALL count as interrupts.
@@ -220,10 +247,13 @@ The report SHALL name the published generation by its path, or state that none w
 - **THEN** the report names the phase, the operation, its class and the organization ID
 
 #### Scenario: Logout without a login
-- **WHEN** the logout counts as not needed because `bw` reported no login
-- **THEN** the report line of the logout states that it was not needed because `bw` reported no login, with its duration
+- **WHEN** the logout exits with code 1 and the status afterwards reports unauthenticated
+- **THEN** the report line of the logout is `Logout:      not needed` followed by its duration
 - **AND** the report line does not state that the logout failed
-- **AND** it differs from the line of a run that started no login
+
+#### Scenario: Logout lines
+- **WHEN** the logout succeeded, no login was started, or the logout failed because `bw` is still logged in, because the status query failed, because it stopped at the limit or because the second interrupt stopped it
+- **THEN** the report line of the logout is `ok` with its duration, `not needed`, or `failed (bw is still logged in)`, `failed (the status query failed)`, `failed (stopped at the limit)` or `failed (stopped by the second interrupt)`, each failed line with its duration
 
 ### Requirement: Report holds no vault content and no bw text
 The report SHALL NOT contain item names, user names, passwords, notes, field values, key material, attachment file names, organization names, the session key or text that `bw` wrote. Characters that are not printable SHALL be replaced in every value it prints. The prompts of `bw` during the login reach the terminal directly and are not part of the report.
@@ -246,14 +276,14 @@ The report SHALL NOT contain item names, user names, passwords, notes, field val
 - **AND** the report holds no warning about the key, and the verdict is the one the other checks set
 
 ### Requirement: Exit status of a backup
-The exit status SHALL be 0 for a published generation with a verified capture and a complete teardown, 3 for a published generation with an unverified capture and a complete teardown, and 4 for a published generation whose logout was not successful or whose profile could not be removed. A logout that counts as not needed SHALL count as successful. A complete teardown keeps the profile after such a logout. It SHALL be 1 when no generation is published, and 2 for a usage error.
+The exit status SHALL be 0 for a published generation with a verified capture, 3 for a published generation with an unverified capture, and 4 for a published generation whose profile had to be removed and could not be. A failed logout whose profile was removed SHALL NOT change the exit status. It SHALL be 1 when no generation is published, and 2 for a usage error.
 
 #### Scenario: Verified backup
 - **WHEN** the capture is verified, the generation is published, the logout succeeds and the profile is kept
 - **THEN** the exit status is 0
 
 #### Scenario: Verified backup, bw reported no login at the logout
-- **WHEN** the capture is verified, the generation is published, the logout counts as not needed because `bw` reported no login, and the profile is kept
+- **WHEN** the capture is verified, the generation is published, the logout exits with code 1, the status afterwards reports unauthenticated, and the profile is kept
 - **THEN** the exit status is 0
 
 #### Scenario: Unverified backup
@@ -261,10 +291,15 @@ The exit status SHALL be 0 for a published generation with a verified capture an
 - **THEN** the exit status is 3
 
 #### Scenario: Published generation, logout failed
-- **WHEN** the generation is published and the logout fails
-- **THEN** the exit status is 4
-- **AND** the report names the published generation
+- **WHEN** the capture is verified, the generation is published, the logout fails and the profile is removed
+- **THEN** the exit status is 0
+- **AND** the report names the published generation and the failed logout
 - **AND** the profile directory no longer exists
+
+#### Scenario: Published generation, profile not removed
+- **WHEN** the generation is published, the logout fails and the profile cannot be removed
+- **THEN** the exit status is 4
+- **AND** the report names the published generation and the path of the profile
 
 #### Scenario: Failed verdict
 - **WHEN** the verification result is failed
@@ -390,10 +425,10 @@ Before the login, the report SHALL name the profile path and state whether the p
 - **THEN** the last lines of the report state that the profile was removed
 
 ### Requirement: A refused login can be tried again
-When a login fails with the class exit and an exit code of `bw`, and fewer than three attempts were made, the run SHALL ask on standard error whether to try again and read the answer from the terminal. On yes it SHALL log out within the logout limit and, if that logout succeeded or counts as not needed, log in again with the same profile. A run SHALL make at most three attempts. Any other login failure SHALL end the run without the question.
+When a login fails with the class exit and an exit code of `bw`, and fewer than three attempts were made, the run SHALL ask on standard error whether to try again and read the answer from the terminal. On yes it SHALL log out within the logout limit and, if `bw` is logged out afterwards as "Logout after every login attempt" decides, log in again with the same profile. A run SHALL make at most three attempts. Any other login failure SHALL end the run without the question.
 
 #### Scenario: Login at the second attempt
-- **WHEN** the first login exits with code 1, the answer is yes, the logout counts as not needed and the second login succeeds
+- **WHEN** the first login exits with code 1, the answer is yes, the logout exits with code 1 while the status reports unauthenticated, and the second login succeeds
 - **THEN** the run goes on with the snapshot as after a first successful login
 - **AND** both logins used the same profile directory
 - **AND** a verified capture ends with exit status 0 and the profile kept
@@ -422,7 +457,7 @@ When a login fails with the class exit and an exit code of `bw`, and fewer than 
 - **AND** the profile directory no longer exists
 
 ### Requirement: Answers that end the login
-An answer of no, or the end of input, SHALL end the run with no generation and the failure of the last login attempt. An answer that is neither yes nor no SHALL repeat the question without starting a login. An empty answer SHALL count as yes. An interrupt while the question waits SHALL end the run as interrupted. Each of these SHALL tear down as any other run that ends after a login attempt.
+An answer of no, or the end of input, SHALL end the run with no generation and the failure of the last login attempt. The end of input SHALL count as no at once. An answer that is neither yes nor no SHALL repeat the question without starting a login. An empty answer SHALL count as yes. An interrupt while the question waits SHALL end the run as interrupted. Each of these SHALL tear down as any other run that ends after a login attempt.
 
 #### Scenario: Answer no
 - **WHEN** the first login exits with code 1 and the answer is `n`
@@ -584,12 +619,16 @@ Before the first `bw` process of a call, the backup command SHALL run the checks
 - **THEN** the run of the second account fails its checks before its first `bw` process
 
 ### Requirement: Accounts are backed up one after the other
-The backup command SHALL start the run of an account only after the run of the account before it has torn down. A run that ends without a generation for any reason other than an interrupt, a login that `bw` ended by a signal, or a login that `bw` ended with exit code 0 and without a session key SHALL NOT keep the next account from being backed up.
+The backup command SHALL start the run of an account only after the run of the account before it has torn down. A run that ends without a generation SHALL NOT keep the next account from being backed up, unless it was interrupted or its login failed in a way other than a refusal by `bw` with an exit code.
 
 #### Scenario: Login of the first account declined
 - **WHEN** the first login of the first of two accounts exits with code 1 and the answer to the question is no
 - **THEN** the run of the first account tears down
 - **AND** the run of the second account starts its login
+
+#### Scenario: Three refused logins of the first account
+- **WHEN** three logins of the first of two accounts exit with code 1 and both answers are yes
+- **THEN** the run of the second account starts its login
 
 #### Scenario: Failed verdict of the first account
 - **WHEN** the capture of the first of two accounts is judged failed
@@ -600,7 +639,7 @@ The backup command SHALL start the run of an account only after the run of the a
 - **THEN** the setup lines of the second account state that the profile is reused
 
 ### Requirement: An interrupt ends the remaining accounts
-An interrupt SHALL end the run of the current account as "Interrupts end the run and keep teardown" requires, and the backup command SHALL start no later account, also when the interrupt arrives between two runs. A login that `bw` ended by a signal, or with exit code 0 and without a session key, SHALL end the call in the same way after the teardown of that account, and the interrupt SHALL be reported on standard error.
+An interrupt SHALL end the run of the current account as "Interrupts end the run and keep teardown" requires, and the backup command SHALL start no later account, also when the interrupt arrives between two runs; an interrupt between two runs SHALL be reported on standard error. A login failure other than a refusal by `bw` with an exit code SHALL end the call in the same way after the teardown of that account, without a message of an interrupt.
 
 #### Scenario: Interrupt during the first of two accounts
 - **WHEN** an interrupt arrives during the snapshot of the first of two accounts
@@ -624,6 +663,12 @@ An interrupt SHALL end the run of the current account as "Interrupts end the run
 - **THEN** the question is not asked
 - **AND** no `bw` process was started for the second account
 
+#### Scenario: Login without a terminal
+- **WHEN** the first of two accounts cannot log in because standard input is not a terminal
+- **THEN** no `bw` process was started for the second account
+- **AND** the summary names the second account as not started
+- **AND** standard error holds no message of an interrupt
+
 ### Requirement: A header names each account before its login
 Before the setup lines of each account it backs up, the backup command SHALL print a header with the position of the account in the call, the number of accounts of the call, the account name, its login address and its server. The header SHALL be part of the report and SHALL also be written to standard error when standard output is not a terminal. The standalone backup command SHALL print no header.
 
@@ -640,7 +685,7 @@ Before the setup lines of each account it backs up, the backup command SHALL pri
 - **THEN** neither the report nor standard error holds a header
 
 ### Requirement: A summary closes a call over several accounts
-After the last run of a call over more than one account, the report SHALL show a summary with one line per account of the call in its order: the account name and its result, which is verified or unverified with the generation, with a note when the logout or the profile removal failed, failed with the failure that ended its run, skipped with its failed check, or not started. A call over one account SHALL show no summary.
+After the last run of a call over more than one account, the report SHALL show a summary with one line per account of the call in its order: the account name and its result, which is verified or unverified with the generation, with a note when the profile could not be removed, failed with the failure that ended its run, skipped with its failed check, or not started. A call over one account SHALL show no summary.
 
 #### Scenario: Mixed results
 - **WHEN** of three accounts the first is verified, the second is skipped because its target is missing and the third is unverified
@@ -650,6 +695,10 @@ After the last run of a call over more than one account, the report SHALL show a
 - **WHEN** an interrupt ends the first of two accounts
 - **THEN** the summary names the first as failed because it was interrupted and the second as not started
 
+#### Scenario: Verified with a failed logout
+- **WHEN** an account is verified, its logout fails and its profile is removed
+- **THEN** its summary line names it as verified with its generation and no note
+
 #### Scenario: One account
 - **WHEN** the backup command backs up one account
 - **THEN** the report shows no summary
@@ -658,7 +707,7 @@ After the last run of a call over more than one account, the report SHALL show a
 The run of each account SHALL have the status that "Exit status of a backup" defines. The exit status of the backup command SHALL be the highest ranked status of its runs, ranked 1 before 4 before 3 before 0. A skipped account and an account not started SHALL count as 1. A usage error SHALL give 2 and SHALL start no run.
 
 #### Scenario: Verified and unverified
-- **WHEN** one account is verified and another unverified, each with a complete teardown
+- **WHEN** one account is verified and another unverified, each with its profile kept or removed
 - **THEN** the exit status is 3
 
 #### Scenario: Verified and failed
@@ -666,9 +715,13 @@ The run of each account SHALL have the status that "Exit status of a backup" def
 - **THEN** the exit status is 1
 
 #### Scenario: Unverified and a failed logout
-- **WHEN** one account is unverified with a complete teardown and another is verified with a failed logout
+- **WHEN** one account is unverified with its profile kept and another is verified with a failed logout and its profile removed
+- **THEN** the exit status is 3
+
+#### Scenario: Unverified and a profile not removed
+- **WHEN** one account is unverified with its profile kept and another is verified with a profile that could not be removed
 - **THEN** the exit status is 4
 
 #### Scenario: Every account verified
-- **WHEN** every account is verified with a complete teardown
+- **WHEN** every account is verified, each with its profile kept or removed
 - **THEN** the exit status is 0
