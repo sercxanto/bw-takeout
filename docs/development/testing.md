@@ -1,6 +1,6 @@
 # Test Strategy
 
-Each test names its evidence level, and results of different levels are reported apart. **Mock** means synthetic fixtures and the fake `bw`, which run in `go test` and in CI on Linux, macOS and Windows. **Automated end-to-end** means the built `bw-takeout` and the official `bw` against a live Vaultwarden server with a synthetic account, run by hand or by the workflow `vaultwarden.yml`. **Manual** means an exercise that needs a person at a terminal or a private account, such as the login, the backup against Bitwarden Cloud and the recovery on a second system.
+Each test names its evidence level, and results of different levels are reported apart. **Mock** means synthetic fixtures and the fake `bw`, which run in `go test` and in CI on Linux, macOS and Windows. **Automated end-to-end** means the built `bw-takeout` and the official `bw` against a live Vaultwarden server with a synthetic account, run by hand or by the workflow `vaultwarden.yml`. **Manual** means an exercise that needs a person at a terminal or a private account, such as a backup at a terminal against Vaultwarden, the backup against Bitwarden Cloud and the recovery on a second system.
 
 Each test of a spec scenario carries the scenario's name, for example `TestOneDownloadFails`. Concurrent runs, interrupted writing and offline decryption are tested with synthetic data, see [archive and publishing tests](#archive-and-publishing-tests). Stale local state is tested against the fake `bw`. Organization roles are tested against the fake `bw` for owner, admin, user and the other roles, and for admin and user against Vaultwarden 1.37.4 in the [organization scenario](#vaultwarden-tests), which is also the live vault test; an owner run against Vaultwarden is not part of it, and Bitwarden Cloud is not tested.
 
@@ -79,116 +79,6 @@ They are not offline. Each test creates a fresh profile, and the first start of 
 | `TestRealBWCleanExitInCallingEnvironment` | `BW_CLEANEXIT=true` in the calling environment does not reach `bw`, the sync still fails | exit code 0 when `BW_CLEANEXIT` is present |
 | `TestRealBWLoginWithoutTerminal` | the real terminal check refuses the login with `/dev/null` on standard input | login refused by the fake terminal |
 
-### Manual Login Exercise
-
-The login cannot run in `go test`, because it needs a terminal and a person who types. The development tool `internal/tools/loginprobe` runs it by hand against a Vaultwarden instance with a synthetic account. It creates a profile, queries the version, sets the server, logs in, reads the status, syncs, reads the status again, logs out and tears down. It prints each step with ok or the failure class, the form of the session key, the status values, whether `lastSync` is later than the start, and the number of `user_` entries left in the data file after the logout. It never prints the session key or any text of `bw`. The logout runs after every login attempt, also a failed one, because `bw` can be logged in although the client refused its session key.
-
-The procedure follows the [live probe](../research/vaultwarden-live-probe-2026-11-14.md). Vaultwarden runs inside the dev container on loopback, and the port is forwarded to the host. All files go to the ignored `.local/` directory. Run every command from the repository root.
-
-**1. Fetch Vaultwarden 1.37.4.** The image index is pinned by digest. The manifest for the architecture of the container is taken from the index, and every blob is checked against its digest before it is used. Only the server binary `vaultwarden` and the directory `web-vault/` are unpacked, not the Alpine system around them. Docker is not needed.
-
-```sh
-VW="$PWD/.local/vaultwarden"
-mkdir -p "$VW/blobs" "$VW/root" "$VW/data"
-REPO=vaultwarden/server
-INDEX=sha256:19ea2b669945d842dadc3d500f2d6a795866a003330f59a47b9634658bae98bb
-ARCH=$(go env GOARCH)
-TOKEN=$(curl -fsS "https://auth.docker.io/token?service=registry.docker.io&scope=repository:$REPO:pull" | jq -r .token)
-fetch() {
-  curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: $3" \
-    -o "$VW/blobs/${2#sha256:}" "https://registry-1.docker.io/v2/$REPO/$1/$2" &&
-  echo "${2#sha256:}  $VW/blobs/${2#sha256:}" | sha256sum -c --quiet
-}
-fetch manifests "$INDEX" application/vnd.oci.image.index.v1+json
-MANIFEST=$(jq -r --arg a "$ARCH" '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $a) | .digest' "$VW/blobs/${INDEX#sha256:}")
-fetch manifests "$MANIFEST" application/vnd.oci.image.manifest.v1+json
-for d in $(jq -r '.config.digest, .layers[].digest' "$VW/blobs/${MANIFEST#sha256:}"); do fetch blobs "$d" '*/*'; done
-for d in $(jq -r '.layers[].digest' "$VW/blobs/${MANIFEST#sha256:}"); do
-  tar -tzf "$VW/blobs/${d#sha256:}" | grep -E '^(vaultwarden$|web-vault/)' >"$VW/members" || continue
-  tar -xzf "$VW/blobs/${d#sha256:}" -C "$VW/root" --no-recursion -T "$VW/members"
-done
-"$VW/root/vaultwarden" --version
-sha256sum "$VW/root/vaultwarden"
-cat "$VW/root/web-vault/vw-version.json"
-```
-
-On Linux arm64 the manifest is `sha256:c82bc74bb0a88821fd3fbce48e7867e8aca4e492e512970a309d02a629ab91d4`, the binary prints `Vaultwarden 1.37.4` and has the SHA-256 of the live probe, `ae658947f85964e934d7673d9cab4c0edbce8e6167422d6ff3b10008e125421d`, and the web vault file names version 2026.7.0. A different value stops the exercise. The line `Web-Vault Version file missing` after the version is expected, because the binary looks for the web vault in its default place.
-
-**2. Create a certificate for `localhost`,** valid for seven days. `bw` refuses servers without HTTPS and trusts this certificate through `NODE_EXTRA_CA_CERTS`, which the tool sets from `-ca`.
-
-```sh
-openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 7 \
-  -subj /CN=localhost -addext subjectAltName=DNS:localhost,IP:127.0.0.1 \
-  -keyout "$VW/key.pem" -out "$VW/cert.pem"
-chmod 600 "$VW/key.pem"
-```
-
-**3. Start the server** in its own terminal of the dev container. Sign-ups are open, SMTP is not configured and icon downloads are off. Stop it later with Ctrl-C.
-
-```sh
-VW="$PWD/.local/vaultwarden"
-DATA_FOLDER="$VW/data" WEB_VAULT_FOLDER="$VW/root/web-vault" \
-ROCKET_ADDRESS=127.0.0.1 ROCKET_PORT=8087 \
-ROCKET_TLS="{certs=\"$VW/cert.pem\",key=\"$VW/key.pem\"}" \
-DOMAIN=https://localhost:8087 SIGNUPS_ALLOWED=true DISABLE_ICON_DOWNLOAD=true \
-"$VW/root/vaultwarden"
-```
-
-Check it from another terminal with `curl -fsS --cacert "$VW/cert.pem" https://localhost:8087/alive`, which prints a time.
-
-**4. Forward the port.** VS Code forwards port 8087 to the host when the server starts listening. Otherwise add it in the Ports view. The local address must be `localhost:8087`, because the certificate and `DOMAIN` name it. The instance is then reachable from the host only.
-
-**5. Register the account.** The maintainer opens `https://localhost:8087` in a browser on the host, accepts the self-signed certificate, registers a synthetic account with an address under `example.invalid` and a password used nowhere else, and enables two-step login with an authenticator app. Nothing else goes into the vault. The password and the TOTP seed never go into the repository, a file or the chat.
-
-**6. Build the tool** for the dev container and for macOS:
-
-```sh
-go build -o .local/bin/loginprobe ./internal/tools/loginprobe
-GOOS=darwin GOARCH=arm64 go build -o .local/bin/loginprobe-darwin-arm64 ./internal/tools/loginprobe
-```
-
-**7. Run the five cases in a terminal of the dev container** (Linux arm64, `bw` in the npm layout). The terminal must be a real one, not the output panel of a task. Use a second terminal, because the server runs in the first. Define the call once from the repository root, then run the cases one after the other:
-
-```sh
-VW="$PWD/.local/vaultwarden"
-probe() { .local/bin/loginprobe -bw "$(command -v bw)" -server https://localhost:8087 -ca "$VW/cert.pem"; }
-echoed() { stty -a | tr ' ;' '\n\n' | grep -x -- '-\{0,1\}echo'; }
-```
-
-| Case | Command | What the person does |
-|---|---|---|
-| 1. Successful login with TOTP | `probe; echo "exit $?"; echoed` | Enter address, password and code |
-| 2. Wrong password | `probe; echo "exit $?"; echoed` | Enter address and a wrong password |
-| 3. Interrupt at the password prompt | `probe; echo "exit $?"; echoed` | Enter the address, then press Ctrl-C at the password prompt |
-| 4. Standard input from `/dev/null` | `probe </dev/null; echo "exit $?"; echoed` | Nothing. No prompt may appear |
-| 5. Standard output of the tool to a file | `probe >"$VW/probe-out.txt"; echo "exit $?"; echoed; cat "$VW/probe-out.txt"; grep -cE '[A-Za-z0-9+/]{80,}' "$VW/probe-out.txt"` | As in case 1. The prompts still appear, because they go to standard error |
-
-`echoed` prints `echo` when the terminal echoes typed characters and `-echo` when it does not. In case 5 the `grep` counts lines that could hold a session key and must print 0.
-
-**8. Run the two terminal-dependent cases on macOS** with the official single-file `bw`, which is not the npm package under Node, and with the tool built for darwin/arm64. Saving and restoring the terminal state uses other system calls there. In a folder outside the project, in Terminal on the Mac:
-
-```sh
-curl -fLO https://github.com/bitwarden/clients/releases/download/cli-v2026.11.2/bw-bit-macos-arm64-2026.11.2.zip
-shasum -a 256 bw-bit-macos-arm64-2026.11.2.zip
-unzip bw-bit-macos-arm64-2026.11.2.zip
-./bw --version
-```
-
-The hash must be `845b659c61251c2b6ac88c2f9ddfe72f7d17f28a27cd4c424f0893a6aea9cbc9`, the digest that GitHub lists for this asset of the release `cli-v2026.11.2`. The single-file zips carry `bw-bit-` (with the Bitwarden-licensed additions) or `bw-oss-` in their name; the exercise uses the `bw-bit-` build. Copy `.local/bin/loginprobe-darwin-arm64` and `.local/vaultwarden/cert.pem` from the dev container into the same folder. Then check the forwarded port with `curl -fsS --cacert cert.pem https://localhost:8087/alive` and define the call:
-
-```sh
-probe() { ./loginprobe-darwin-arm64 -bw "$PWD/bw" -server https://localhost:8087 -ca "$PWD/cert.pem"; }
-echoed() { stty -a | tr ' ;' '\n\n' | grep -x -- '-\{0,1\}echo'; }
-```
-
-Run case 1 and case 3 of the table above. The other three cases do not depend on the platform and are not repeated. Do not run the macOS cases when the login fails in the dev container.
-
-**What to record.** For each run: the system, the case, every line the tool printed, the exit status, the output of `echoed`, which prompts appeared, and anything unexpected on the terminal. Once per system: the output of `bw --version`, the SHA-256 of the resolved `bw` file (`sha256sum "$(readlink -f "$(command -v bw)")"` in the dev container, `shasum -a 256 bw` on macOS), `go version`, the operating system version (`uname -a`, `sw_vers` on macOS), and whether the probe left its profile behind (`ls -d "${TMPDIR:-/tmp}"/bw-takeout-loginprobe-*` should find nothing). Once for the server: the Vaultwarden version, the web vault version and, if the web vault shows them, the number of device entries of the account after all runs. Never record the session key, the password, the code, the TOTP seed or text that `bw` wrote to the terminal beyond the prompt names.
-
-**9. Clean up.** Stop the server with Ctrl-C, remove `.local/vaultwarden` and `.local/bin/loginprobe*` in the dev container, remove the folder on the Mac, and delete the entry of the synthetic account from the authenticator app.
-
-The result is in the [login exercise of 15 November 2026](../research/login-exercise-2026-11-15.md).
-
 ## Collection Tests
 
 `internal/collect` has two layers of tests:
@@ -223,11 +113,64 @@ Evidence level: mock.
 
 ### Manual Backup Exercise
 
-The backup needs a terminal and a person who types, so it cannot run in `go test`. This exercise runs `bw-takeout backup` by hand against the Vaultwarden instance of the [login exercise](#manual-login-exercise), with a synthetic account. It runs the whole backup against a real server, measures how long the logout takes and checks whether an archived item with an attachment reaches the generation. All files go to the ignored `.local/` directory. Run every command from the repository root in a real terminal of the dev container.
+The backup needs a terminal and a person who types, so it cannot run in `go test`. This exercise runs `bw-takeout backup` by hand against a Vaultwarden instance in the dev container, with a synthetic account. It runs the whole backup against a real server, measures how long the logout takes and checks whether an archived item with an attachment reaches the generation. All files go to the ignored `.local/` directory. Run every command from the repository root in a real terminal of the dev container.
 
-**1. Start the server.** Follow steps 1 to 4 of the login exercise: fetch Vaultwarden 1.37.4, create the certificate, start the server and forward port 8087.
+**1. Start the server.** Vaultwarden runs inside the dev container on loopback, as in the [live probe](../research/vaultwarden-live-probe-2026-11-14.md), and its port is forwarded to the host.
 
-**2. Prepare the account** in the web vault at `https://localhost:8087` on the host. Use a synthetic account with an address under `example.invalid`, a password used nowhere else, and two-step login with an authenticator app. The account of the login exercise can be reused. The vault holds exactly:
+**1a. Fetch Vaultwarden 1.37.4.** The image index is pinned by digest. The manifest for the architecture of the container is taken from the index, and every blob is checked against its digest before it is used. Only the server binary `vaultwarden` and the directory `web-vault/` are unpacked, not the Alpine system around them. Docker is not needed.
+
+```sh
+VW="$PWD/.local/vaultwarden"
+mkdir -p "$VW/blobs" "$VW/root" "$VW/data"
+REPO=vaultwarden/server
+INDEX=sha256:19ea2b669945d842dadc3d500f2d6a795866a003330f59a47b9634658bae98bb
+ARCH=$(go env GOARCH)
+TOKEN=$(curl -fsS "https://auth.docker.io/token?service=registry.docker.io&scope=repository:$REPO:pull" | jq -r .token)
+fetch() {
+  curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: $3" \
+    -o "$VW/blobs/${2#sha256:}" "https://registry-1.docker.io/v2/$REPO/$1/$2" &&
+  echo "${2#sha256:}  $VW/blobs/${2#sha256:}" | sha256sum -c --quiet
+}
+fetch manifests "$INDEX" application/vnd.oci.image.index.v1+json
+MANIFEST=$(jq -r --arg a "$ARCH" '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $a) | .digest' "$VW/blobs/${INDEX#sha256:}")
+fetch manifests "$MANIFEST" application/vnd.oci.image.manifest.v1+json
+for d in $(jq -r '.config.digest, .layers[].digest' "$VW/blobs/${MANIFEST#sha256:}"); do fetch blobs "$d" '*/*'; done
+for d in $(jq -r '.layers[].digest' "$VW/blobs/${MANIFEST#sha256:}"); do
+  tar -tzf "$VW/blobs/${d#sha256:}" | grep -E '^(vaultwarden$|web-vault/)' >"$VW/members" || continue
+  tar -xzf "$VW/blobs/${d#sha256:}" -C "$VW/root" --no-recursion -T "$VW/members"
+done
+"$VW/root/vaultwarden" --version
+sha256sum "$VW/root/vaultwarden"
+cat "$VW/root/web-vault/vw-version.json"
+```
+
+On Linux arm64 the manifest is `sha256:c82bc74bb0a88821fd3fbce48e7867e8aca4e492e512970a309d02a629ab91d4`, the binary prints `Vaultwarden 1.37.4` and has the SHA-256 of the live probe, `ae658947f85964e934d7673d9cab4c0edbce8e6167422d6ff3b10008e125421d`, and the web vault file names version 2026.7.0. A different value stops the exercise. The line `Web-Vault Version file missing` after the version is expected, because the binary looks for the web vault in its default place.
+
+**1b. Create a certificate for `localhost`,** valid for seven days. `bw` refuses servers without HTTPS and trusts this certificate through `NODE_EXTRA_CA_CERTS`, which `bw-takeout` sets from `--ca`.
+
+```sh
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 7 \
+  -subj /CN=localhost -addext subjectAltName=DNS:localhost,IP:127.0.0.1 \
+  -keyout "$VW/key.pem" -out "$VW/cert.pem"
+chmod 600 "$VW/key.pem"
+```
+
+**1c. Start the server** in its own terminal of the dev container. Sign-ups are open, SMTP is not configured and icon downloads are off. Stop it later with Ctrl-C.
+
+```sh
+VW="$PWD/.local/vaultwarden"
+DATA_FOLDER="$VW/data" WEB_VAULT_FOLDER="$VW/root/web-vault" \
+ROCKET_ADDRESS=127.0.0.1 ROCKET_PORT=8087 \
+ROCKET_TLS="{certs=\"$VW/cert.pem\",key=\"$VW/key.pem\"}" \
+DOMAIN=https://localhost:8087 SIGNUPS_ALLOWED=true DISABLE_ICON_DOWNLOAD=true \
+"$VW/root/vaultwarden"
+```
+
+Check it from another terminal with `curl -fsS --cacert "$VW/cert.pem" https://localhost:8087/alive`, which prints a time.
+
+**1d. Forward the port.** VS Code forwards port 8087 to the host when the server starts listening. Otherwise add it in the Ports view. The local address must be `localhost:8087`, because the certificate and `DOMAIN` name it. The instance is then reachable from the host only.
+
+**2. Prepare the account** in the web vault at `https://localhost:8087` on the host. Use a synthetic account with an address under `example.invalid`, a password used nowhere else, and two-step login with an authenticator app. The vault holds exactly:
 
 - a login item with a passkey,
 - a login item with one attachment,
@@ -288,11 +231,20 @@ ls -A ~/.local/state/bw-takeout/profiles
 
 The `tar -t` line lists entry names only, which hold IDs, and writes nothing to disk. It shows whether the attachment of the archived item is in the generation. The profile location holds the kept profile of the server and its lock file and nothing else; on macOS it is `~/Library/Application Support/bw-takeout/profiles`.
 
-**6. On macOS, if possible,** repeat runs 1 and 3 with the official single-file `bw` of the pin, 2026.11.2, and `bw-takeout-darwin-arm64`, as in step 8 of the login exercise, with `--bw "$PWD/bw"`, and the generation of run 1 checked with `verify`.
+**6. On macOS, if possible,** repeat runs 1 and 3 with the official single-file `bw` of the pin, 2026.11.2, and `bw-takeout-darwin-arm64`, with `--bw "$PWD/bw"`, and the generation of run 1 checked with `verify`. Fetch `bw` in a folder outside the project, in Terminal on the Mac:
+
+```sh
+curl -fLO https://github.com/bitwarden/clients/releases/download/cli-v2026.11.2/bw-bit-macos-arm64-2026.11.2.zip
+shasum -a 256 bw-bit-macos-arm64-2026.11.2.zip
+unzip bw-bit-macos-arm64-2026.11.2.zip
+./bw --version
+```
+
+The hash must be `845b659c61251c2b6ac88c2f9ddfe72f7d17f28a27cd4c424f0893a6aea9cbc9`, the digest that GitHub lists for this asset of the release `cli-v2026.11.2`. The single-file zips carry `bw-bit-` (with the Bitwarden-licensed additions) or `bw-oss-` in their name; the exercise uses the `bw-bit-` build.
 
 **What to record.** For each run: the system, the run, the full report (it holds no vault content), the exit status, the messages on standard error other than the prompts of `bw`, and anything unexpected on the terminal. Once per system: the `bw` line and the `bw version` line of the report, `go version` and the operating system version. From the report of each run: the logout line with its duration. From step 5: the output of `verify`, the attachment entries, and whether the attachment of the archived item is among them. From the web vault after all runs: the number of device entries of the account. Never record the password, the code, the TOTP seed, the identity, the session key, the archive or text that `bw` wrote beyond the prompt names. The result goes into a dated note under `docs/research/`, as the [backup exercise of 18 November 2026](../research/backup-exercise-2026-11-18.md).
 
-**7. Clean up.** Stop the server, remove `.local/backup-exercise` and `.local/bin/bw-takeout*`, remove the folder on the Mac, and delete the entry of the synthetic account from the authenticator app.
+**7. Clean up.** Stop the server, remove `.local/vaultwarden`, `.local/backup-exercise` and `.local/bin/bw-takeout*`, remove the folder on the Mac, and delete the entry of the synthetic account from the authenticator app.
 
 ## Crash Dump Tests
 
@@ -362,7 +314,7 @@ The suite needs the tools of `mise.toml` and the npm `bw` of `mise run setup`, a
 
 **Evidence level:** automated end-to-end, Vaultwarden only. It is the first test of the verdict rules against a live capture whose inventory is known from outside the CLI.
 
-**Not covered:** macOS and Windows (Vaultwarden publishes Linux images only), Bitwarden Cloud, a second two-step login inside one run, the remember token, recovery codes, blob-format items (`bw` 2026.10.1 wrote legacy items against Vaultwarden), a lapsed premium and the archive filter (Vaultwarden 1.37.4 reports premium for every user), a deleted or corrupted attachment file on the server, an interrupt during a live backup, including one at the question after a failed login, and of organizations: custom roles, organization items in blob format or with passkeys, decryption error lines on an organization export, an organization that changes during a run, and the managed-collections export. The [manual login exercise](#manual-login-exercise) and the [manual backup exercise](#manual-backup-exercise) stay for macOS and the interrupt cases.
+**Not covered:** macOS and Windows (Vaultwarden publishes Linux images only), Bitwarden Cloud, a second two-step login inside one run, the remember token, recovery codes, blob-format items (`bw` 2026.10.1 wrote legacy items against Vaultwarden), a lapsed premium and the archive filter (Vaultwarden 1.37.4 reports premium for every user), a deleted or corrupted attachment file on the server, an interrupt during a live backup, including one at the question after a failed login, and of organizations: custom roles, organization items in blob format or with passkeys, decryption error lines on an organization export, an organization that changes during a run, and the managed-collections export. The [manual backup exercise](#manual-backup-exercise) stays for macOS and the interrupt cases.
 
 ## Version and Release Tests
 

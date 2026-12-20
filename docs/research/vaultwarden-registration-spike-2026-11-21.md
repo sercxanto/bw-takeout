@@ -24,7 +24,7 @@ The amd64 values were read from the index and the amd64 manifest, and the binary
 
 ## Method
 
-**Server.** The image index and the manifest were fetched from the Docker Hub registry with an anonymous pull token, as in the [manual login exercise](../development/testing.md#manual-login-exercise). The SHA-256 of every blob matched its digest. The arm64 binary ran in the dev container on loopback with Rocket TLS and a self-signed certificate that `bw` trusted through `NODE_EXTRA_CA_CERTS`, with sign-ups allowed, no SMTP and icon downloads off. The server answered within one second of the start.
+**Server.** The image index and the manifest were fetched from the Docker Hub registry with an anonymous pull token, as in the [manual login exercise](https://github.com/sercxanto/bw-takeout/blob/24e8603643b706ee6f215b0fb87352b18ec17fe0/docs/development/testing.md#manual-login-exercise). The SHA-256 of every blob matched its digest. The arm64 binary ran in the dev container on loopback with Rocket TLS and a self-signed certificate that `bw` trusted through `NODE_EXTRA_CA_CERTS`, with sign-ups allowed, no SMTP and icon downloads off. The server answered within one second of the start.
 
 **Registration.** Vaultwarden 1.37.4 registers in two calls ([identity.rs](https://github.com/dani-garcia/vaultwarden/blob/1.37.4/src/api/identity.rs#L1051-L1104), [accounts.rs](https://github.com/dani-garcia/vaultwarden/blob/1.37.4/src/api/core/accounts.rs#L261-L432)):
 
