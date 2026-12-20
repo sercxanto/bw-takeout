@@ -13,7 +13,7 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
 )
 
-// fakePath is the fake bw, built once per package run (design D12).
+// fakePath is the fake bw, built once per package run.
 var fakePath string
 
 func TestMain(m *testing.M) {
@@ -162,5 +162,6 @@ func (f *fakeTerminal) RestoreState() error {
 var bg = context.Background()
 
 // spawnChild lets the fake start a child where the client stops the whole
-// process group. On Windows the child would outlive the test (design D4).
+// process group. On Windows the client kills only the process it started,
+// so the child would outlive the test.
 var spawnChild = runtime.GOOS != "windows"

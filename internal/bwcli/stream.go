@@ -6,8 +6,8 @@ import (
 )
 
 // premiumSentence is the only text of bw that selects a failure class, and
-// only for the attachment download (design D7). bw has no error codes, and
-// no structured signal exists for this case. The sentence is that of the
+// only for the attachment download. bw has no error codes, and no
+// structured signal exists for this case. The sentence is that of the
 // 2026.10.1 bundle and unchanged in 2026.11.1
 // (docs/research/bw-cli-code-notes-2026-11-24.md); a sentence that changes
 // in a later version falls back to ClassExit.
@@ -102,8 +102,7 @@ var errOutputLimit = errors.New("output limit exceeded")
 // limitedBuffer holds standard output in memory up to a limit. When a write
 // would pass the limit, it calls onExceed once and refuses the write. When
 // it grows, it clears the array it leaves behind, so that no partial copy of
-// the output stays on the heap (design D13 of the change
-// capture-collection).
+// the output stays on the heap.
 type limitedBuffer struct {
 	buf      []byte
 	limit    int64

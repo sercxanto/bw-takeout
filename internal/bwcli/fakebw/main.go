@@ -1,6 +1,7 @@
-// Command fakebw is the fake bw of the tests of package bwcli (design D12 of
-// the change bw-process-adapter). It is not part of the product and no
-// package imports it. bwclitest.Build builds it.
+// Command fakebw is the fake bw of the tests of package bwcli. It is a Go
+// program, so that the tests run on Linux, macOS and Windows without a
+// shell and without Node. It is not part of the product and no package
+// imports it. bwclitest.Build builds it.
 //
 // It reads its scenario from the data directory named in
 // BITWARDENCLI_APPDATA_DIR and appends one record per start to a file in the
@@ -20,9 +21,10 @@
 //   - Login with exit code 0 and empty output: probe, result 1, standard
 //     input from /dev/null.
 //   - Login with exactly one session key of 88 base64 characters and no line
-//     ending: probe, result 1. With one line ending: notes, design D6 (bw
-//     writes one when standard output is a terminal outside Windows). With
-//     extra text: not observed, a negative case of the spec.
+//     ending: probe, result 1. With one line ending: code reading of the
+//     2026.10.1 bundle (bw writes one when standard output is a terminal
+//     outside Windows). With extra text: not observed, a negative case of
+//     the spec.
 //   - A login that writes a prompt to standard error and reads a line from
 //     standard input (Prompt, ReadLine): probe, result 1, and notes 4.
 //   - Exit code 0 instead of a failure when BW_CLEANEXIT is non-empty: notes

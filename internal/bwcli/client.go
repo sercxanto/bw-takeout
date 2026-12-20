@@ -2,8 +2,7 @@
 // builds the environment of each process from an allowlist, keeps the
 // session key in the environment of child processes only, holds standard
 // output in memory, and reports failures by operation, class and exit code
-// without copying any text bw wrote. See the design of the change
-// bw-process-adapter, decisions D2 to D8, and the specification
+// without copying any text bw wrote. See ADR 0006 and the specification
 // bw-invocation.
 //
 // Every command except the login runs with BW_NOINTERACTION=true, an empty
@@ -29,7 +28,8 @@ import (
 	"time"
 )
 
-// Defaults of design D4 and D8.
+// Default time limits and output limit. The caller can change each of
+// them.
 const (
 	DefaultShortTimeout = 60 * time.Second
 	DefaultLongTimeout  = 10 * time.Minute
@@ -37,13 +37,14 @@ const (
 	// because bw downloads and decrypts before it writes. Five minutes
 	// carry 100 MB at about 3 Mbit/s and 500 MB at about 14 Mbit/s. With
 	// the three attempts of the collection, a hanging download costs at
-	// most 15 minutes (design D12 of the change capture-collection, which
-	// replaced the 30 minutes of design D4).
+	// most 15 minutes, where a limit of 30 minutes would hold a run for
+	// up to 90.
 	DefaultAttachmentTimeout = 5 * time.Minute
 	DefaultOutputLimit       = 1 << 30
 )
 
-// loginOutputLimit bounds standard output of the login (design D6).
+// loginOutputLimit bounds standard output of the login, which carries only
+// the session key.
 const loginOutputLimit = 4096
 
 // waitDelay bounds how long reading the pipes continues after the process
@@ -74,16 +75,15 @@ type Config struct {
 	// run. It is the server address of the run. Version then no longer
 	// confirms on its own that bw uses the data directory, because
 	// data.json existed before the query: ConfirmKeptProfile must also
-	// find this server in the status (design D6 of the change
-	// reuse-cli-profile).
+	// find this server in the status.
 	KeptServer string
 	// CAFile is an optional absolute path of an additional certificate
 	// authority file. It is given to bw in NODE_EXTRA_CA_CERTS.
 	CAFile string
 	// Email is the address of the account. The login passes it to bw as an
-	// argument, so that bw does not prompt for it. It is visible in the
-	// process list and is no secret (design D6 of the change
-	// named-accounts, ADR 0006). Empty passes none.
+	// argument, so that bw does not prompt for it; bw offers no other way
+	// to pass it. It is visible in the process list and is no secret
+	// (ADR 0006). Empty passes none.
 	Email string
 	// Timeouts are the time limits. The login has none.
 	Timeouts Timeouts
@@ -163,7 +163,7 @@ func (c *Client) LoggedIn() bool {
 // Output is the result of a command that returns content. Data is the
 // standard output of bw, unparsed. DecryptionErrors is the number of
 // decryption error lines bw wrote to standard error; it never turns a
-// success into a failure (design D7).
+// success into a failure, because the lines name neither item nor field.
 type Output struct {
 	Data             []byte
 	DecryptionErrors int

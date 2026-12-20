@@ -9,9 +9,8 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/vaultid"
 )
 
-// Organization is one entry of bw list organizations (design D9 of the
-// change organization-export). Type and Status are the numbers bw printed;
-// this package does not judge them.
+// Organization is one entry of bw list organizations. Type and Status are
+// the numbers bw printed; this package does not judge them.
 type Organization struct {
 	ID string
 	// Name is the name bw printed, or empty. It is vault-adjacent data and

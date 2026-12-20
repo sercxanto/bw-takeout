@@ -247,7 +247,7 @@ func TestAcceptedServerAddresses(t *testing.T) {
 	}
 }
 
-// Operations with the arguments of design D5.
+// Each operation with the arguments it gives bw.
 
 func TestOperationArguments(t *testing.T) {
 	docs := map[string]string{

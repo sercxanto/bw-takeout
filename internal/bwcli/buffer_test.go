@@ -5,8 +5,7 @@ import (
 	"testing"
 )
 
-// The buffer clears every array it leaves behind when it grows (design D13
-// of capture-collection).
+// The buffer clears every array it leaves behind when it grows.
 func TestBufferGrowthClearsOldArrays(t *testing.T) {
 	b := &limitedBuffer{limit: 1 << 20}
 	var want []byte

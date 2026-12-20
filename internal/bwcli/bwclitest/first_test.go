@@ -45,7 +45,7 @@ func fakeClient(t *testing.T, s bwclitest.Scenario) *bwcli.Client {
 }
 
 // First answers the first starts of a command, one entry per start, and the
-// behavior itself answers every later one (design D7 of login-retry).
+// behavior itself answers every later one.
 func TestFakeAnswersTheLoginPerCall(t *testing.T) {
 	c := fakeClient(t, one("login", bwclitest.Behavior{Stdout: syntheticKey,
 		First: []bwclitest.Behavior{{Exit: 1}}}))

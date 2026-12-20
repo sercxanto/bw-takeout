@@ -18,8 +18,7 @@ func TestValidServerAddressExported(t *testing.T) {
 		{"https:///vault", false},
 		{"https://user@vault.example.org", false},
 		{"https://user:synthetic@vault.example.org", false},
-		// bw stores the address of the US Cloud as no address (review
-		// of 6 December 2026, finding C1).
+		// bw stores the address of the US Cloud as no address.
 		{"https://bitwarden.com", false},
 		{"https://Bitwarden.com/", false},
 		{"https://bitwarden.com:443", false},

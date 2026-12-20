@@ -7,7 +7,7 @@ import (
 )
 
 // The default limit of one attachment download is 5 minutes, and a limit
-// the caller sets is kept (design D12 of capture-collection).
+// the caller sets is kept.
 func TestAttachmentTimeoutDefault(t *testing.T) {
 	dir := t.TempDir()
 	base := Config{

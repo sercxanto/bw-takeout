@@ -15,7 +15,8 @@ type outcome struct {
 }
 
 // run starts one non-interactive command and classifies a non-zero exit
-// code of a vault command (design D7).
+// code of a vault command by a status query, because bw has no error
+// codes.
 func (c *Client) run(ctx context.Context, cmd command) (outcome, error) {
 	out, premium, err := c.start(ctx, cmd)
 	var e *Error
@@ -61,11 +62,11 @@ func (c *Client) statusClass(ctx context.Context) Class {
 	return ClassExit
 }
 
-// start starts one non-interactive command (design D4): empty standard
-// input, standard output in memory up to the limit, standard error scanned
-// and not stored, the time limit of the command, and the empty working
-// directory, which is checked afterwards. It also reports whether standard
-// error held the premium sentence.
+// start starts one non-interactive command: empty standard input,
+// standard output in memory up to the limit, standard error scanned and not
+// stored, the time limit of the command, and the empty working directory,
+// which is checked afterwards. It also reports whether standard error held
+// the premium sentence.
 func (c *Client) start(ctx context.Context, cmd command) (outcome, bool, error) {
 	premium := false
 	fail := func(class Class, exitCode int) (outcome, bool, error) {

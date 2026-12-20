@@ -1,6 +1,5 @@
 // Package bwclitest builds the fake bw of package fakebw and describes its
-// scenario and its records. Only tests and the development tools use it
-// (design D12 of the change bw-process-adapter).
+// scenario and its records. Only tests and the development tools use it.
 //
 // The fake finds its scenario through BITWARDENCLI_APPDATA_DIR, so a test
 // that sees the fake follow its scenario has also seen that variable arrive.
@@ -9,9 +8,8 @@
 // kept profile keeps the state of bw: data.json is created only when it is
 // missing, a successful login is recorded in LoginFile until a logout
 // succeeds, and Behavior.LoggedOut answers while no login is recorded.
-// WriteScenario may replace the scenario between two runs (design D11 of
-// the change reuse-cli-profile). The records also count the starts for
-// Behavior.First.
+// WriteScenario may replace the scenario between two runs. The records
+// also count the starts for Behavior.First.
 package bwclitest
 
 import (
@@ -81,8 +79,7 @@ type Behavior struct {
 	// starts from the records of the data directory, so they add up across
 	// runs and rewritten scenarios until the record file is gone. An entry
 	// replaces this behavior as a whole, and its own First is ignored. It
-	// models a login that is refused before it succeeds (design D7 of the
-	// change login-retry).
+	// models a login that is refused before it succeeds.
 	First []Behavior `json:"first,omitempty"`
 	// Exit is the exit code. Any non-empty BW_CLEANEXIT turns a non-zero
 	// code into 0, as in bw.
@@ -97,15 +94,14 @@ type Behavior struct {
 	StderrRepeat int    `json:"stderrRepeat,omitempty"`
 	// NoSession replaces this behavior when the environment of the fake
 	// holds no BW_SESSION. It models bw, which reports a logged-in account
-	// as locked once no session key is given (design D2 of the change
-	// logout-when-logged-out). Its own NoSession is ignored.
+	// as locked once no session key is given. Its own NoSession is ignored.
 	NoSession *Behavior `json:"noSession,omitempty"`
 	// LoggedOut replaces this behavior when the data directory records no
 	// login: no login has succeeded in it, or a logout or a LogOut
 	// behavior succeeded after the last one. It models the status of a
-	// kept profile, which bw reports as unauthenticated after a logout
-	// (design D6 of the change reuse-cli-profile). It takes precedence
-	// over NoSession, and its own LoggedOut and NoSession are ignored.
+	// kept profile, which bw reports as unauthenticated after a logout. It
+	// takes precedence over NoSession, and its own LoggedOut and NoSession
+	// are ignored.
 	LoggedOut *Behavior `json:"loggedOut,omitempty"`
 	// DelayMillis delays the answer.
 	DelayMillis int `json:"delayMillis,omitempty"`
@@ -132,8 +128,7 @@ type Behavior struct {
 	// does without a session, status with StatusUnauthenticated and any
 	// other command with NotLoggedInLine and exit code 1. It models the
 	// 401 of Vaultwarden on an organization export without the role,
-	// after which bw logged itself out (design D9 of the change
-	// organization-export).
+	// after which bw logged itself out.
 	LogOut bool `json:"logOut,omitempty"`
 }
 
@@ -150,8 +145,7 @@ type Record struct {
 	PID        int    `json:"pid"`
 	ChildPID   int    `json:"childPid,omitempty"`
 	// CoreLimit is the soft and the hard core file size limit the fake
-	// saw at its start. It is nil on Windows, which has no such limit
-	// (design D6 of the change memory-hardening).
+	// saw at its start. It is nil on Windows, which has no such limit.
 	CoreLimit *[2]uint64 `json:"coreLimit,omitempty"`
 }
 
