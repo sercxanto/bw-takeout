@@ -126,8 +126,8 @@ BW_TAKEOUT_EXERCISE_RECIPIENT
 TestLeaveGenerationForOfflineExercise
 TestRecoveryWithStandardTools
 TestProcessKilledWhileWriting
-AGE-SECRET-KEY-PQ-1
-MIHuAgEAMBAGByqGSM49AgEGBSuBBAAjBIHW
+(the hybrid age identity pattern, the last of the seven patterns in internal/tools/repocheck/main.go)
+(the P-521 pattern, the fourth of the seven patterns in internal/tools/repocheck/main.go)
 Fixture.Sensitive
 go test -race -count=20 -run 'Interrupt|Terminate|BWEnds' ./internal/run/
 go test -count=1 -tags vaultwarden -v ./internal/e2e/
