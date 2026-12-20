@@ -131,8 +131,8 @@ func TestTwoAccountsInOneCall(t *testing.T) {
 		if added := added(c.before, c.api.deviceIDs(t)); len(added) != 1 {
 			t.Errorf("%s: the call added %d devices, want 1", c.name, len(added))
 		}
+		wantKnownExportKeys(t, gen, r.Identity)
 	}
-	r.wantNoUnknownExportKeys(t)
 	r.wantKeptProfile(t, s)
 }
 

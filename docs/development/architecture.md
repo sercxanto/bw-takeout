@@ -49,7 +49,6 @@ These are the open items. What is done is in the specs under `openspec/specs/`, 
 
 - `v0.1.0`, after the decision on a Windows archive in `rc.2` and the [criteria](releases.md#criteria-for-v010), whose status is in [releases](releases.md#status-of-the-criteria). Homebrew and signing are deferred.
 - Organizations on Bitwarden Cloud and with custom roles. [ADR 0008](../decisions/0008-organization-export.md) waits for them.
-- A check of the item lists for unknown keys and item types. The verification checks the four exports only.
 - A machine-readable report such as `--json`, and whether progress moves to standard error.
 - Progress per attachment while the downloads run. `collect` returns the download results only at the end, so the report prints the attachment lines after the downloads.
 - An exit status that tells an aborted run from a failed verdict. Both give 1.

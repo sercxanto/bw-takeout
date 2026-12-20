@@ -138,7 +138,7 @@ func wantVerifiedBackup(t *testing.T, s *vaultServer, a *account, inv *inventory
 	if !sameIDs(got.passkeys, inv.credentialIDs()) {
 		t.Errorf("the plaintext export holds %d passkeys, want the %d seeded ones", len(got.passkeys), len(inv.credentialIDs()))
 	}
-	r.wantNoUnknownExportKeys(t)
+	wantKnownExportKeys(t, gen, r.Identity)
 	r.wantKeptProfile(t, s)
 	return gen
 }

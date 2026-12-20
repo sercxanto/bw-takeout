@@ -3,6 +3,7 @@ package verify_test
 import (
 	"encoding/json"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 
@@ -261,6 +262,36 @@ func TestUnrecognizedFormat(t *testing.T) {
 		t.Errorf("finding = %+v", got)
 	}
 	wantReasons(t, r, verify.ItemFormatUnrecognized)
+}
+
+// Scenario "Unrecognized format" for an item of a type this project does
+// not know, in both exports: the encrypted export does not recognize its
+// format, so the two items stay unverified, and nothing else is reported.
+func TestUnrecognizedFormatOfANewItemType(t *testing.T) {
+	f := ct.Intact(t)
+	for _, id := range []string{ct.ItemPlainLogin, ct.ItemNote} {
+		for _, items := range [][]any{f.EncryptedItems(), f.PlaintextItems()} {
+			for _, raw := range items {
+				if item := raw.(map[string]any); item["id"] == id {
+					item["type"] = 9
+				}
+			}
+		}
+	}
+	r := run(t, f)
+	wantVerdict(t, r, verify.Unverified)
+	var ids []string
+	for _, got := range find(r, verify.ItemFormatUnrecognized) {
+		ids = append(ids, got.ItemID)
+	}
+	sort.Strings(ids)
+	if want := []string{ct.ItemPlainLogin, ct.ItemNote}; !reflect.DeepEqual(ids, want) {
+		t.Errorf("unrecognized items %v, want %v", ids, want)
+	}
+	wantReasons(t, r, verify.ItemFormatUnrecognized, verify.ItemFormatUnrecognized)
+	if len(r.Warnings) != 0 {
+		t.Errorf("warnings: %s", dump(t, r))
+	}
 }
 
 func TestLegacyContentWithUnmarkedSealedData(t *testing.T) {
