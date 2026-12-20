@@ -796,3 +796,78 @@ func TestVerdictsMatchPackageVerify(t *testing.T) {
 		t.Fatal("verdict constants differ from package verify")
 	}
 }
+
+// Scenarios "Name of a verified generation", "Name of an unverified
+// generation" and "Name while writing" of generation-publishing (change
+// freeze-format-version-1). The names are literal: a change of one of them
+// needs a new format version (ADR 0005).
+func TestNamesOfFormatVersion1(t *testing.T) {
+	const frozen = "a change of this part needs a new format version (ADR 0005)"
+	id := archivetest.NewKey(t)
+	for _, c := range []struct {
+		verdict verify.Verdict
+		want    string
+	}{
+		{verify.Verified, "bw-takeout-20261114T170000Z-1a2b3c4d"},
+		{verify.Unverified, "bw-takeout-20261114T170000Z-1a2b3c4d.unverified"},
+	} {
+		t.Run(string(c.verdict), func(t *testing.T) {
+			target := t.TempDir()
+			p := &Publisher{Now: fixedClock, Rand: sequence("1a2b3c4d")}
+			pub, err := publishCapture(t, p, target, captureWith(t, c.verdict), id.Recipient().String())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := names(t, target); len(got) != 1 || got[0] != c.want || pub.Name != c.want {
+				t.Errorf("generation name: target holds %v, want %s; %s", got, c.want, frozen)
+			}
+			if inner := names(t, filepath.Join(target, c.want)); len(inner) != 1 || inner[0] != "vault.tar.age" {
+				t.Errorf("archive file name: generation holds %v, want vault.tar.age; %s", inner, frozen)
+			}
+		})
+	}
+	t.Run("partial", func(t *testing.T) {
+		target := t.TempDir()
+		p := &Publisher{Now: fixedClock, Rand: sequence("1a2b3c4d")}
+		g, err := p.Begin(target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if err := g.Abort(); err != nil {
+				t.Error(err)
+			}
+		})
+		const want = "bw-takeout-20261114T170000Z-1a2b3c4d.partial"
+		if got := names(t, target); len(got) != 1 || got[0] != want || g.PartialName() != want {
+			t.Errorf("generation name while writing: target holds %v, want %s; %s", got, want, frozen)
+		}
+		if inner := names(t, filepath.Join(target, want)); len(inner) != 1 || inner[0] != "vault.tar.age" {
+			t.Errorf("archive file name: generation holds %v, want vault.tar.age; %s", inner, frozen)
+		}
+	})
+}
+
+// Forms that are not a generation name of format version 1 (requirement
+// "Names and markers of format version 1 are fixed" of
+// generation-publishing).
+func TestParseNameRefusesOtherForms(t *testing.T) {
+	for name, why := range map[string]string{
+		"bw-takeout-20261114T170000Z-1a2b3c4d.failed":             "another marker",
+		"bw-takeout-20261114T170000Z-1a2b3c4d.partial.unverified": "two markers",
+		"bw-takeout-20261114t170000Z-1a2b3c4d":                    "lowercase t",
+		"bw-takeout-20261114T170000z-1a2b3c4d":                    "lowercase z",
+		"bw-takeout-20261114T170000Z-1A2B3C4D":                    "uppercase hex digits",
+		"bw-takeout-20261114T170000Z-1a2b3c4":                     "random part of 7 digits",
+		"bw-takeout-20261114T170000Z-1a2b3c4d5":                   "random part of 9 digits",
+		"bw-takeout-2026111T170000Z-1a2b3c4d":                     "date of 7 digits",
+		"backup-20261114T170000Z-1a2b3c4d":                        "another prefix",
+	} {
+		if _, _, ok := ParseName(name); ok {
+			t.Errorf("%s (%s) accepted", name, why)
+		}
+	}
+	if _, marker, ok := ParseName("bw-takeout-20261114T170000Z-1a2b3c4d.unverified"); !ok || marker != ".unverified" {
+		t.Errorf("the unverified name is refused or has marker %q", marker)
+	}
+}

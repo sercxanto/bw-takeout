@@ -199,3 +199,85 @@ func TestHybridIdentityFile(t *testing.T) {
 		}
 	})
 }
+
+// Scenario "Additional key in the embedded result" of backup-archive
+// (change freeze-format-version-1): a later version may add a key to the
+// verification result, and the offline check still reports the stored
+// verdict.
+func TestAdditionalKeyInTheEmbeddedResult(t *testing.T) {
+	f, v := fixtureFor(t, verify.Unverified)
+	if v[0] != '{' {
+		t.Fatal("precondition: the result is not a JSON object")
+	}
+	extended := append([]byte(`{"later_result_key": {"added": "by a later version"}, `), v[1:]...)
+	if !json.Valid(extended) {
+		t.Fatalf("precondition: the extended result is not JSON: %s", extended)
+	}
+	id := archivetest.NewKey(t)
+	pub, err := (&publish.Publisher{}).Publish(t.TempDir(), func(w io.Writer, _ time.Time) ([]byte, error) {
+		return archivetest.WriteTo(t, w, f, extended, id.Recipient().String()), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	code := verifyGeneration(writeIdentity(t, id), pub.Path, &stdout, &stderr)
+	if code != ExitUnverified || stderr.Len() != 0 {
+		t.Fatalf("exit %d\n%s%s", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "\nVerdict:     unverified\n") {
+		t.Errorf("output does not report the stored verdict\n%s", stdout.String())
+	}
+}
+
+// Scenarios "Reference generation of format version 1" and "Generation of
+// a release candidate" of offline-verification (change
+// freeze-format-version-1): the reference generation that v0.1.0-rc.1 wrote,
+// encrypted at test time to a new key, verifies with the output and exit
+// status of its stored verdict and the note about a pre-release.
+func TestReferenceGenerationVerifies(t *testing.T) {
+	plain, err := os.ReadFile(filepath.Join("..", "archive", "testdata", "format-v1", "generation.tar"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := archivetest.NewKey(t)
+	dir := filepath.Join(t.TempDir(), "bw-takeout-20261114T170000Z-1a2b3c4d")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	var b bytes.Buffer
+	enc, err := age.Encrypt(&b, id.Recipient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := enc.Write(plain); err != nil {
+		t.Fatal(err)
+	}
+	if err := enc.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, publish.ArchiveName), b.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	code := verifyGeneration(writeIdentity(t, id), dir, &stdout, &stderr)
+	if code != ExitVerified || stderr.Len() != 0 {
+		t.Fatalf("exit %d, want %d\n%s%s", code, ExitVerified, stdout.String(), stderr.String())
+	}
+	want := "Generation:  bw-takeout-20261114T170000Z-1a2b3c4d\n" +
+		"Created:     2026-11-14T17:00:00Z\n" +
+		"Tool:        bw-takeout v0.1.0-rc.1\n" +
+		noteLine +
+		"Server:      https://vault.example.test\n" +
+		"Account:     backup-user@example.test (a0000000-0000-4000-8000-000000000001)\n" +
+		"Items:       4\n" +
+		"Attachments: 4\n" +
+		"Organization: 0c000000-0000-4000-8000-000000000001, 2 items\n" +
+		"Archive:     intact, 11 entries match the manifest\n" +
+		"Verdict:     verified\n" +
+		"Findings:    0\n" +
+		"Warnings:    0\n"
+	if stdout.String() != want {
+		t.Errorf("output:\n%s\nwant:\n%s", stdout.String(), want)
+	}
+}

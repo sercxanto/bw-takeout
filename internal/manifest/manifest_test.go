@@ -291,3 +291,17 @@ func TestMarshalRefusesInvalidOrganizations(t *testing.T) {
 		}
 	}
 }
+
+// Scenario "Format name" of backup-archive (change freeze-format-version-1):
+// a manifest of another format is refused, and the message names the key,
+// not the value the manifest holds.
+func TestParseRefusesAnotherFormatName(t *testing.T) {
+	const other = "another-generation-format"
+	_, err := Parse(replace(t, func(d map[string]any) { d["format"] = other }))
+	if !errors.Is(err, ErrInvalid) {
+		t.Fatalf("got %v", err)
+	}
+	if !strings.Contains(err.Error(), "format is not") || strings.Contains(err.Error(), other) {
+		t.Errorf("message %q does not say that the format is not this one, or names the value", err)
+	}
+}
