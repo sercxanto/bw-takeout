@@ -118,7 +118,9 @@ func TestOrderOfTheAccounts(t *testing.T) {
 	}
 }
 
-// Scenarios "Valid address" and "Flags without an email address".
+// Scenario "Flags without an email address" of "The email flag is checked
+// before the first bw process"; the accepted address belongs to that
+// requirement's text.
 func TestEmailFlag(t *testing.T) {
 	flags := []string{"--server", "https://vault.example.org", "--target", "t", "--recipients-file", "r"}
 	cfg, err := standaloneFlags(append(flags, "--email", accountEmail))

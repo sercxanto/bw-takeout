@@ -1,6 +1,6 @@
 # Security
 
-The archive contains passkey keys and other highly sensitive data. Anyone who has both an archive and a matching identity can read all of it. Handling of temporary plaintext and leftovers from aborted runs is defined for writing and verifying archives. The handling of the `bw` process and its profile, described below, is built and tested against a stand-in for `bw`. `bw-takeout backup` and `bw-takeout backup-standalone` use it, and a backup was run by hand against a Vaultwarden server on Linux and macOS, see [testing](../research/backup-exercise-2026-11-18.md).
+The archive contains passkey keys and other highly sensitive data. Anyone who has both an archive and a matching identity can read all of it. Handling of temporary plaintext and leftovers from aborted runs is defined for writing and verifying archives. The handling of the `bw` process and its profile, described below, is built and tested against a stand-in for `bw`. `bw-takeout backup` and `bw-takeout backup-standalone` use it, and a backup was run by hand against a Vaultwarden server on Linux and macOS, see the [backup exercise](../research/backup-exercise-2026-11-18.md).
 
 ## Key Separation
 
@@ -21,7 +21,7 @@ Writing and verifying an archive keep plaintext in memory and inside the encrypt
 
 ## Swap, Hibernation and Core Dumps
 
-This program writes no vault content to a file, but the operating system can still put the memory of the process on disk. During a backup the four captured documents, among them the plaintext export with every password, note and passkey key, stay in memory for the whole download phase, because the verification needs them together with the download results. They are overwritten as soon as the capture is parsed. Decoded copies of parts of them stay in memory as text until the Go runtime frees them, and they cannot be overwritten. `bw-takeout backup` over several accounts runs them in one process, one after the other, so such copies of an earlier account can still be in memory while later accounts are backed up, and the time in which they can reach the disk grows with every account. Back up an account of a vault that needs special care in a call of its own if that matters to you.
+This program writes no vault content to a file, but the operating system can still put the memory of the process on disk. During a backup the four captured documents, among them the plaintext export with every password, note and passkey key, stay in memory for the whole download phase, because the verification needs them together with the download results. They are overwritten as soon as the capture is parsed. Decoded copies of parts of them stay in memory as text until the Go runtime frees them, and they cannot be overwritten. `bw-takeout backup` over several accounts runs them in one process, one after the other, so such copies of a previous account can still be in memory while later accounts are backed up, and the time in which they can reach the disk grows with every account. Back up an account of a vault that needs special care in a call of its own if that matters to you.
 
 While they are in memory, three things can copy them to disk:
 

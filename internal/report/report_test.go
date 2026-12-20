@@ -483,8 +483,9 @@ func TestAge(t *testing.T) {
 	}
 }
 
-// Scenarios "Run on Linux" and "Run on macOS" of "Report names the crash
-// dump protection", and the Windows line with the protection of the stub.
+// Scenarios "Run on Linux" and "Run on macOS" of "Setup lines name the crash
+// dump protection, the profile and a certificate authority file", and the
+// Windows line with the protection of the stub.
 func TestCrashDumpLine(t *testing.T) {
 	cases := map[string]struct {
 		p    crashdump.Protection
@@ -506,8 +507,10 @@ func TestCrashDumpLine(t *testing.T) {
 	}
 }
 
-// Requirement "Report names the state of the profile": the setup line of each state and the last line
-// of each end, compared exactly.
+// Requirements "Setup lines name the crash dump protection, the profile and a
+// certificate authority file" and "Last lines name the login attempts and the
+// profile": the setup line of each state and the last line of each end,
+// compared exactly.
 func TestProfileLines(t *testing.T) {
 	newDevice := ", the server will list a new device)\n"
 	for name, c := range map[string]struct {

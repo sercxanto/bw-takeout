@@ -243,24 +243,6 @@ An attachment SHALL be requested by item ID and attachment ID only. Both IDs SHA
 - **THEN** the request is refused
 - **AND** no `bw` process is started
 
-### Requirement: Server address is checked before use
-The server address SHALL be an HTTPS URL with a host and without user information, and SHALL NOT normalize to `https://bitwarden.com`, which `bw` stores as no address. Any other address SHALL be refused before any process is started.
-
-#### Scenario: Address without HTTPS
-- **WHEN** a server address with the scheme `http` is configured
-- **THEN** the address is refused
-- **AND** no `bw` process is started
-
-#### Scenario: HTTPS address
-- **WHEN** an HTTPS address is configured in a profile without login
-- **THEN** `bw` is given this address
-- **AND** the status afterwards reports it as the server
-
-#### Scenario: Address that bw stores as no address
-- **WHEN** the server address `https://bitwarden.com/` is configured
-- **THEN** the address is refused
-- **AND** no `bw` process is started
-
 ### Requirement: Organization exports are requested by ID
 An organization export SHALL be requested by organization ID only, in the plaintext or the encrypted form. The ID SHALL have the form of a UUID before it is used as an argument. An ID of another form SHALL be refused before any process is started. A failed organization export SHALL name the organization ID.
 
@@ -309,3 +291,11 @@ When the run has an email address, the login SHALL pass it to `bw login` as the 
 #### Scenario: Second attempt with an address
 - **WHEN** the first login with the address `alice@example.org` is refused and the answer to the question is yes
 - **THEN** the second login receives the same address
+
+### Requirement: Only a checked server address reaches bw
+The server address SHALL be an HTTPS URL with a host and without user information, and SHALL NOT normalize to `https://bitwarden.com`, which `bw` stores as no address. Any other address SHALL be refused before any process is started.
+
+#### Scenario: HTTPS address
+- **WHEN** an HTTPS address is configured in a profile without login
+- **THEN** `bw` is given this address
+- **AND** the status afterwards reports it as the server

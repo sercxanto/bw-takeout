@@ -112,3 +112,8 @@ No ADR. The change makes no lasting decision that is hard to reverse, changes no
 - [The renamed requirements move to the end of their spec, away from their neighbors] → Accepted for a spec that is read by search; the scenario names, which the tests cite, do not change.
 - [The D5 pass drops evidence together with a date] → Every link into `docs/research/` stays; task 3.7 counts the links per page before and after, and a statement keeps the versions it was checked with.
 - [A comment in a test still names an old requirement] → Task 2.2 searches every old name in Go files and documents outside the archive and the consolidation records.
+
+## Review
+
+- C0 (code review): no findings. The reviewer re-ran the archive on a copy and the old-name and date searches, and read the reworded passages; the wording "1, 4, 3, 0" and "a successful `verify` of that backup" were listed as theoretical, and nothing changes.
+- S1 (security review): no findings. Observation, theoretical and rejected: the workflow tests of session 6 no longer check `persist-credentials`, `pull_request_target`, secrets and top-level permissions outside `release.yml`. That cut is a decision of session 6 and not part of this change; the workflows are unchanged and still set both.

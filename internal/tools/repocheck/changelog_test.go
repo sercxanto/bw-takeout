@@ -67,7 +67,7 @@ The first release candidate.
 - Backup of one or several accounts.
 `
 
-// Scenarios of "The changelog keeps one form".
+// Scenarios of "The changelog starts with Unreleased and uses six headings".
 func TestChangelogWellFormed(t *testing.T) {
 	for name, content := range map[string]string{
 		"well-formed":      wellFormed,
@@ -91,6 +91,7 @@ func TestChangelogForms(t *testing.T) {
 	}{
 		{"unknown heading", preface + "## [Unreleased]\n\n### Misc\n\n- x\n", []string{`"Misc"`}},
 		{"unreleased missing", strings.Replace(wellFormed, "## [Unreleased]\n\n", "", 1), []string{"first section must be ## [Unreleased]"}},
+		// Scenario "Unreleased not first".
 		{"unreleased not first", preface + "## [0.1.0] - 2026-12-12\n\n### Added\n\n- x\n\n## [Unreleased]\n", []string{"must be the first section"}},
 		{"no section", preface, []string{"no section"}},
 		{"entry outside a heading", preface + "## [Unreleased]\n\n- x\n", []string{"entry outside"}},
