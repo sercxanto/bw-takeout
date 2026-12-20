@@ -4,7 +4,8 @@ context: |
   Use docs/research/research-summary.md and the originals with their evidence limits.
   Review existing ADRs under docs/decisions/ and distinguish proposed from accepted.
   Write all artifacts in English, even if the conversation is in another language.
-  Before applying a change, state the model and effort recommended in its tasks.md and ask for confirmation before the first task.
+  Before applying a change, state the model and effort recommended in its tasks.md and the model and effort of the current session.
+  When both match, start the first task without asking. Otherwise, or when the session cannot tell its own model or effort, ask for confirmation before the first task.
 rules:
   proposal:
     - Name affected requirements, documentation, existing ADRs and open evidence.

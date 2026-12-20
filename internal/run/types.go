@@ -64,8 +64,9 @@ type Publisher interface {
 // an implementation must be safe for concurrent use.
 type Progress interface {
 	// Setup is called once the profile is ready for the login: after the
-	// version query and, for a kept profile, its status and a logout of a
-	// login left behind. It is also called when one of these steps failed.
+	// version query and, for a kept profile, its status and a replacement
+	// of a kept profile that cannot be used. It is also called when one of
+	// these steps failed.
 	Setup(Setup)
 	// Leftovers is called after Setup.
 	Leftovers(Leftovers)
@@ -128,9 +129,8 @@ const (
 	PhaseChecks  Phase = "checks"
 	PhaseProfile Phase = "profile"
 	PhaseVersion Phase = "version"
-	// PhaseProfileStatus is the status query of a kept profile and the
-	// logout of a login left behind (design D5 of the change
-	// reuse-cli-profile).
+	// PhaseProfileStatus is the status query of a kept profile. An
+	// interrupt during it ends the run in this phase.
 	PhaseProfileStatus Phase = "profile_status"
 	PhaseServer        Phase = "server"
 	PhaseLogin         Phase = "login"
@@ -226,12 +226,6 @@ type ProfileSetup struct {
 	Path string
 	// State is new, reused or replaced.
 	State profile.State
-	// Reason is the reason of a replacement.
-	Reason profile.Reason
-	// FoundLoggedIn is set when the kept profile was not unauthenticated
-	// before the login, and LoggedOutFirst when the logout before the
-	// login left it unauthenticated.
-	FoundLoggedIn, LoggedOutFirst bool
 }
 
 // Leftovers are the partial generations in the target. They are not

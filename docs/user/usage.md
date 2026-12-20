@@ -161,9 +161,7 @@ In this order, it shows:
 - the CLI profile of the server with its path, in a line `Profile:     <path> (<state>)` ([security](security.md#the-cli-profile-of-a-server)). The state is one of these:
   - `new, the server will list a new device`: the first run against this server, or the profile had been removed,
   - `reused`: the profile an earlier run kept, logged out,
-  - `reused, found logged in and logged out first`: a killed run had left the profile logged in, and this run logged it out before its own login,
-  - `reused, found logged in`: a killed run had left the profile logged in, and Ctrl-C ended the logout before the login. The run ends, and the profile is removed at its end,
-  - `replaced, <reason>, the server will list a new device`: the kept profile could not be used and was replaced by a new one. The reason is `the working directory was not empty`, `the profile directory was incomplete`, `the version query failed with it`, `the status query failed with it` or `it stayed logged in after the logout`,
+  - `replaced, the kept profile could not be used, the server will list a new device`: the kept profile was incomplete, held a file in its working directory, was left logged in by a killed run, or `bw --version` or `bw status` did not confirm it for the server, and the run replaced it by a new one,
 - leftover partial generations in the target, each with its path and age, or `none`. They are never changed or removed, see [security](security.md#leftovers),
 - after the sync, the server the status names, or the one the run was given when the status names none, and the account address and ID,
 - the number of planned attachments and, once all downloads have ended, one line per download in order. A failed download names its item ID, attachment ID and error class. While the downloads run, no line appears, and after an interrupt or a failure during the downloads no attachment line appears,

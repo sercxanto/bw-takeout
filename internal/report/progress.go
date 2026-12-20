@@ -112,23 +112,17 @@ func (w *Writer) setup(s run.Setup) {
 	}
 }
 
-// ProfileState says how the run came to its profile (design D9 of the
-// change reuse-cli-profile). Every new device is named.
+// ProfileState says how the run came to its profile. Every new device is
+// named.
 func ProfileState(p run.ProfileSetup) string {
 	const newDevice = "the server will list a new device"
 	switch p.State {
 	case profile.StateNew:
 		return "new, " + newDevice
 	case profile.StateReused:
-		if p.LoggedOutFirst {
-			return "reused, found logged in and logged out first"
-		}
-		if p.FoundLoggedIn {
-			return "reused, found logged in"
-		}
 		return "reused"
 	case profile.StateReplaced:
-		return "replaced, " + clean(string(p.Reason)) + ", " + newDevice
+		return "replaced, the kept profile could not be used, " + newDevice
 	}
 	return clean(string(p.State))
 }

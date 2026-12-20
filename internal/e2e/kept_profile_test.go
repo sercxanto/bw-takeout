@@ -4,14 +4,19 @@ package e2e
 
 import (
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/sercxanto/bw-takeout/internal/profile"
 )
 
-// Scenario of the change reuse-cli-profile, task 5.2: two backup runs of
-// one account against one server use one kept profile, and the server
-// lists one device for them.
+// Scenarios of the kept profile: two backup runs of one account against
+// one server use one kept profile, and the server lists one device for
+// them; a profile left logged in by a killed run is replaced, and the
+// server lists one new device.
 
 // deviceIDs reads the identifiers of the devices of the account over the
 // API, sorted.
@@ -87,4 +92,70 @@ func TestTwoBackupsKeepOneDevice(t *testing.T) {
 		t.Errorf("after the second run the runs hold %d devices, want the one of the first run", len(afterSecond))
 	}
 	second.wantKeptProfile(t, s)
+}
+
+// leaveLoggedIn logs in with the real bw in the kept profile of the server
+// under state and leaves it logged in, as a run that was killed after its
+// login does. The session key is dropped and never printed.
+func leaveLoggedIn(t *testing.T, s *vaultServer, a *account, state string) {
+	t.Helper()
+	name, err := profile.Name(s.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := filepath.Join(state, "bw-takeout", "profiles", name, profile.DataDirName)
+	b := &seedBW{
+		bw:      bwPath(t),
+		profile: data,
+		env: []string{
+			"PATH=" + os.Getenv("PATH"),
+			"HOME=" + t.TempDir(),
+			"BITWARDENCLI_APPDATA_DIR=" + data,
+			"NODE_EXTRA_CA_CERTS=" + s.CAFile,
+			"BW_NOINTERACTION=true",
+			seedPasswordVar + "=" + a.Password,
+		},
+	}
+	session, err := b.run(nil, "login", a.Email, "--passwordenv", seedPasswordVar, "--raw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	keepOutOfLog("session key", string(session))
+	if len(session) != 88 {
+		t.Fatalf("login in the kept profile: a session key of %d bytes, want 88", len(session))
+	}
+}
+
+func TestProfileLeftLoggedInByAKilledRun(t *testing.T) {
+	s, a, _ := seededServer(t)
+	api, err := a.login(s.Client, s.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	first := runBackup(t, s, a, nil)
+	if first.ExitCode != 0 {
+		t.Fatalf("first run: exit status %d\n%s", first.ExitCode, first.redacted(a))
+	}
+	afterFirst := api.deviceIDs(t)
+
+	leaveLoggedIn(t, s, a, first.State)
+
+	second := runBackupIn(t, s, a, nil, backupLimit, bwPath(t), first.State)
+	if second.ExitCode != 0 {
+		t.Fatalf("second run: exit status %d\n%s", second.ExitCode, second.redacted(a))
+	}
+	if v, _ := second.reportLine("Verdict:"); v != "verified" {
+		t.Errorf("second run: verdict %q", v)
+	}
+	if p, _ := second.reportLine("Profile:"); !strings.HasSuffix(p, "(replaced, the kept profile could not be used, the server will list a new device)") {
+		t.Errorf("second run: profile line %q, want the replaced profile", p)
+	}
+	if p := lastReportLine(second.Report, "Profile:"); p != "kept" {
+		t.Errorf("second run: last profile line %q, want kept", p)
+	}
+	second.wantKeptProfile(t, s)
+	if n := len(added(afterFirst, api.deviceIDs(t))); n != 1 {
+		t.Errorf("the second run added %d devices, want 1", n)
+	}
 }

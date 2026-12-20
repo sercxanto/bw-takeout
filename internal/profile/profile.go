@@ -2,8 +2,10 @@
 // server, with one directory for the CLI data and one empty working
 // directory for bw processes. A run opens the profile of its server under
 // an exclusive lock, creates it when it is missing, keeps it after a
-// logout that left bw logged out and removes it otherwise. See the design
-// of the change reuse-cli-profile, decisions D2 to D8, and the
+// logout that left bw logged out and removes it otherwise. A kept profile
+// is used only when both directories exist and the working directory is
+// empty, and the run's version and status queries confirm it; in every
+// other case it is replaced by a new one, once per run. See the
 // specification bw-profile.
 //
 // The package knows nothing about bw. It receives the logout as a function
@@ -41,13 +43,6 @@ var (
 	// ErrInUse is returned by Open when another run holds the lock of
 	// the profile.
 	ErrInUse = errors.New("another run is using the profile of this server")
-	// ErrReplaced is returned by Replace for a profile that was replaced
-	// once already in this run.
-	ErrReplaced = errors.New("the profile was replaced once already")
-	// ErrForeignEntry is returned by Open for a kept profile that holds an
-	// entry that is not the user's own: owned by another user, a link,
-	// or a file with a second hard link. The run then ends before bw.
-	ErrForeignEntry = errors.New("profile entry not owned by this user alone")
 	// ErrReleased is returned for a profile whose lock was released.
 	ErrReleased = errors.New("the profile is no longer locked by this run")
 	errLocked   = errors.New("locked")
@@ -102,27 +97,15 @@ func (s *Store) location() (string, error) {
 // State says how a run came to its profile.
 type State string
 
-// The states of a profile before the login (design D9).
+// The states of a profile before the login.
 const (
 	// StateNew: the run created the profile.
 	StateNew State = "new"
 	// StateReused: the run uses the profile an earlier run kept.
 	StateReused State = "reused"
-	// StateReplaced: the run removed the kept profile and created a new
-	// one with the same name.
+	// StateReplaced: the kept profile could not be used, and the run
+	// removed it and created a new one with the same name.
 	StateReplaced State = "replaced"
-)
-
-// Reason says why a kept profile was replaced (design D8).
-type Reason string
-
-// The reasons of a replacement.
-const (
-	ReasonIncomplete    Reason = "the profile directory was incomplete"
-	ReasonWorkDir       Reason = "the working directory was not empty"
-	ReasonVersion       Reason = "the version query failed with it"
-	ReasonStatus        Reason = "the status query failed with it"
-	ReasonStillLoggedIn Reason = "it stayed logged in after the logout"
 )
 
 // Profile is the profile of the server of one run. It holds the lock of
@@ -141,8 +124,6 @@ type Profile struct {
 	LockPath string
 	// State is StateNew, StateReused or StateReplaced.
 	State State
-	// Reason is the reason of a replacement.
-	Reason Reason
 
 	store *Store
 	mu    sync.Mutex
@@ -152,12 +133,13 @@ type Profile struct {
 	removeFailed bool
 }
 
-// Open takes the lock of the profile of server and opens the profile
-// (design D4 and D8). It creates the profile location when it is missing,
-// with mode 0700. A missing profile is created with an empty data
-// directory and an empty working directory, each with mode 0700. A kept
-// profile keeps its data directory; one whose working directory is not
-// empty or that lacks one of its directories is replaced. A lock that
+// Open takes the lock of the profile of server and opens the profile. It
+// creates the profile location when it is missing, with mode 0700. A
+// missing profile is created with an empty data directory and an empty
+// working directory, each with mode 0700. A kept profile that lacks one of
+// its directories or whose working directory is not empty cannot be used
+// and is replaced; any other kept profile is set back to mode 0700 and
+// opened in state StateReused, for the run to confirm with bw. A lock that
 // another run holds gives an *InUseError at once, before anything in the
 // profile is read or changed.
 func (s *Store) Open(server string) (*Profile, error) {
@@ -200,6 +182,8 @@ func (s *Store) Open(server string) (*Profile, error) {
 	return p, nil
 }
 
+// open creates a missing profile, replaces a kept one that cannot be used
+// and resets the mode of a kept one that can.
 func (p *Profile) open() error {
 	fi, err := os.Lstat(p.Path)
 	switch {
@@ -210,7 +194,7 @@ func (p *Profile) open() error {
 		return fmt.Errorf("open profile: %w", err)
 	case !fi.IsDir() || !isDir(p.DataDir) || !isDir(p.WorkDir):
 		p.State = StateReused
-		return p.Replace(ReasonIncomplete)
+		return p.Replace()
 	}
 	empty, err := emptyDir(p.WorkDir)
 	if err != nil {
@@ -218,10 +202,7 @@ func (p *Profile) open() error {
 	}
 	p.State = StateReused
 	if !empty {
-		return p.Replace(ReasonWorkDir)
-	}
-	if err := checkOwned(p.Path); err != nil {
-		return err
+		return p.Replace()
 	}
 	return p.restrict()
 }
@@ -266,22 +247,19 @@ func (p *Profile) create() error {
 	return nil
 }
 
-// Replace removes the profile directory with everything in it and creates
-// a new, empty one with the same name, while the lock is held (design D8).
-// The lock file stays. A profile is replaced at most once: a second call
-// returns ErrReplaced and changes nothing. A failed removal is a
-// *RemoveError that names the directory.
-func (p *Profile) Replace(reason Reason) error {
+// Replace removes a kept profile that cannot be used, with everything in
+// it, and creates a new, empty one with the same name, while the lock is
+// held. The lock file stays. Callers replace only a profile in state
+// StateReused, so a run replaces its profile at most once. A failed
+// removal is a *RemoveError that names the directory.
+func (p *Profile) Replace() error {
 	p.mu.Lock()
 	locked := p.lock != nil
 	p.mu.Unlock()
 	if !locked {
 		return ErrReleased
 	}
-	if p.State == StateReplaced {
-		return ErrReplaced
-	}
-	p.State, p.Reason = StateReplaced, reason
+	p.State = StateReplaced
 	if err := p.remove(); err != nil {
 		p.removeFailed = true
 		return err
@@ -326,7 +304,7 @@ func (e *RemoveError) Error() string {
 func (e *RemoveError) Unwrap() error { return e.Err }
 
 // Teardown calls logout if it is not nil, keeps or removes the profile and
-// then releases the lock (design D7). The caller passes nil when no login
+// then releases the lock. The caller passes nil when no login
 // was started. logout reports whether bw is logged out afterwards: the
 // logout succeeded or bw reported that no login was left. The profile is
 // kept when logout is nil or reported true, and its working directory is
