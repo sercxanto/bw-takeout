@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-// The output check of design D9. The tests record every password, address
+// The output check of the suite. The tests record every password, address
 // and session key they generate or receive. TestMain copies the test log
 // on its way to standard output and searches it after the run, so a run
 // whose log holds one of them fails. A session key of the product never

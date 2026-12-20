@@ -22,7 +22,7 @@ import (
 )
 
 // seedPasswordVar carries the password to the seed bw. The password never
-// appears in an argument (design D9).
+// appears in an argument.
 const seedPasswordVar = "BW_TAKEOUT_E2E_SEED_PASSWORD"
 
 const (
@@ -31,13 +31,12 @@ const (
 )
 
 // inventory is the reference inventory of a seeded vault, known from
-// outside the CLI (design D5).
+// outside the CLI.
 type inventory struct {
 	PasskeyItem  string // the login with the P-256 passkey
 	CredentialID string // the credential ID of the P-256 passkey
 	// P384Item is the login with the P-384 passkey and
-	// httpAuthenticationEnabled (design D6 of the change
-	// bw-version-2026-11-2).
+	// httpAuthenticationEnabled.
 	P384Item         string
 	P384CredentialID string
 	// Items holds all item IDs: the P-256 passkey item, the P-384 passkey
@@ -96,7 +95,7 @@ func (b *seedBW) run(stdin []byte, args ...string) ([]byte, error) {
 	cmd.Stderr = &errOut
 	err := cmd.Run()
 	defer func() { b.fresh = false }()
-	// Neither output of bw is printed (design D9). A failure names the
+	// Neither output of bw is printed. A failure names the
 	// command and the exit status only.
 	if err != nil {
 		return nil, fmt.Errorf("bw %s: %v", args[0], err)
@@ -110,14 +109,14 @@ func (b *seedBW) run(stdin []byte, args ...string) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// seedVault fills the vault of a registered account through the official
-// bw with the three items of the backup exercise of 18 November 2026, a
-// login with a P-256 passkey, a login with an attachment and an archived
-// login with an attachment, and since the change bw-version-2026-11-2 a
-// second login with a P-384 passkey and httpAuthenticationEnabled (design
-// D6). It checks the counts that bw then shows, logs out and removes the
-// seed profile and the import file. The returned paths are
-// those of the removed profile and import file, for the test of design D5.
+// seedVault fills the vault of a registered account through the official bw
+// with the three items of the backup exercise of 18 November 2026, a login with
+// a P-256 passkey, a login with an attachment and an archived login with an
+// attachment, and a second login with a P-384 passkey and
+// httpAuthenticationEnabled. It checks the counts that bw then shows, logs out
+// and removes the seed profile and the import file. The returned paths are
+// those of the removed profile and import file, for the test that the seed
+// leaves nothing behind.
 func seedVault(t *testing.T, s *vaultServer, a *account) (inv *inventory, profile, importFile string) {
 	t.Helper()
 	root := t.TempDir()
@@ -256,7 +255,7 @@ func seedVault(t *testing.T, s *vaultServer, a *account) (inv *inventory, profil
 		t.Fatalf("export: %d passkeys, want 2", passkeys)
 	}
 	// What Vaultwarden returns of the P-384 login is recorded, not
-	// required (design D6): key names and counts only, never a value.
+	// required: key names and counts only, never a value.
 	sealed := must(b.run(nil, "export", "--format", "encrypted_json", "--raw"))
 	t.Logf("plaintext export: %s", seedSummary(t, plain))
 	t.Logf("encrypted export: %s", seedSummary(t, sealed))
@@ -336,13 +335,11 @@ func exportItems(t *testing.T, out []byte) []listedItem {
 	return doc.Items
 }
 
-// passkeyImport returns a Bitwarden JSON import file with two logins and
-// the credential IDs of their passkeys. The first login holds one passkey
-// of 13 fields on P-256, as in the manual backup exercise. The second,
-// "e2e passkey P-384", holds one passkey on P-384 and sets
-// httpAuthenticationEnabled, which bw writes since 2026.11.2 (design D6 of
-// the change bw-version-2026-11-2). Each key is a fresh key in PKCS#8,
-// base64url.
+// passkeyImport returns a Bitwarden JSON import file with two logins and the
+// credential IDs of their passkeys. The first login holds one passkey of 13
+// fields on P-256, as in the manual backup exercise. The second, "e2e passkey
+// P-384", holds one passkey on P-384 and sets httpAuthenticationEnabled, which
+// bw writes since 2026.11.2. Each key is a fresh key in PKCS#8, base64url.
 func passkeyImport(t *testing.T) (data []byte, credentialID, p384CredentialID string) {
 	t.Helper()
 	credentialID, p384CredentialID = newUUID(t), newUUID(t)

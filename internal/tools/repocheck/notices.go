@@ -13,8 +13,7 @@ import (
 	"strings"
 )
 
-// NoticesName is the file of third-party notices in the repository root
-// (design D7 of the change first-release-candidate).
+// NoticesName is the file of third-party notices in the repository root.
 const NoticesName = "THIRD_PARTY_NOTICES.md"
 
 // stdlibName is the heading of the Go standard library and runtime.

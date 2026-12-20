@@ -11,15 +11,14 @@ import (
 	"time"
 )
 
-// loginFailureLimit bounds a run that ends at a refused login (design D5).
+// loginFailureLimit bounds a run that ends at a refused login.
 // Such a run starts about five bw processes and the logout. If bw asks
 // again after a wrong answer, the reader skips the second prompt as a
 // redraw, and this limit ends the run instead of backupLimit.
 const loginFailureLimit = 90 * time.Second
 
 // twoStepServer starts a server and registers an account with two-step
-// login. It seeds no vault, because the run ends before the first document
-// (design D5).
+// login. It seeds no vault, because the run ends before the first document.
 func twoStepServer(t *testing.T) (*vaultServer, *account) {
 	t.Helper()
 	s := startServer(t)
@@ -36,12 +35,10 @@ func twoStepServer(t *testing.T) (*vaultServer, *account) {
 // unauthenticated.
 const loginRefusedLogout = "not needed ("
 
-// wantLoginRefused checks what the failure scenarios assert (design D5 of
-// the change vaultwarden-totp-login, and the change
-// simple-logout-and-retry). The class after "login:" is logged, not
-// asserted. The logout line must be "not needed" with a duration: after a
-// refused login bw holds no access token, so it refuses the logout and the
-// status query afterwards reports unauthenticated.
+// wantLoginRefused checks what the failure scenarios assert. The class after
+// "login:" is logged, not asserted. The logout line must be "not needed" with a
+// duration: after a refused login bw holds no access token, so it refuses the
+// logout and the status query afterwards reports unauthenticated.
 func wantLoginRefused(t *testing.T, s *vaultServer, r *backupRun, a *account) {
 	t.Helper()
 	failed, _ := r.reportLine("Failed:")
@@ -66,8 +63,7 @@ func wantLoginRefused(t *testing.T, s *vaultServer, r *backupRun, a *account) {
 	if !strings.HasPrefix(logout, loginRefusedLogout) {
 		t.Errorf("logout line %q, want one that starts with %q", logout, loginRefusedLogout)
 	}
-	// The logout counts as not needed, so the profile is kept (change
-	// reuse-cli-profile).
+	// The logout counts as not needed, so the profile is kept.
 	if p := lastReportLine(r.Report, "Profile:"); p != "kept" {
 		t.Errorf("profile line %q, want kept", p)
 	}
@@ -99,7 +95,7 @@ func TestWrongPasswordFailsLogin(t *testing.T) {
 	wantLoginRefused(t, s, r, a)
 }
 
-// wrongCode returns a code that is wrong by construction (design D5): the
+// wrongCode returns a code that is wrong by construction: the
 // code of a step 100 steps before the current one, moved back further
 // while it equals the code of one of the three steps the server accepts or
 // of the last used step.
@@ -134,9 +130,9 @@ func TestWrongTwoStepCodeFailsLogin(t *testing.T) {
 }
 
 // TestCtrlCAtAPromptEndsTheRun presses Ctrl-C at each prompt of bw. bw ends
-// itself with an interrupt signal there, which gives the class exit without
-// an exit code, and the run must not ask whether to try again (design D1 of
-// the change login-retry, review of 7 December 2026, finding C1).
+// itself with an interrupt signal there, which gives the class exit without an
+// exit code, and the run must not ask whether to try again, because only a
+// failed login of the class exit with an exit code is retried.
 func TestCtrlCAtAPromptEndsTheRun(t *testing.T) {
 	s, a := twoStepServer(t)
 	for _, c := range []struct {
@@ -177,9 +173,9 @@ func TestCtrlCAtAPromptEndsTheRun(t *testing.T) {
 
 // TestSecondLoginAttemptSucceeds types a wrong master password, answers the
 // question with an empty line and then logs in with the right password and
-// code (design D7 of the change login-retry). A wrong password is used
-// rather than a wrong code, so that the TOTP replay rule of the server
-// cannot interfere. The server must list one device for the run.
+// code. A wrong password is used rather than a wrong code, so that the TOTP
+// replay rule of the server cannot interfere. The server must list one device
+// for the run.
 func TestSecondLoginAttemptSucceeds(t *testing.T) {
 	s, a, _ := seededServer(t)
 	// The API login comes first, because a password grant needs a code

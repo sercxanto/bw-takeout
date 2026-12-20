@@ -34,7 +34,7 @@ func decodeTOTPKey(key string) ([]byte, error) {
 
 // totpCode returns the 6-digit code of a step: HMAC-SHA1 over the step as an
 // 8-byte big-endian number, dynamic truncation as in RFC 4226, modulo 10^6.
-// The secret and the code exist in memory only (design D1, D6).
+// The secret and the code exist in memory only.
 func totpCode(secret []byte, step uint64) string {
 	var msg [8]byte
 	binary.BigEndian.PutUint64(msg[:], step)

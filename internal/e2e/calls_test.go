@@ -14,10 +14,9 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/publish"
 )
 
-// Scenario of the change multiple-accounts, task 6.1: one call of
-// bw-takeout backup without names backs up two synthetic accounts of the
-// same server, both with two-step login, from a configuration file with
-// both sections. The second account reuses the profile that the first
+// Scenario: one call of bw-takeout backup without names backs up two synthetic
+// accounts of the same server, both with two-step login, from a configuration
+// file with both sections. The second account reuses the profile that the first
 // kept.
 
 // callAccount is one account of the call with its target.
@@ -138,8 +137,7 @@ func TestTwoAccountsInOneCall(t *testing.T) {
 
 // TestCtrlCAtAPromptEndsTheCall presses Ctrl-C at the password prompt of
 // the first of two accounts. bw ends itself by the signal, and the call
-// starts no second account (review fix 8.4 of the change
-// multiple-accounts, maintainer decision of 10 December 2026).
+// starts no second account.
 func TestCtrlCAtAPromptEndsTheCall(t *testing.T) {
 	s := startServer(t)
 	home, club := newAccount(t), newAccount(t)
@@ -184,7 +182,7 @@ func TestCtrlCAtAPromptEndsTheCall(t *testing.T) {
 		t.Errorf("the second account was started or is not named as not started")
 	}
 	// The login failure ends the call, which is not an interrupt between
-	// two runs (design D6 of the change simple-logout-and-retry).
+	// two runs.
 	if r.BetweenRuns {
 		t.Error("standard error holds the line Interrupted.")
 	}

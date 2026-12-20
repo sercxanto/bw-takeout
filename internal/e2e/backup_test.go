@@ -18,7 +18,7 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/profile"
 )
 
-// backupLimit bounds one backup under the pseudo-terminal (design D6).
+// backupLimit bounds one backup under the pseudo-terminal.
 const backupLimit = 3 * time.Minute
 
 // backupRun is what one bw-takeout backup or backup-standalone left
@@ -43,12 +43,11 @@ type backupRun struct {
 	others []string
 }
 
-// runBackup runs the built bw-takeout backup-standalone against the server with the
-// answers at the prompts of bw (design D6), by default the address and the
-// password of the account (design D3). The age identity is
-// generated for the run, and the profile location is isolated under a
-// temporary XDG_STATE_HOME, the former one under a temporary
-// XDG_CACHE_HOME.
+// runBackup runs the built bw-takeout backup-standalone against the server with
+// the answers at the prompts of bw, by default the address and the password of
+// the account. The age identity is generated for the run, and the profile
+// location is isolated under a temporary XDG_STATE_HOME, the former one under a
+// temporary XDG_CACHE_HOME.
 func runBackup(t *testing.T, s *vaultServer, a *account, answers map[string]answerFunc) *backupRun {
 	t.Helper()
 	return runBackupLimit(t, s, a, answers, backupLimit)
@@ -89,11 +88,10 @@ func runBackupIn(t *testing.T, s *vaultServer, a *account, answers map[string]an
 // runBackupFromFile.
 const configAccount = "home"
 
-// runBackupFromFile runs bw-takeout backup of an account of a
-// configuration file, named as an argument: the file lies in a directory
-// of its own and names the recipients file next to it by a relative path
-// (changes named-accounts and multiple-accounts). It returns the path of
-// the file.
+// runBackupFromFile runs bw-takeout backup of an account of a configuration
+// file, named as an argument: the file lies in a directory of its own and names
+// the recipients file next to it by a relative path. It returns the path of the
+// file.
 func runBackupFromFile(t *testing.T, s *vaultServer, a *account, answers map[string]answerFunc) (*backupRun, string) {
 	t.Helper()
 	var file string
@@ -206,7 +204,7 @@ func runBackupOf(t *testing.T, a *account, others []*account, answers map[string
 
 // redacted is the report with the address of the account replaced. The
 // report names the account, and the address is what was typed at the
-// prompt (design D9).
+// prompt.
 func (r *backupRun) redacted(a *account) string {
 	text := redactAddress(r.Report, a.Email)
 	for _, email := range r.others {
@@ -247,7 +245,7 @@ func lastReportLine(report, label string) string {
 
 // decryptionErrorCount returns the count of the finding
 // "unverified document_decryption_errors" for the personal document, and
-// whether the report holds it (design D3 of the change bw-version-2026-11).
+// whether the report holds it.
 func (r *backupRun) decryptionErrorCount(document string) (int, bool) {
 	prefix := "  unverified document_decryption_errors document=" + document + " count="
 	for _, l := range strings.Split(r.Report, "\n") {
@@ -262,7 +260,7 @@ func (r *backupRun) decryptionErrorCount(document string) (int, bool) {
 // wantKeptProfile checks that the profile location under the temporary
 // XDG_STATE_HOME of the run holds exactly the kept profile of the server
 // and its lock file, and that nothing was created in the former location
-// under the temporary XDG_CACHE_HOME (change reuse-cli-profile).
+// under the temporary XDG_CACHE_HOME.
 func (r *backupRun) wantKeptProfile(t *testing.T, s *vaultServer) {
 	t.Helper()
 	if err := profileLocationError(r.State, r.Cache, s.URL); err != nil {
@@ -273,7 +271,7 @@ func (r *backupRun) wantKeptProfile(t *testing.T, s *vaultServer) {
 // profileLocationError checks the profile location under state and the
 // former one under cache. The run creates the location and leaves it in
 // place, so a missing location means that the run did not use the
-// isolated one (review of 21 November 2026, R2).
+// isolated one, and an empty check would pass for the wrong reason.
 func profileLocationError(state, cache, server string) error {
 	name, err := profile.Name(server)
 	if err != nil {

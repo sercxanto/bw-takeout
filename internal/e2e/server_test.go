@@ -29,8 +29,7 @@ const (
 	serverStopGrace  = 5 * time.Second
 )
 
-// vaultServer is one running Vaultwarden instance on loopback with TLS
-// (design D3).
+// vaultServer is one running Vaultwarden instance on loopback with TLS.
 type vaultServer struct {
 	URL    string // https://localhost:<port>
 	CAFile string // the certificate, which is its own CA

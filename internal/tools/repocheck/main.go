@@ -13,16 +13,14 @@
 //	go run ./internal/tools/repocheck notices [-check]
 //
 // fmt lists the Go files that gofmt would change. keys searches the working
-// tree, untracked files included, for key material. changelog checks the
-// form of CHANGELOG.md. release-tag checks a tag of a release and prints its
-// version without the v and whether it is a pre-release, as lines for
-// GITHUB_OUTPUT. release-notes prints the section of CHANGELOG.md for a
-// version, the text of its release (design D4 and D6 of the change
-// first-release-candidate). notices writes THIRD_PARTY_NOTICES.md from the
-// modules the command links, and with -check fails when the file does not
-// match them (design D7). All exit with 0 when nothing was found, with 1
-// when they found something and listed it, and with 2 on a usage or
-// execution error.
+// tree, untracked files included, for key material. changelog checks the form
+// of CHANGELOG.md. release-tag checks a tag of a release and prints its version
+// without the v and whether it is a pre-release, as lines for GITHUB_OUTPUT.
+// release-notes prints the section of CHANGELOG.md for a version, the text of
+// its release. notices writes THIRD_PARTY_NOTICES.md from the modules the
+// command links, and with -check fails when the file does not match them. All
+// exit with 0 when nothing was found, with 1 when they found something and
+// listed it, and with 2 on a usage or execution error.
 package main
 
 import (
@@ -37,7 +35,7 @@ import (
 // The patterns are built from pieces, so that the search does not find this
 // file. They are the patterns that checks.yml used before it called this tool,
 // and the fixed first bytes of a P-384 and a P-521 key in PKCS#8, which the
-// fixtures generate since the change bw-version-2026-11-2.
+// fixtures generate.
 var keyPatterns = "BEGIN [A-Z ]*PRIVATE" + " KEY" +
 	"|MIGHAgEAMBMGByqGSM" + "49" +
 	"|MIG2AgEAMBAGByqGSM" + "49AgEGBSuBBAAiBIGe" +

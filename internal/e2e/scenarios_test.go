@@ -30,7 +30,7 @@ func seededServer(t *testing.T) (*vaultServer, *account, *inventory) {
 	return s, a, inv
 }
 
-// TestIntactVaultIsVerified is the intact scenario of design D8.
+// TestIntactVaultIsVerified is the intact scenario.
 func TestIntactVaultIsVerified(t *testing.T) {
 	s, a, inv := seededServer(t)
 	enableTwoStepChecked(t, s, a)
@@ -44,7 +44,7 @@ func TestIntactVaultIsVerified(t *testing.T) {
 }
 
 // TestIntactVaultThroughTheConfigurationFile is the intact scenario with
-// the inputs from a configuration file (change named-accounts). bw receives
+// the inputs from a configuration file. bw receives
 // the address of the file and does not ask for it, the report names the
 // file and the account, and the generation names the address.
 func TestIntactVaultThroughTheConfigurationFile(t *testing.T) {
@@ -143,7 +143,7 @@ func wantVerifiedBackup(t *testing.T, s *vaultServer, a *account, inv *inventory
 	return gen
 }
 
-// TestTamperedPasskeyFails is the tampered scenario of design D8: the
+// TestTamperedPasskeyFails is the tampered scenario: the
 // keyValue of the P-256 passkey is replaced on the server with a
 // well-formed ciphertext under a foreign key. The P-384 login stays intact.
 func TestTamperedPasskeyFails(t *testing.T) {
@@ -174,11 +174,10 @@ func TestTamperedPasskeyFails(t *testing.T) {
 	if n := strings.Count(r.Report, "\n  failed "); n != 1 {
 		t.Fatalf("%d failed findings, want only the passkey count", n)
 	}
-	// The replaced key makes bw write decryption error lines with the
-	// plaintext export. Their number depends on how bw batches the
-	// decryption, so only one is required (design D3 of the change
-	// bw-version-2026-11). A bw whose lines no longer carry the marker
-	// fails here instead of counting none.
+	// The replaced key makes bw write decryption error lines with the plaintext
+	// export. Their number depends on how bw batches the decryption, so only one is
+	// required. A bw whose lines no longer carry the marker fails here instead of
+	// counting none.
 	if n, ok := r.decryptionErrorCount("plaintext_export"); !ok || n < 1 {
 		t.Fatalf("the report has no finding \"unverified document_decryption_errors document=plaintext_export\" with a count of at least 1")
 	}

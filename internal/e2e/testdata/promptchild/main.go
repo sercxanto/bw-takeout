@@ -1,14 +1,13 @@
 //go:build vaultwarden && linux
 
-// Command promptchild prompts on standard error and reads standard input,
-// like bw login. Its argument picks the case: known (two prompts), code
-// (a third prompt, Two-step login code), retry (two prompts, the question of
-// bw-takeout after a failed login, and the two prompts again), accounts
-// (the header of bw-takeout before each of two logins of two prompts, change
-// multiple-accounts), unknown and hang. It prints to standard output
-// whether the answers matched, so the test sees what arrived without the
-// answers themselves. The pseudo-terminal tests of internal/e2e build it
-// with the tag vaultwarden.
+// Command promptchild prompts on standard error and reads standard input, like
+// bw login. Its argument picks the case: known (two prompts), code (a third
+// prompt, Two-step login code), retry (two prompts, the question of bw-takeout
+// after a failed login, and the two prompts again), accounts (the header of
+// bw-takeout before each of two logins of two prompts), unknown and hang. It
+// prints to standard output whether the answers matched, so the test sees what
+// arrived without the answers themselves. The pseudo-terminal tests of
+// internal/e2e build it with the tag vaultwarden.
 package main
 
 import (

@@ -271,7 +271,7 @@ func TestFetchValidCacheNeedsNoRequest(t *testing.T) {
 }
 
 // TestVaultwardenFromDockerHub fetches the pinned image, or takes it from
-// the cache, and checks the binary against the table of design D2.
+// the cache, and checks the binary against the table of the server binaries.
 func TestVaultwardenFromDockerHub(t *testing.T) {
 	p := vaultwardenBinary(t)
 	data, err := os.ReadFile(p)

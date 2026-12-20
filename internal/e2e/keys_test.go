@@ -19,9 +19,9 @@ import (
 	"strings"
 )
 
-// The key derivation of the Bitwarden clients for a PBKDF2 account (design
-// D4). This is test code that the program never links. An error in it
-// makes the login of bw fail, which fails the test loudly.
+// The key derivation of the Bitwarden clients for a PBKDF2 account. This is
+// test code that the program never links. An error in it makes the login of bw
+// fail, which fails the test loudly.
 
 const kdfIterations = 600_000
 
