@@ -1,7 +1,7 @@
 # Installation
 
 > [!WARNING]
-> **`v0.1.0-rc.1` is a release candidate for testing.** Its archive format may still change, and a later version may not open its backups, see [pre-releases](limitations.md#pre-releases). Keep your vault in Bitwarden and do not rely on bw-takeout as your only backup.
+> **`v0.1.0-rc.1` is a release candidate for testing.** Its backups have archive format version 1, which is fixed from `v0.1.0` on, so later versions open them; its commands and behavior may still change, see [pre-releases](limitations.md#pre-releases). Keep your vault in Bitwarden and do not rely on bw-takeout as your only backup.
 
 bw-takeout is one executable. It needs the official Bitwarden CLI `bw` on the system that makes a backup ([ADR 0001](../decisions/0001-official-cli.md)); `bw-takeout verify` needs nothing else. Releases are published on [GitHub](https://github.com/sercxanto/bw-takeout/releases). The changes of each version are in the [changelog](../../CHANGELOG.md).
 

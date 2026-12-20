@@ -9,6 +9,7 @@ Each change that users can see adds its line under `Unreleased`, below one of th
 ### Added
 
 - A backup can be encrypted to hybrid post-quantum age recipients: lines of the form `age1pq1...` in the recipients file, as `age-keygen -pq` makes them. They protect an archive copied today against a future quantum computer. A recipients file holds one kind, native or hybrid, and a file with both is refused before the login; reading such an archive needs age 1.3.0 or later, and `bw-takeout verify` accepts hybrid identities.
+- From `v0.1.0` on, the archive format is fixed as format version 1: every later version opens and verifies a backup made by `v0.1.0` or by `v0.1.0-rc.1`, and a change of the layout would come with a new format version that still reads version 1.
 
 ### Fixed
 
