@@ -15,7 +15,7 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
-// The tests of this file belong to the change hybrid-age-recipients.
+// The tests of this file belong to the spec backup-config.
 
 // holdsPartOf reports whether text holds a piece of 16 characters of value.
 func holdsPartOf(text, value string) bool {

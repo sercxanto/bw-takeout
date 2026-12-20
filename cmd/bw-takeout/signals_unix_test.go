@@ -20,7 +20,7 @@ func TestInterruptSignalsOnUnix(t *testing.T) {
 	}
 }
 
-// Review fix 9.5 (S2): a closed standard output does not end the backup
+// A closed standard output does not end the backup
 // command by SIGPIPE. The run then reaches its end, here after a failed
 // check, and returns its own exit status.
 func TestBrokenPipeOnStandardOutput(t *testing.T) {

@@ -8,15 +8,11 @@
 //
 // backup takes the accounts of the configuration file and backs them up one
 // after the other in package run; backup-standalone backs up one account
-// from its flags (design D1 and D2 of the change multiple-accounts). Both
-// report through package report (design of the change
-// interactive-backup-run). verify needs no network, no bw and no other
-// program; it lives in package offline (design D10 of the change
-// archive-generation, D9 of interactive-backup-run). This package only
-// parses flags and arguments, reads the configuration file through package
-// config, wires signals and returns the exit status. --version prints the
-// line of package version and does nothing else (design D2 of the change
-// first-release-candidate).
+// from its flags. Both report through package report. verify needs no
+// network, no bw and no other program; it lives in package offline. This
+// package only parses flags and arguments, reads the configuration file
+// through package config, wires signals and returns the exit status.
+// --version prints the line of package version and does nothing else.
 package main
 
 import (
@@ -40,8 +36,10 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/version"
 )
 
-// Exit statuses (design D10 of archive-generation, D7 of
-// interactive-backup-run).
+// Exit statuses. The values 0 to 3 are those of verify. Status 4 means that
+// a generation is in place but a profile with tokens may be left or the
+// local logout did not finish, so a script does not book it as a plain
+// success.
 const (
 	exitVerified           = offline.ExitVerified
 	exitFailed             = offline.ExitFailed
@@ -121,8 +119,7 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
 		switch args[0] {
 		case "--version":
-			// Read first; it starts nothing and reads no file (design D2
-			// of first-release-candidate).
+			// Read first; it starts nothing and reads no file.
 			if len(args) != 1 {
 				break
 			}
@@ -164,10 +161,9 @@ func standaloneError(message error) error {
 var inputFlags = []string{"server", "target", "recipients-file", "email", "bw", "ca", "organization"}
 
 // backupArgs parses the flags and the account names of the backup command
-// and returns the inputs of each account, in the order of the call (design
-// D1 and D2 of the change multiple-accounts). The flags of
-// backup-standalone are defined only to name them in the error. The error
-// is a *usageError or a *config.Error.
+// and returns the inputs of each account, in the order of the call. The
+// flags of backup-standalone are defined only to name them in the error.
+// The error is a *usageError or a *config.Error.
 func backupArgs(args []string) ([]run.Config, error) {
 	fl := flag.NewFlagSet("backup", flag.ContinueOnError)
 	fl.SetOutput(io.Discard)
@@ -198,7 +194,7 @@ func backupArgs(args []string) ([]run.Config, error) {
 		return nil, backupError(errors.New("--config is empty"))
 	}
 	// An invalid name fails in config without being repeated, so only a
-	// valid one is named here (review of 9 December 2026, C3).
+	// valid one is named here.
 	for i, name := range names {
 		if config.ValidName(name) && slices.Contains(names[:i], name) {
 			return nil, backupError(fmt.Errorf("account %s is named twice", name))
@@ -207,10 +203,9 @@ func backupArgs(args []string) ([]run.Config, error) {
 	return fromFile(*file, names)
 }
 
-// standaloneFlags parses the flags of backup-standalone (design D2 of the
-// change interactive-backup-run, and D1 of multiple-accounts). Every input
-// comes from the flags and no file is read. --config is defined only to
-// name it in the error. The error is a *usageError.
+// standaloneFlags parses the flags of backup-standalone. Every input comes
+// from the flags and no file is read. --config is defined only to name it in
+// the error. The error is a *usageError.
 func standaloneFlags(args []string) (*run.Config, error) {
 	fl := flag.NewFlagSet("backup-standalone", flag.ContinueOnError)
 	fl.SetOutput(io.Discard)
@@ -275,8 +270,7 @@ func fromFile(path string, names []string) ([]run.Config, error) {
 }
 
 // reportUsage writes a usage error. An error of the configuration file is
-// one line; the usage text would not help with it (design D9 of
-// named-accounts).
+// one line; the usage text would not help with it.
 func reportUsage(stderr io.Writer, err error) {
 	var fileError *config.Error
 	if errors.As(err, &fileError) {
@@ -307,8 +301,9 @@ func (f *listFlag) Set(value string) error {
 }
 
 // stdoutIsTerminal reports whether standard output is a terminal. The
-// header of each account goes to standard error as well when it is not
-// (design D5 of the change multiple-accounts). Tests replace it.
+// header of each account goes to standard error as well when it is not, so
+// that the person typing a password sees which account bw asks for. Tests
+// replace it.
 var stdoutIsTerminal = func() bool { return term.IsTerminal(int(os.Stdout.Fd())) }
 
 // subscribe makes the signals of the process interrupts of the backup and

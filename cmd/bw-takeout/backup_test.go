@@ -221,9 +221,8 @@ func TestNoOrganizationFlag(t *testing.T) {
 	}
 }
 
-// Review fix C1 of the change reuse-cli-profile: the address of the US
-// Cloud that bw stores as no address is a usage error, and the usage text
-// names the address to use instead.
+// The address of the US Cloud that bw stores as no address is a usage
+// error, and the usage text names the address to use instead.
 func TestServerAddressOfTheCloudWithoutHost(t *testing.T) {
 	s := newSandbox(t)
 	for _, server := range []string{"https://bitwarden.com", "https://bitwarden.com/", "https://BITWARDEN.com:443"} {

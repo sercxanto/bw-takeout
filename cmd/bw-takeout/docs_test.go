@@ -148,9 +148,9 @@ func TestUsagePageMatchesBackupFlags(t *testing.T) {
 	}
 }
 
-// Review fix 9.6 (S4): the example of the usage page holds placeholders
-// that do not parse, so that a copied example is refused instead of
-// encrypting to keys of unknown holders.
+// The example of the usage page holds placeholders that do not parse, so
+// that a copied example is refused instead of encrypting to keys of unknown
+// holders.
 func TestUsagePageRecipientsExample(t *testing.T) {
 	page := usagePage(t)
 	blocks := codeBlocks(subsection(t, section(t, page, "Making a Backup"), "Recipients File"), "text")
@@ -177,8 +177,7 @@ func TestUsagePageRecipientsExample(t *testing.T) {
 }
 
 // The security page states that the verify command does not limit crash
-// dumps, which only a backup run does (review of 19 November 2026 of the
-// change memory-hardening, finding S1).
+// dumps, which only a backup run does.
 func TestSecurityPageNamesVerifyCrashDumps(t *testing.T) {
 	data, err := os.ReadFile("../../docs/user/security.md")
 	if err != nil {
@@ -190,8 +189,8 @@ func TestSecurityPageNamesVerifyCrashDumps(t *testing.T) {
 	}
 }
 
-// Review fixes 7.5 to 7.9 (C2, S2, S3, C5, C6): statements of the user pages
-// that the configuration file would otherwise make wrong or leave out.
+// Statements of the user pages that the configuration file would otherwise
+// make wrong or leave out.
 func TestUserPagesAboutTheConfigurationFile(t *testing.T) {
 	for page, parts := range map[string][]string{
 		"usage.md": {
@@ -223,8 +222,7 @@ func TestUserPagesAboutTheConfigurationFile(t *testing.T) {
 	}
 }
 
-// Review fixes 7.1 and 7.2 of the change hybrid-age-recipients (C2, C3):
-// the pages state what the code does with hybrid recipients, and the usage
+// The pages state what the code does with hybrid recipients, and the usage
 // page does not lead a user with native recipients into a mixed file.
 func TestPagesAboutHybridRecipients(t *testing.T) {
 	read := func(path string) string {
@@ -238,16 +236,14 @@ func TestPagesAboutHybridRecipients(t *testing.T) {
 		"../../docs/decisions/0003-age.md": {
 			"What holds the project back is its own code",
 			"A recipients file or a list with both kinds is refused before the first `bw` process",
-			// Review fix 7.5.
 			"The maintainer keeps this ADR proposed until",
 		},
 		"../../docs/development/architecture.md": {
 			"ADR 0003 on age stays proposed until archives can be encrypted to hybrid post-quantum recipients",
-			// Review fix 7.6: the lists of the checks name the one-kind rule.
+			// The lists of the checks name the one-kind rule.
 			"the recipients file yields a recipient,",
 		},
 		"../../docs/development/releases.md": {
-			// Review fix 7.5.
 			"which `filippo.io/age` v1.4.0 supports and this project did not accept on that day;",
 		},
 		"../../internal/run/doc.go": {

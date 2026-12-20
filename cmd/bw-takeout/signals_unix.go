@@ -8,7 +8,7 @@ import (
 	"syscall"
 )
 
-// interruptSignals count as interrupts of a backup (design D6): the
+// interruptSignals count as interrupts of a backup: the
 // keyboard interrupt and quit, terminate and hangup.
 var interruptSignals = []os.Signal{os.Interrupt, syscall.SIGQUIT, syscall.SIGTERM, syscall.SIGHUP}
 
