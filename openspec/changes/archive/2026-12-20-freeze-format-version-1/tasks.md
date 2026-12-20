@@ -47,7 +47,7 @@ Model Opus, effort medium. The code surface is tests and test data only, but the
 
 - Archive the change after the review and the decision of 6.3.
 - No manual test is planned. The change needs no Bitwarden login and no Windows machine: the layout, the reference generation and the recovery with the age and tar commands are automated, and the reference was written by the code of `v0.1.0-rc.1`, which is the evidence that a backup of the candidate opens.
-- After the archive, `v0.1.0` still needs the steps of [releases](../../../docs/development/releases.md#making-a-release): the decision about the Windows archive, the changelog section `0.1.0`, the hand-started Vaultwarden run on the release commit and the tag.
+- After the archive, `v0.1.0` still needs the steps of [releases](../../../../docs/development/releases.md#making-a-release): the decision about the Windows archive, the changelog section `0.1.0`, the hand-started Vaultwarden run on the release commit and the tag.
 
 ## Review fixes
 

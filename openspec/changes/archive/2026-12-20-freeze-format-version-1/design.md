@@ -8,8 +8,8 @@ See [proposal.md](proposal.md) for the motivation and scope. This is the state t
 - **What a reader enforces today.** `manifest.Parse` refuses a format name other than `bw-takeout-generation`, a missing or other `format_version`, a missing `organizations` key and a malformed entry list, and ignores unknown additional keys. `archive.Read` accepts only regular files with defined names, requires `RECOVERY.txt` first and `manifest.json` last, and compares every entry with size and SHA-256 of the manifest. `RECOVERY.txt` is not compared with a fixed text, only with its manifest hash.
 - **What `verify` reads of the embedded result.** `internal/offline` reads `verdict`, `findings` and `warnings` of the stored result and nothing else; a test checks that these keys exist in the serialized result of package `verify`.
 - **What tests exist for the layout.** Many tests of `internal/archive` and `internal/manifest` check single rules, among them the order of entries (`TestEntryOrderAndAttributes`), the earlier layouts that are refused (`TestArchiveOfTheEarlierLayout`) and the recovery with the age and tar commands. No test holds the whole list of names, attributes and manifest keys in one place, and none reads an archive that was written by an earlier program. The two earlier layout changes passed because each was made on purpose; nothing would have stopped an accidental one.
-- **What a committed key would cost.** [testing](../../../docs/development/testing.md) says that no key is committed, and `repocheck` searches for key patterns in the repository. A reference generation therefore cannot be an encrypted file with its identity next to it.
-- **ADR 0005 already is the decision.** It says that the format version and the names become a promise and that a new version needs a reader that still opens version 1. The ADR criteria of [CONTRIBUTING](../../../CONTRIBUTING.md) are met by that ADR, not by this change; this change makes the decision accepted and enforceable.
+- **What a committed key would cost.** [testing](../../../../docs/development/testing.md) says that no key is committed, and `repocheck` searches for key patterns in the repository. A reference generation therefore cannot be an encrypted file with its identity next to it.
+- **ADR 0005 already is the decision.** It says that the format version and the names become a promise and that a new version needs a reader that still opens version 1. The ADR criteria of [CONTRIBUTING](../../../../CONTRIBUTING.md) are met by that ADR, not by this change; this change makes the decision accepted and enforceable.
 
 ## Goals / Non-Goals
 
@@ -17,7 +17,7 @@ See [proposal.md](proposal.md) for the motivation and scope. This is the state t
 
 - A reader of the specs can tell which parts of a generation are fixed and what a later change may do without a new format version.
 - A change of a fixed part fails a test with a message that names the part and points to a new format version, and a version of the program that cannot open an archive of version 1 written today fails a test.
-- ADR 0005 is accepted and the criterion of [releases](../../../docs/development/releases.md#criteria-for-v010) is met.
+- ADR 0005 is accepted and the criterion of [releases](../../../../docs/development/releases.md#criteria-for-v010) is met.
 
 **Non-Goals:**
 
@@ -93,7 +93,7 @@ The layout test is written from ADR 0005 and the specs, not from the code. If it
 
 ### D7: The documents move from "planned" to "fixed"
 
-ADR 0005 is accepted by the maintainer's decision of 19 December 2026, recorded in the ADR with the date of this change's archive. [releases](../../../docs/development/releases.md) marks the criterion done and keeps ADR 0008 as the open ADR for the release notes. [limitations](../../../docs/user/limitations.md#pre-releases) says that a candidate's backups of format version 1 stay readable, and that `rc.1` has the layout of version 1; the sentence that a later version may not open them stays for development builds and for later candidates. The [architecture](../../../docs/development/architecture.md) page names the format as fixed from `v0.1.0`. The user text in [recovery](../../../docs/user/recovery.md) needs no change, since the recovery steps do not depend on the freeze; the task checks this.
+ADR 0005 is accepted by the maintainer's decision of 19 December 2026, recorded in the ADR with the date of this change's archive. [releases](../../../../docs/development/releases.md) marks the criterion done and keeps ADR 0008 as the open ADR for the release notes. [limitations](../../../../docs/user/limitations.md#pre-releases) says that a candidate's backups of format version 1 stay readable, and that `rc.1` has the layout of version 1; the sentence that a later version may not open them stays for development builds and for later candidates. The [architecture](../../../../docs/development/architecture.md) page names the format as fixed from `v0.1.0`. The user text in [recovery](../../../../docs/user/recovery.md) needs no change, since the recovery steps do not depend on the freeze; the task checks this.
 
 *Review of 20 December 2026:* the `Note:` line that the report and `verify` print for every pre-release still says that the format may change, also for a backup of `v0.1.0-rc.1`, and so does a sentence of the accepted ADR 0012 (finding C1). Changing the note is a change of program code and of the spec tool-version, beyond this change. The limitations page now says that the note is the same for `v0.1.0-rc.1` and that its part about the format no longer applies there. The maintainer decided on 20 December 2026 that the note and ADR 0012 are changed in a later change before `v0.1.0`, and accepted ADR 0005.
 
