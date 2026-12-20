@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the CLI profile of a server: a kept, logged-out directory that is separate from the user's own CLI profile, is locked for one run at a time, is removed when a logout does not succeed, and stays visible when a run could not remove it. Profiles of the per-run form of earlier versions are listed as leftovers.
+Defines the CLI profile of a server: a kept, logged-out directory that is separate from the user's own CLI profile, is locked for one run at a time, is removed when a logout does not succeed, and stays visible when a run could not remove it.
 
 ## Requirements
 

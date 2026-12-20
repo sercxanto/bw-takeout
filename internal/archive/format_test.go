@@ -68,7 +68,7 @@ func twoAttachments(f *capturetest.Fixture) []archive.Attachment {
 func writeFormatArchive(t *testing.T, f *capturetest.Fixture, attachments []archive.Attachment) (*age.X25519Identity, []byte) {
 	t.Helper()
 	id := archivetest.NewKey(t)
-	v, _ := archivetest.Verification(t, f, true)
+	v, _ := archivetest.Verification(t, f)
 	var b bytes.Buffer
 	aw, err := archive.NewWriter(&b, []string{id.Recipient().String()}, archivetest.Created, archivetest.Documents(t, f))
 	if err != nil {

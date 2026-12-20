@@ -7,9 +7,7 @@ import (
 )
 
 // DefaultLocation returns the profile location of design D3 of the change
-// reuse-cli-profile: bw-takeout\profiles under %LocalAppData%. It is also
-// the former location, because the user cache directory of Go is
-// %LocalAppData% on Windows.
+// reuse-cli-profile: bw-takeout\profiles under %LocalAppData%.
 func DefaultLocation() (string, error) {
 	dir := os.Getenv("LocalAppData")
 	if dir == "" || !filepath.IsAbs(dir) {

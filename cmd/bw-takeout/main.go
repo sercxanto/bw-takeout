@@ -63,9 +63,8 @@ Flags:
                    bw-takeout/config.toml in the user configuration
                    directory
 
-Flags come before the account names; put -- before a name that starts
-with -. To back up without a configuration file, use bw-takeout
-backup-standalone.
+Flags come before the account names. To back up without a configuration
+file, use bw-takeout backup-standalone.
 
 Exit status, the highest ranked status of the accounts, 1 before 4 before 3
 before 0; a skipped account and one not started count as 1:
@@ -167,14 +166,12 @@ var inputFlags = []string{"server", "target", "recipients-file", "email", "bw", 
 // backupArgs parses the flags and the account names of the backup command
 // and returns the inputs of each account, in the order of the call (design
 // D1 and D2 of the change multiple-accounts). The flags of
-// backup-standalone and the former --account are defined only to name them
-// in the error. The error is a *usageError or a *config.Error.
+// backup-standalone are defined only to name them in the error. The error
+// is a *usageError or a *config.Error.
 func backupArgs(args []string) ([]run.Config, error) {
 	fl := flag.NewFlagSet("backup", flag.ContinueOnError)
 	fl.SetOutput(io.Discard)
 	file := fl.String("config", "", "")
-	var accounts listFlag
-	fl.Var(&accounts, "account", "")
 	for _, name := range inputFlags {
 		fl.Var(&listFlag{}, name, "")
 	}
@@ -186,36 +183,19 @@ func backupArgs(args []string) ([]run.Config, error) {
 	var input string
 	fl.Visit(func(f *flag.Flag) {
 		given[f.Name] = true
-		if input == "" && f.Name != "account" && f.Name != "config" {
+		if input == "" && f.Name != "config" {
 			input = f.Name
 		}
 	})
-	names := fl.Args()
 	// Go's flag parser stops at the first argument, so a flag after a name
-	// would become a name. After a literal "--", which the parser takes
-	// away, every argument is a name, also one that starts with "-"
-	// (review of 9 December 2026, C2).
-	terminated := len(names) < len(args) && args[len(args)-len(names)-1] == "--"
+	// arrives as a name. No name starts with "-", so it fails the name check
+	// in config.LoadAll like any other argument that is no account name.
+	names := fl.Args()
 	switch {
-	case given["account"]:
-		// The hint shows the names, not a flag that follows them (review
-		// of 10 December 2026, C1).
-		shown := names
-		if !terminated {
-			if i := slices.IndexFunc(names, func(n string) bool { return strings.HasPrefix(n, "-") }); i >= 0 {
-				shown = names[:i]
-			}
-		}
-		return nil, backupError(fmt.Errorf("account names are arguments now: bw-takeout backup %s", formerAccounts(append(accounts, shown...))))
 	case input != "":
 		return nil, backupError(fmt.Errorf("--%s belongs to backup-standalone; backup takes its inputs from the configuration file", input))
 	case given["config"] && *file == "":
 		return nil, backupError(errors.New("--config is empty"))
-	}
-	for _, name := range names {
-		if !terminated && strings.HasPrefix(name, "-") {
-			return nil, backupError(errors.New("flags come before the account names"))
-		}
 	}
 	// An invalid name fails in config without being repeated, so only a
 	// valid one is named here (review of 9 December 2026, C3).
@@ -225,33 +205,6 @@ func backupArgs(args []string) ([]run.Config, error) {
 		}
 	}
 	return fromFile(*file, names)
-}
-
-// formerAccounts shows the values of the former --account and the
-// arguments after them as the arguments of the new form, each account
-// once, with "--" before them when one starts with "-". A value that is no
-// account name is shown as <name>; a literal "--" is left out (review of
-// 9 December 2026, second round, C1).
-func formerAccounts(values []string) string {
-	var shown []string
-	dash := false
-	for _, v := range values {
-		switch {
-		case v == "--":
-			continue
-		case !config.ValidName(v):
-			v = "<name>"
-		case strings.HasPrefix(v, "-"):
-			dash = true
-		}
-		if v == "<name>" || !slices.Contains(shown, v) {
-			shown = append(shown, v)
-		}
-	}
-	if dash {
-		shown = append([]string{"--"}, shown...)
-	}
-	return strings.Join(shown, " ")
 }
 
 // standaloneFlags parses the flags of backup-standalone (design D2 of the

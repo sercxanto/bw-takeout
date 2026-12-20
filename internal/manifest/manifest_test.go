@@ -17,7 +17,7 @@ const hashA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 func verificationJSON(t *testing.T) []byte {
 	t.Helper()
 	f := capturetest.Intact(t)
-	raw, err := verify.Verify(f.Capture(t), &f.Reference).JSON()
+	raw, err := verify.Verify(f.Capture(t)).JSON()
 	if err != nil {
 		t.Fatal(err)
 	}

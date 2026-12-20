@@ -38,7 +38,7 @@ The plaintext and the encrypted organization export of each chosen organization 
 - Items whose passkey count the encrypted export does not show, such as blob-format login items, end unverified. If blob items are the norm for new accounts, most real captures will be unverified until a better source exists.
 - Verified never means server-complete. An omission in a step that both exports share stays invisible.
 - A chosen organization that changes during a run fails the capture, and the user runs the backup again. A change that leaves every revision date as it was stays invisible, because the organization exports are not taken from the snapshot.
-- Without an independent reference inventory, a passkey swapped for another valid one and a well-formed but wrong key pass.
+- A passkey swapped for another valid one and a well-formed but wrong key pass, because no independent source of credentials exists.
 - The meaning of the three verdicts becomes a user-facing promise. Changing it later needs a superseding ADR.
 
 The rules in detail are in the design of the change capture-verification, and for organizations in the design of the change organization-export.

@@ -11,20 +11,15 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
-// run verifies a fixture, with its reference inventory when withReference
-// is set.
-func run(t *testing.T, f *ct.Fixture, withReference bool) *verify.Result {
+// run verifies a fixture.
+func run(t *testing.T, f *ct.Fixture) *verify.Result {
 	t.Helper()
-	return runInput(t, f, f.Input(t), withReference)
+	return runInput(t, f.Input(t))
 }
 
-func runInput(t *testing.T, f *ct.Fixture, in capture.Input, withReference bool) *verify.Result {
+func runInput(t *testing.T, in capture.Input) *verify.Result {
 	t.Helper()
-	var ref *capture.Reference
-	if withReference {
-		ref = &f.Reference
-	}
-	return verify.Verify(capture.Parse(in), ref)
+	return verify.Verify(capture.Parse(in))
 }
 
 // variant builds the intact fixture of the first named variant, Intact or

@@ -14,37 +14,33 @@ import (
 // the verification walks maps internally. The capture combines several
 // variants so that the result holds many findings and warnings.
 func TestSerializationIsDeterministic(t *testing.T) {
-	f := variant(t, ct.MissingItem, ct.DuplicateID, ct.BlobLoginItem, ct.NonNumericCounter,
+	f := variant(t, ct.MissingItem, ct.DuplicateID, ct.BlobLoginItem, ct.NonNumericCounter, ct.UnknownKeyAlgorithm,
 		ct.OrganizationItems, ct.ListedItemNotExported)
 	in := f.Input(t)
 	in.Downloads = append(in.Downloads, in.Downloads[0], capture.Download{
 		ItemID: ct.ItemNote, AttachmentID: "att-unexpected", Error: capture.ErrorProcess,
 	})
-	f.Reference.Items = f.Reference.Items[:2]
 
-	first := dump(t, runInput(t, f, in, true))
+	first := dump(t, runInput(t, in))
 	if strings.Count(first, `"reason"`) < 8 {
 		t.Fatalf("too few findings to test the order: %s", first)
 	}
 	for i := 0; i < 20; i++ {
-		if again := dump(t, runInput(t, f, in, true)); again != first {
+		if again := dump(t, runInput(t, in)); again != first {
 			t.Fatalf("run %d differs:\n%s\n---\n%s", i, first, again)
 		}
 	}
 }
 
-// Every fixture run, with and without the reference inventory, serializes
-// byte-identically on a second run.
+// Every fixture run serializes byte-identically on a second run.
 func TestEveryRunSerializesDeterministically(t *testing.T) {
 	for _, fr := range fixtureRuns() {
 		t.Run(fr.name, func(t *testing.T) {
-			f, in := fr.build(t)
-			for _, withReference := range []bool{false, true} {
-				first := dump(t, runInput(t, f, in, withReference))
-				for i := 0; i < 5; i++ {
-					if again := dump(t, runInput(t, f, in, withReference)); again != first {
-						t.Fatalf("reference %v, run %d differs:\n%s\n---\n%s", withReference, i, first, again)
-					}
+			_, in := fr.build(t)
+			first := dump(t, runInput(t, in))
+			for i := 0; i < 5; i++ {
+				if again := dump(t, runInput(t, in)); again != first {
+					t.Fatalf("run %d differs:\n%s\n---\n%s", i, first, again)
 				}
 			}
 		})
@@ -90,7 +86,7 @@ func TestSerializationSortsFindings(t *testing.T) {
 }
 
 func TestEmptyListsSerializeAsArrays(t *testing.T) {
-	out := dump(t, run(t, ct.Intact(t), true))
+	out := dump(t, run(t, ct.Intact(t)))
 	for _, want := range []string{`"findings": []`, `"warnings": []`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("serialized result lacks %s:\n%s", want, out)
@@ -121,18 +117,16 @@ func TestFailingCaptureWithSensitiveContent(t *testing.T) {
 			if len(sensitive) < 50 {
 				t.Fatalf("only %d sensitive values; the fixture lost its sentinels", len(sensitive))
 			}
-			for _, withReference := range []bool{false, true} {
-				r := runInput(t, f, in, withReference)
-				if r.Verdict == verify.Failed {
-					failing++
-				}
-				out := dump(t, r)
-				if got := leaks([]byte(out), sensitive); len(got) != 0 {
-					t.Errorf("reference %v: result contains sensitive values %q", withReference, got)
-				}
-				if strings.Contains(out, ct.Marker) {
-					t.Errorf("reference %v: result contains the sentinel marker", withReference)
-				}
+			r := runInput(t, in)
+			if r.Verdict == verify.Failed {
+				failing++
+			}
+			out := dump(t, r)
+			if got := leaks([]byte(out), sensitive); len(got) != 0 {
+				t.Errorf("result contains sensitive values %q", got)
+			}
+			if strings.Contains(out, ct.Marker) {
+				t.Error("result contains the sentinel marker")
 			}
 		})
 	}
@@ -144,7 +138,7 @@ func TestFailingCaptureWithSensitiveContent(t *testing.T) {
 // The redaction check notices a name that a finding carries on purpose.
 func TestRedactionCheckDetectsALeak(t *testing.T) {
 	f := variant(t, ct.OnePasskeyMissing)
-	r := run(t, f, false)
+	r := run(t, f)
 	r.Findings[0].Field = ct.AttachmentFileName
 	out, err := r.JSON()
 	if err != nil {
@@ -154,7 +148,7 @@ func TestRedactionCheckDetectsALeak(t *testing.T) {
 		t.Errorf("leaks = %q, want the planted file name", got)
 	}
 
-	r = run(t, f, false)
+	r = run(t, f)
 	r.Findings[0].ItemID = f.Sensitive()[0]
 	out, _ = r.JSON()
 	if len(leaks(out, f.Sensitive())) == 0 {
@@ -210,15 +204,6 @@ var reasonNeeds = map[verify.Reason]needs{
 	verify.AttachmentDownloadInvalid:        {item: true, attachment: true},
 	verify.AttachmentDownloadNotExpected:    {document: true, item: true, attachment: true},
 	verify.AttachmentEmpty:                  {item: true, attachment: true},
-	verify.ReferenceItemMissing:             {item: true},
-	verify.ReferenceItemNotExpected:         {item: true},
-	verify.ReferencePasskeyMissing:          {item: true},
-	verify.ReferencePasskeyNotExpected:      {item: true, passkey: true},
-	verify.ReferencePasskeyKeyMismatch:      {item: true, passkey: true},
-	verify.ReferencePasskeyCounterMismatch:  {item: true, passkey: true},
-	verify.ReferenceAttachmentMissing:       {item: true, attachment: true},
-	verify.ReferenceAttachmentNotExpected:   {item: true, attachment: true},
-	verify.ReferenceAttachmentMismatch:      {item: true, attachment: true},
 }
 
 func TestEveryReasonHasNeeds(t *testing.T) {
@@ -244,7 +229,7 @@ func TestEveryReasonHasNeeds(t *testing.T) {
 // every fixture run: each carries a severity, a known reason code and the
 // IDs it refers to.
 func TestFindingForAMissingPasskey(t *testing.T) {
-	r := run(t, variant(t, ct.OnePasskeyMissing), false)
+	r := run(t, variant(t, ct.OnePasskeyMissing))
 	got := only(t, r, verify.PasskeyCountMismatch)
 	if got.Severity != verify.SeverityFailed || got.ItemID != ct.ItemPasskeyLogin {
 		t.Errorf("finding = %+v", got)
@@ -257,42 +242,40 @@ func TestFindingForAMissingPasskey(t *testing.T) {
 	covered := map[verify.Reason]bool{}
 	for _, fr := range fixtureRuns() {
 		t.Run(fr.name, func(t *testing.T) {
-			f, in := fr.build(t)
-			for _, withReference := range []bool{false, true} {
-				r := runInput(t, f, in, withReference)
-				check := func(f verify.Finding, warning bool) {
-					covered[f.Reason] = true
-					if !known[f.Reason] {
-						t.Errorf("unknown reason %q", f.Reason)
-					}
-					switch {
-					case warning && f.Severity != verify.SeverityWarning,
-						!warning && f.Severity != verify.SeverityFailed && f.Severity != verify.SeverityUnverified:
-						t.Errorf("%s: severity %q in the wrong list", f.Reason, f.Severity)
-					}
-					n := reasonNeeds[f.Reason]
-					if n.document && f.Document == "" || n.item && f.ItemID == "" ||
-						n.attachment && f.AttachmentID == "" || n.passkey && f.Passkey == nil ||
-						n.counts && f.Count == nil && (f.Expected == nil || f.Found == nil) ||
-						n.organization && f.OrganizationID == "" ||
-						n.field && f.Field == "" || n.itemType && f.ItemType == nil {
-						t.Errorf("%s: finding lacks a reference it needs: %+v", f.Reason, f)
-					}
-					if f.AttachmentID != "" && f.ItemID == "" {
-						t.Errorf("%s: attachment ID without item ID", f.Reason)
-					}
-					// A finding about an organization document names its
-					// organization (requirement "Attributable findings").
-					if strings.HasPrefix(f.Document, "organization_") && f.OrganizationID == "" {
-						t.Errorf("%s: organization document without organization ID: %+v", f.Reason, f)
-					}
+			_, in := fr.build(t)
+			r := runInput(t, in)
+			check := func(f verify.Finding, warning bool) {
+				covered[f.Reason] = true
+				if !known[f.Reason] {
+					t.Errorf("unknown reason %q", f.Reason)
 				}
-				for _, f := range r.Findings {
-					check(f, false)
+				switch {
+				case warning && f.Severity != verify.SeverityWarning,
+					!warning && f.Severity != verify.SeverityFailed && f.Severity != verify.SeverityUnverified:
+					t.Errorf("%s: severity %q in the wrong list", f.Reason, f.Severity)
 				}
-				for _, w := range r.Warnings {
-					check(w, true)
+				n := reasonNeeds[f.Reason]
+				if n.document && f.Document == "" || n.item && f.ItemID == "" ||
+					n.attachment && f.AttachmentID == "" || n.passkey && f.Passkey == nil ||
+					n.counts && f.Count == nil && (f.Expected == nil || f.Found == nil) ||
+					n.organization && f.OrganizationID == "" ||
+					n.field && f.Field == "" || n.itemType && f.ItemType == nil {
+					t.Errorf("%s: finding lacks a reference it needs: %+v", f.Reason, f)
 				}
+				if f.AttachmentID != "" && f.ItemID == "" {
+					t.Errorf("%s: attachment ID without item ID", f.Reason)
+				}
+				// A finding about an organization document names its
+				// organization (requirement "Attributable findings").
+				if strings.HasPrefix(f.Document, "organization_") && f.OrganizationID == "" {
+					t.Errorf("%s: organization document without organization ID: %+v", f.Reason, f)
+				}
+			}
+			for _, f := range r.Findings {
+				check(f, false)
+			}
+			for _, w := range r.Warnings {
+				check(w, true)
 			}
 		})
 	}

@@ -230,10 +230,6 @@ func TestCheckTouchesNoProfile(t *testing.T) {
 		t.Error("profile opened")
 		return nil, errors.New("no profile")
 	}
-	d.Leftovers = func() ([]profile.Leftover, error) {
-		t.Error("leftovers listed")
-		return nil, nil
-	}
 	e.cfg.ConfigFile, e.cfg.Account = filepath.Join(e.root, "config.toml"), "home"
 	o := run.Check(e.cfg, d)
 	if o.Failure != nil || o.Setup.BWPath == "" || o.Setup.Recipients != 1 {

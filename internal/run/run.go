@@ -67,14 +67,8 @@ func Run(cfg Config, d Deps) *Outcome {
 }
 
 func (d Deps) withDefaults() Deps {
-	if d.OpenProfile == nil || d.Leftovers == nil {
-		s := &profile.Store{}
-		if d.OpenProfile == nil {
-			d.OpenProfile = s.Open
-		}
-		if d.Leftovers == nil {
-			d.Leftovers = s.Leftovers
-		}
+	if d.OpenProfile == nil {
+		d.OpenProfile = (&profile.Store{}).Open
 	}
 	if d.Now == nil {
 		d.Now = time.Now
@@ -228,7 +222,6 @@ func (r *runner) run() {
 		return
 	}
 	r.o.ProfileOpened = true
-	r.o.Leftovers.Profiles, r.o.Leftovers.ProfilesErr = r.d.Leftovers()
 
 	var client *bwcli.Client
 	loginStarted := false
@@ -600,7 +593,7 @@ func (r *runner) write(w io.Writer, created time.Time, collector *collect.Collec
 	r.at(PhaseVerification)
 	c := capture.Parse(snap.Input(downloads))
 	snap.Wipe()
-	result := verify.Verify(c, nil)
+	result := verify.Verify(c)
 	r.o.Verification = result
 	verification, err := result.JSON()
 	if err != nil {

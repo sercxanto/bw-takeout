@@ -3,10 +3,8 @@ package capturetest
 import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
-	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"sort"
 	"strings"
@@ -224,16 +222,6 @@ func TestVariantContent(t *testing.T) {
 		}
 	})
 
-	t.Run(ValidP384Passkey+"/reference", func(t *testing.T) {
-		f := build(ValidP384Passkey)
-		p := secondPasskey(f)
-		der, _ := base64.RawURLEncoding.DecodeString(p["keyValue"].(string))
-		sum := sha256.Sum256(der)
-		if got := f.Reference.Items[0].Passkeys[1].KeySHA256; got != hex.EncodeToString(sum[:]) {
-			t.Error("reference does not hold the fingerprint of the P-384 key")
-		}
-	})
-
 	t.Run(OrgP384Passkey, func(t *testing.T) {
 		f := build(OrgP384Passkey)
 		for _, items := range [][]any{f.Organization(t, ChosenOrganization).PlaintextItems(), f.ItemList} {
@@ -260,11 +248,6 @@ func TestVariantContent(t *testing.T) {
 		}
 		if _, ok := key.(*ecdsa.PrivateKey); !ok {
 			t.Errorf("swapped key is %T, want a valid ECDSA key", key)
-		}
-		// The reference still describes the original credential.
-		original := f.Reference.Items[0].Passkeys[1]
-		if original.CredentialID != credentialID(2) {
-			t.Errorf("reference credential = %s, want the original", original.CredentialID)
 		}
 		// The new key counts as sensitive as well.
 		found := false

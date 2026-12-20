@@ -20,11 +20,10 @@ import (
 // archived item list). Object keys follow
 // after a slash. Array elements that all carry a distinct "id" are addressed
 // as [id], all other array elements by index. A subtree that exists on one
-// side only is reported once, at its root. Changed attachment contents and a
-// changed reference inventory are reported as "~ attachments" and
-// "~ reference", a changed byte override of the archived item list as
-// "~ archived-bytes", and changed decryption error counts of the documents
-// as "~ decryption-errors". The exports of an organization start with
+// side only is reported once, at its root. Changed attachment contents are
+// reported as "~ attachments", a changed byte override of the archived item
+// list as "~ archived-bytes", and changed decryption error counts of the
+// documents as "~ decryption-errors". The exports of an organization start with
 // "organization[<id>]/plaintext" and "organization[<id>]/encrypted", their
 // byte overrides and decryption error counts are reported as
 // "~ organization[<id>]/plaintext-bytes", ".../encrypted-bytes" and
@@ -43,9 +42,6 @@ func Diff(t testing.TB, a, b *Fixture) []string {
 	}
 	if !reflect.DeepEqual(a.Attachments, b.Attachments) {
 		out = append(out, "~ attachments")
-	}
-	if !reflect.DeepEqual(a.Reference, b.Reference) {
-		out = append(out, "~ reference")
 	}
 	if a.DecryptionErrors != b.DecryptionErrors {
 		out = append(out, "~ decryption-errors")

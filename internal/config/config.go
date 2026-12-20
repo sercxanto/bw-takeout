@@ -86,9 +86,11 @@ var (
 	defaultKeys = []string{"server", "recipients-file", "bw", "ca"}
 )
 
-var namePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+// namePattern is the form of an account name. The first character is a
+// letter or a digit, so that no argument that starts with "-" is a name.
+var namePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 
-const badName = `invalid account name: 1 to 64 ASCII letters, digits, "-" and "_"`
+const badName = `invalid account name: 1 to 64 ASCII letters, digits, "-" and "_", starting with a letter or a digit`
 
 // standalone ends the message about a file that cannot be read: the flags
 // of the standalone command need none (requirement "The configuration file
@@ -121,6 +123,14 @@ func LoadAll(path string, names []string, dirs Dirs) ([]*Account, error) {
 		e.File = file
 		return nil, e
 	}
+	// The names come first: a flag typed after a name arrives here as a
+	// name, and a message about the file would hide that.
+	for _, name := range names {
+		if !namePattern.MatchString(name) {
+			// The name is not repeated: it can hold any character.
+			return fail(&Error{Reason: "account name argument: " + badName})
+		}
+	}
 	if errors.Is(err, fs.ErrNotExist) {
 		return fail(&Error{Reason: "the configuration file does not exist" + standalone})
 	}
@@ -130,12 +140,6 @@ func LoadAll(path string, names []string, dirs Dirs) ([]*Account, error) {
 			err = pe.Err
 		}
 		return fail(&Error{Reason: fmt.Sprintf("cannot read the configuration file: %v", err) + standalone})
-	}
-	for _, name := range names {
-		if !namePattern.MatchString(name) {
-			// The name is not repeated: it can hold any character.
-			return fail(&Error{Reason: "account name argument: " + badName})
-		}
 	}
 	doc, md, e := decode(string(data))
 	if e != nil {

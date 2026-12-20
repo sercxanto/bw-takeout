@@ -41,7 +41,6 @@ func TestDefaultStoreUsesTheStateDirectory(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_STATE_HOME", "")
-	t.Setenv("XDG_CACHE_HOME", "")
 	p, err := (&Store{}).Open(testServer)
 	if err != nil {
 		t.Fatal(err)
@@ -49,9 +48,5 @@ func TestDefaultStoreUsesTheStateDirectory(t *testing.T) {
 	defer p.Release()
 	if filepath.Dir(p.Path) != filepath.Join(home, ".local", "state", "bw-takeout", "profiles") {
 		t.Errorf("profile at %s", p.Path)
-	}
-	former, err := FormerLocation()
-	if err != nil || former != filepath.Join(home, ".cache", "bw-takeout", "profiles") {
-		t.Errorf("former location %s, %v", former, err)
 	}
 }

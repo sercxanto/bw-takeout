@@ -11,6 +11,10 @@ Each change that users can see adds its line under `Unreleased`, below one of th
 - A backup can be encrypted to hybrid post-quantum age recipients: lines of the form `age1pq1...` in the recipients file, as `age-keygen -pq` makes them. They protect an archive copied today against a future quantum computer. A recipients file holds one kind, native or hybrid, and a file with both is refused before the login; reading such an archive needs age 1.3.0 or later, and `bw-takeout verify` accepts hybrid identities.
 - From `v0.1.0` on, the archive format is fixed as format version 1: every later version opens and verifies a backup made by `v0.1.0` or by `v0.1.0-rc.1`, and a change of the layout would come with a new format version that still reads version 1.
 
+### Changed
+
+- An account name, in the configuration file and on the command line, now starts with a letter or a digit. Rename a section such as `[account.-x]` or `[account._x]` that worked with `v0.1.0-rc.1`; the program refuses the file and names the section until you do. `--account` no longer shows a hint for the new form and is an unknown flag like any other.
+
 ### Fixed
 
 - With `bw` 2026.11.2 a backup no longer shows the warning `export_key_unknown` for `items[].login.httpAuthenticationEnabled`.

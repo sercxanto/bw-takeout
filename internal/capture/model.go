@@ -187,9 +187,9 @@ type PlaintextItem struct {
 	Passkeys     []Passkey
 }
 
-// Passkey holds the decrypted fields of one passkey that the structure and
-// reference checks read. For the other required fields it records only
-// whether they hold a value. The optional fields are not kept.
+// Passkey holds the decrypted fields of one passkey that the structure checks
+// read. For the other required fields it records only whether they hold a
+// value. The optional fields are not kept.
 type Passkey struct {
 	CredentialID string
 	KeyType      string
@@ -270,33 +270,3 @@ const (
 	ErrorStatus  ErrorClass = "status"
 	ErrorOther   ErrorClass = "other"
 )
-
-// Reference is an inventory known to be true independently of the CLI, for
-// example the one a test fixture was built from (design D9). It holds
-// fingerprints and never key material.
-type Reference struct {
-	Items []ReferenceItem
-}
-
-// ReferenceItem lists what one item is known to hold.
-type ReferenceItem struct {
-	ItemID      string
-	Passkeys    []ReferencePasskey
-	Attachments []ReferenceAttachment
-}
-
-// ReferencePasskey identifies one passkey without its key.
-type ReferencePasskey struct {
-	CredentialID string
-	// KeySHA256 is the hex SHA-256 of the decoded key value.
-	KeySHA256 string
-	Counter   uint64
-}
-
-// ReferenceAttachment identifies the content of one attachment.
-type ReferenceAttachment struct {
-	AttachmentID string
-	// SHA256 is the hex SHA-256 of the content.
-	SHA256 string
-	Size   int64
-}

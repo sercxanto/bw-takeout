@@ -95,9 +95,6 @@ type Deps struct {
 	// reuse-cli-profile). Nil takes the Open method of a zero
 	// profile.Store.
 	OpenProfile func(server string) (*profile.Profile, error)
-	// Leftovers lists the profiles of the per-run form of earlier
-	// versions. Nil takes the Leftovers method of a zero profile.Store.
-	Leftovers func() ([]profile.Leftover, error)
 	// Terminal, Stdin and Stderr are given to the login, and Stdin and
 	// Stderr also carry the question after a refused one. Nil takes the
 	// defaults of bwcli.
@@ -237,13 +234,9 @@ type ProfileSetup struct {
 	FoundLoggedIn, LoggedOutFirst bool
 }
 
-// Leftovers are the profiles of the per-run form of earlier versions and
-// the partial generations in the target. Neither is modified.
+// Leftovers are the partial generations in the target. They are not
+// modified.
 type Leftovers struct {
-	Profiles []profile.Leftover
-	// ProfilesErr is set when a profile location could not be listed.
-	// Profiles still holds the leftovers of the other one.
-	ProfilesErr error
 	// Partials are named relative to Target.
 	Partials []publish.Leftover
 	Target   string

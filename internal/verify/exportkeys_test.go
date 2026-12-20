@@ -64,10 +64,10 @@ func wantKeyWarning(t *testing.T, got verify.Finding, document, org, path string
 
 // Scenario "Unknown key on an item".
 func TestUnknownKeyOnAnItem(t *testing.T) {
-	base := run(t, ct.Intact(t), false)
+	base := run(t, ct.Intact(t))
 	f := ct.Intact(t)
 	itemOf(t, f.PlaintextItems(), ct.ItemNote)["newKey"] = "value"
-	r := run(t, f, false)
+	r := run(t, f)
 	wantKeyWarning(t, only(t, r, verify.ExportKeyUnknown), "plaintext_export", "", "items[].newKey", 1)
 	wantVerdict(t, r, verify.Verified)
 	sameVerdict(t, base, r)
@@ -75,23 +75,23 @@ func TestUnknownKeyOnAnItem(t *testing.T) {
 
 // Scenario "Same unknown key on several items".
 func TestSameUnknownKeyOnSeveralItems(t *testing.T) {
-	base := run(t, ct.Intact(t), false)
+	base := run(t, ct.Intact(t))
 	f := ct.Intact(t)
 	for _, id := range []string{ct.ItemPasskeyLogin, ct.ItemPlainLogin, ct.ItemNote} {
 		itemOf(t, f.EncryptedItems(), id)["newKey"] = "2.a|b|c"
 	}
-	r := run(t, f, false)
+	r := run(t, f)
 	wantKeyWarning(t, only(t, r, verify.ExportKeyUnknown), "encrypted_export", "", "items[].newKey", 3)
 	sameVerdict(t, base, r)
 }
 
 // Scenario "Unknown key inside a passkey of an organization export".
 func TestUnknownKeyInsideAPasskeyOfAnOrganizationExport(t *testing.T) {
-	base := run(t, ct.IntactOrganization(t), false)
+	base := run(t, ct.IntactOrganization(t))
 	f := ct.IntactOrganization(t)
 	login := itemOf(t, f.Organization(t, ct.ChosenOrganization).PlaintextItems(), ct.ItemOrgLogin)["login"].(map[string]any)
 	login["fido2Credentials"].([]any)[0].(map[string]any)["newPasskeyKey"] = "value"
-	r := run(t, f, false)
+	r := run(t, f)
 	wantKeyWarning(t, only(t, r, verify.ExportKeyUnknown), "organization_plaintext_export", ct.ChosenOrganization,
 		"items[].login.fido2Credentials[].newPasskeyKey", 1)
 	wantVerdict(t, r, verify.Verified)
@@ -100,22 +100,22 @@ func TestUnknownKeyInsideAPasskeyOfAnOrganizationExport(t *testing.T) {
 
 // Scenario "Unknown key at document level".
 func TestUnknownKeyAtDocumentLevel(t *testing.T) {
-	base := run(t, ct.Intact(t), false)
+	base := run(t, ct.Intact(t))
 	f := ct.Intact(t)
 	f.PlaintextExport["newTopKey"] = map[string]any{"inner": 1}
-	r := run(t, f, false)
+	r := run(t, f)
 	wantKeyWarning(t, only(t, r, verify.ExportKeyUnknown), "plaintext_export", "", "newTopKey", 1)
 	sameVerdict(t, base, r)
 }
 
 // Scenario "Keys within an unknown value".
 func TestKeysWithinAnUnknownValue(t *testing.T) {
-	base := run(t, ct.Intact(t), false)
+	base := run(t, ct.Intact(t))
 	f := ct.Intact(t)
 	itemOf(t, f.PlaintextItems(), ct.ItemNote)["newObject"] = map[string]any{
 		"innerKey": 1, "deeper": map[string]any{"innermostKey": 2},
 	}
-	r := run(t, f, false)
+	r := run(t, f)
 	wantKeyWarning(t, only(t, r, verify.ExportKeyUnknown), "plaintext_export", "", "items[].newObject", 1)
 	out := dump(t, r)
 	for _, inner := range []string{"innerKey", "deeper", "innermostKey"} {
@@ -130,7 +130,7 @@ func TestKeysWithinAnUnknownValue(t *testing.T) {
 // that carries data next to legacy items that carry key.
 func TestKnownKeysOnly(t *testing.T) {
 	for _, f := range []*ct.Fixture{ct.Intact(t), ct.IntactOrganization(t), variant(t, ct.BlobLoginItem), variant(t, ct.OrgBlobLoginItem)} {
-		r := run(t, f, false)
+		r := run(t, f)
 		if got := keyWarnings(r); len(got) != 0 {
 			t.Errorf("warnings %+v", got)
 		}
@@ -139,13 +139,13 @@ func TestKnownKeysOnly(t *testing.T) {
 
 // Scenario "Known key absent".
 func TestKnownKeyAbsent(t *testing.T) {
-	base := run(t, ct.Intact(t), false)
+	base := run(t, ct.Intact(t))
 	f := ct.Intact(t)
 	item := itemOf(t, f.PlaintextItems(), ct.ItemNote)
 	for _, k := range []string{"notes", "favorite", "fields", "reprompt"} {
 		delete(item, k)
 	}
-	r := run(t, f, false)
+	r := run(t, f)
 	if got := keyWarnings(r); len(got) != 0 {
 		t.Errorf("warnings %+v", got)
 	}
@@ -162,8 +162,8 @@ func TestNewItemType(t *testing.T) {
 		itemOf(t, both.EncryptedItems(), id)["type"] = 9
 		itemOf(t, both.PlaintextItems(), id)["type"] = 9
 	}
-	base := run(t, encryptedOnly, false)
-	r := run(t, both, false)
+	base := run(t, encryptedOnly)
+	r := run(t, both)
 	got := only(t, r, verify.ExportItemTypeUnknown)
 	if got.Severity != verify.SeverityWarning || got.Document != "plaintext_export" || got.OrganizationID != "" ||
 		got.ItemType == nil || *got.ItemType != 9 || got.Count == nil || *got.Count != 2 || got.Field != "" {
@@ -184,10 +184,10 @@ func TestNewItemType(t *testing.T) {
 
 // Scenario "New item type in an organization export".
 func TestNewItemTypeInAnOrganizationExport(t *testing.T) {
-	base := run(t, ct.IntactOrganization(t), false)
+	base := run(t, ct.IntactOrganization(t))
 	f := ct.IntactOrganization(t)
 	itemOf(t, f.Organization(t, ct.ChosenOrganization).PlaintextItems(), ct.ItemOrgNote)["type"] = 9
-	r := run(t, f, false)
+	r := run(t, f)
 	got := only(t, r, verify.ExportItemTypeUnknown)
 	if got.Document != "organization_plaintext_export" || got.OrganizationID != ct.ChosenOrganization ||
 		got.ItemType == nil || *got.ItemType != 9 || got.Count == nil || *got.Count != 1 {
@@ -198,11 +198,11 @@ func TestNewItemTypeInAnOrganizationExport(t *testing.T) {
 
 // Scenario "Known item types".
 func TestKnownItemTypes(t *testing.T) {
-	base := run(t, ct.Intact(t), false)
+	base := run(t, ct.Intact(t))
 	for typ := 1; typ <= 8; typ++ {
 		f := ct.Intact(t)
 		itemOf(t, f.PlaintextItems(), ct.ItemNote)["type"] = typ
-		r := run(t, f, false)
+		r := run(t, f)
 		if got := keyWarnings(r); len(got) != 0 {
 			t.Errorf("type %d: warnings %+v", typ, got)
 		}
@@ -212,11 +212,11 @@ func TestKnownItemTypes(t *testing.T) {
 
 // Scenario "Unknown key that is not an identifier".
 func TestUnknownKeyThatIsNotAnIdentifier(t *testing.T) {
-	base := run(t, ct.Intact(t), false)
+	base := run(t, ct.Intact(t))
 	sentinelKey := ct.Marker + " key of a user @ example.invalid"
 	f := ct.Intact(t)
 	itemOf(t, f.PlaintextItems(), ct.ItemNote)[sentinelKey] = ct.Marker + " its value"
-	r := run(t, f, false)
+	r := run(t, f)
 	wantKeyWarning(t, only(t, r, verify.ExportKeyUnknown), "plaintext_export", "", "items[]."+capture.OtherKey, 1)
 	out := dump(t, r)
 	if strings.Contains(out, sentinelKey) || strings.Contains(out, ct.Marker) || strings.Contains(out, "@") {
@@ -228,7 +228,7 @@ func TestUnknownKeyThatIsNotAnIdentifier(t *testing.T) {
 // Scenario "Many distinct unknown keys": 32 paths, the first in byte order,
 // and one warning for the 8 left out.
 func TestManyDistinctUnknownKeys(t *testing.T) {
-	base := run(t, ct.Intact(t), false)
+	base := run(t, ct.Intact(t))
 	f := ct.Intact(t)
 	var paths []string
 	for i := 0; i < 40; i++ {
@@ -237,7 +237,7 @@ func TestManyDistinctUnknownKeys(t *testing.T) {
 		paths = append(paths, k)
 	}
 	sort.Strings(paths)
-	r := run(t, f, false)
+	r := run(t, f)
 	got := find(r, verify.ExportKeyUnknown)
 	if len(got) != 32 {
 		t.Fatalf("%d key warnings, want 32", len(got))
@@ -261,7 +261,7 @@ func TestUnknownKeyCapPerDocument(t *testing.T) {
 		f.PlaintextExport[fmt.Sprintf("plainKey%02d", i)] = 1
 		f.EncryptedExport[fmt.Sprintf("sealedKey%02d", i)] = 1
 	}
-	r := run(t, f, false)
+	r := run(t, f)
 	if n := len(find(r, verify.ExportKeyUnknown)); n != 64 {
 		t.Errorf("%d key warnings, want 64", n)
 	}
@@ -283,7 +283,7 @@ func TestUnknownKeysNextToARejectedDocument(t *testing.T) {
 	f.PlaintextExport["newTopKey"] = 1
 	in := f.Input(t)
 	in.ItemList = []byte("not json")
-	r := runInput(t, f, in, false)
+	r := runInput(t, in)
 	wantKeyWarning(t, only(t, r, verify.ExportKeyUnknown), "plaintext_export", "", "newTopKey", 1)
 	wantVerdict(t, r, verify.Failed)
 }
@@ -300,7 +300,7 @@ func TestExportKeyWarningsAreDeterministic(t *testing.T) {
 		}
 		itemOf(t, f.PlaintextItems(), ct.ItemArchivedLogin)["type"] = 9
 		f.Organization(t, ct.ChosenOrganization).EncryptedExport["oKey"] = 1
-		return run(t, f, false)
+		return run(t, f)
 	}
 	first := dump(t, build())
 	for i := 0; i < 10; i++ {
@@ -321,7 +321,7 @@ func TestExportKeyWarningsAreDeterministic(t *testing.T) {
 // of the change into the cross-cutting tests, the omitted paths included
 // (second review of 24 November 2026, finding C1).
 func TestUnknownExportKeysFixtureCoversEveryReason(t *testing.T) {
-	r := run(t, unknownExportKeys(t), false)
+	r := run(t, unknownExportKeys(t))
 	for _, reason := range exportKeyReasons {
 		if len(find(r, reason)) == 0 {
 			t.Errorf("the fixture run has no warning %s", reason)

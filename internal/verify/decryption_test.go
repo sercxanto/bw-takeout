@@ -11,7 +11,7 @@ import (
 // Requirement: Decryption error lines are reported.
 
 func TestDecryptionErrorsOnThePlaintextExport(t *testing.T) {
-	r := run(t, variant(t, ct.DecryptionErrorLines), false)
+	r := run(t, variant(t, ct.DecryptionErrorLines))
 	wantVerdict(t, r, verify.Unverified)
 	got := only(t, r, verify.DocumentDecryptionErrors)
 	if got.Severity != verify.SeverityUnverified || got.Document != string(capture.PlaintextExportDocument) ||
@@ -25,7 +25,7 @@ func TestDecryptionErrorsTogetherWithAProvenDeviation(t *testing.T) {
 	f := variant(t, ct.OnePasskeyMissing)
 	in := f.Input(t)
 	in.DecryptionErrors.ItemList = 2
-	r := runInput(t, f, in, false)
+	r := runInput(t, in)
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.DocumentDecryptionErrors)
 	if got.Document != string(capture.ItemListDocument) || got.Count == nil || *got.Count != 2 {
@@ -39,7 +39,7 @@ func TestDecryptionErrorsOnAnAttachmentDownload(t *testing.T) {
 	f := ct.Intact(t)
 	in := f.Input(t)
 	in.Downloads[downloadIndex(t, in, ct.AttachmentSecond)].DecryptionErrors = 3
-	r := runInput(t, f, in, false)
+	r := runInput(t, in)
 	wantVerdict(t, r, verify.Verified)
 	got := only(t, r, verify.AttachmentDecryptionErrors)
 	if got.Severity != verify.SeverityWarning || got.ItemID != ct.ItemPasskeyLogin ||
@@ -50,13 +50,11 @@ func TestDecryptionErrorsOnAnAttachmentDownload(t *testing.T) {
 }
 
 func TestNoDecryptionErrors(t *testing.T) {
-	for _, withReference := range []bool{false, true} {
-		r := run(t, ct.Intact(t), withReference)
-		wantVerdict(t, r, verify.Verified)
-		for _, reason := range []verify.Reason{verify.DocumentDecryptionErrors, verify.AttachmentDecryptionErrors} {
-			if got := find(r, reason); len(got) != 0 {
-				t.Errorf("findings with reason %s: %+v", reason, got)
-			}
+	r := run(t, ct.Intact(t))
+	wantVerdict(t, r, verify.Verified)
+	for _, reason := range []verify.Reason{verify.DocumentDecryptionErrors, verify.AttachmentDecryptionErrors} {
+		if got := find(r, reason); len(got) != 0 {
+			t.Errorf("findings with reason %s: %+v", reason, got)
 		}
 	}
 }
@@ -76,7 +74,7 @@ func TestDecryptionErrorsOnEachDocument(t *testing.T) {
 			f := ct.Intact(t)
 			in := f.Input(t)
 			tc.set(&in.DecryptionErrors)
-			r := runInput(t, f, in, true)
+			r := runInput(t, in)
 			wantVerdict(t, r, verify.Unverified)
 			got := only(t, r, verify.DocumentDecryptionErrors)
 			if got.Document != string(tc.document) || got.Count == nil || *got.Count != 1 {
@@ -90,7 +88,7 @@ func TestDecryptionErrorsOnEachDocument(t *testing.T) {
 		f := ct.Intact(t)
 		in := f.Input(t)
 		in.DecryptionErrors = capture.DecryptionErrors{PlaintextExport: 1, EncryptedExport: 2, ItemList: 3, ArchivedItemList: 4}
-		r := runInput(t, f, in, false)
+		r := runInput(t, in)
 		if got := find(r, verify.DocumentDecryptionErrors); len(got) != 4 {
 			t.Errorf("%d findings, want one per document: %+v", len(got), got)
 		}
@@ -102,7 +100,7 @@ func TestDecryptionErrorsOnEachDocument(t *testing.T) {
 		in := f.Input(t)
 		in.ItemList = in.ItemList[:len(in.ItemList)/2]
 		in.DecryptionErrors.PlaintextExport = 2
-		r := runInput(t, f, in, false)
+		r := runInput(t, in)
 		wantVerdict(t, r, verify.Failed)
 		if got := only(t, r, verify.DocumentDecryptionErrors); got.Document != string(capture.PlaintextExportDocument) {
 			t.Errorf("finding = %+v", got)
@@ -120,7 +118,7 @@ func TestDecryptionErrorsNegativeOrOnAFailedDownload(t *testing.T) {
 	failed := downloadIndex(t, in, ct.AttachmentSecond)
 	in.Downloads[failed].Error, in.Downloads[failed].SHA256, in.Downloads[failed].Size = capture.ErrorStatus, "", 0
 	in.Downloads[failed].DecryptionErrors = 2
-	r := runInput(t, f, in, false)
+	r := runInput(t, in)
 	for _, reason := range []verify.Reason{verify.DocumentDecryptionErrors, verify.AttachmentDecryptionErrors} {
 		if got := find(r, reason); len(got) != 0 {
 			t.Errorf("findings with reason %s: %+v", reason, got)

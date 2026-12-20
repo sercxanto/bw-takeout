@@ -27,13 +27,13 @@ var documentReasons = map[capture.Problem]Reason{
 	capture.ProblemMalformedItem:      DocumentMalformedItem,
 }
 
-// Verify judges one capture. The reference inventory is optional. Verify
-// reads nothing but its arguments and changes neither of them.
+// Verify judges one capture. It reads nothing but its argument and does not
+// change it.
 //
 // The chosen organizations are those of c.Organizations. Their checks run
 // after the personal ones, inside the one verdict (design D5 of the change
 // organization-export).
-func Verify(c *capture.Capture, ref *capture.Reference) *Result {
+func Verify(c *capture.Capture) *Result {
 	v := &verifier{c: c, inScope: map[string]bool{"": true}}
 	for _, o := range c.Organizations {
 		v.chosen = append(v.chosen, o.ID)
@@ -58,7 +58,7 @@ func Verify(c *capture.Capture, ref *capture.Reference) *Result {
 	}
 	if personalRejected {
 		// Without all four documents no comparison is meaningful.
-		return v.result(ref != nil)
+		return v.result()
 	}
 
 	v.index()
@@ -86,10 +86,7 @@ func Verify(c *capture.Capture, ref *capture.Reference) *Result {
 		v.revisions(p)
 		v.matchLists(p)
 	}
-	if ref != nil {
-		v.reference(ref)
-	}
-	return v.result(ref != nil)
+	return v.result()
 }
 
 // exportPair is the plaintext and the encrypted export of one scope: the
@@ -167,11 +164,8 @@ func (v *verifier) add(f Finding) {
 	v.findings = append(v.findings, f)
 }
 
-func (v *verifier) result(withReference bool) *Result {
-	limits := []Limit{LimitServerCompleteness}
-	if !withReference {
-		limits = append(limits, LimitAttachmentInventory, LimitCredentialIdentity, LimitAttachmentContent)
-	}
+func (v *verifier) result() *Result {
+	limits := []Limit{LimitServerCompleteness, LimitAttachmentInventory, LimitCredentialIdentity, LimitAttachmentContent}
 	scope := Scope{Code: ScopeCode, Statement: ScopeStatement}
 	if len(v.chosen) > 0 {
 		scope = Scope{Code: ScopeCodeWithOrganizations, Statement: ScopeStatementWithOrganizations,
@@ -768,117 +762,6 @@ func (v *verifier) archiveFilter() {
 		return
 	}
 	v.add(Finding{Severity: SeverityWarning, Reason: ArchiveFilterNotApplied, Count: intp(len(v.shared))})
-}
-
-// reference compares the capture with a reference inventory (design D9).
-// Every difference fails, except a passkey counter that grew. The capture
-// side is the union of the personal plaintext export and the plaintext
-// exports of the chosen organizations; item IDs are unique across a vault
-// (design D5 of organization-export).
-func (v *verifier) reference(ref *capture.Reference) {
-	plaintext := map[string]capture.PlaintextItem{}
-	var order []string
-	for _, p := range append([]*exportPair{v.own}, v.orgs...) {
-		for _, id := range p.plaintextOrder {
-			if _, ok := plaintext[id]; !ok {
-				plaintext[id] = p.plaintext[id]
-				order = append(order, id)
-			}
-		}
-	}
-	known := map[string]capture.ReferenceItem{}
-	for _, item := range ref.Items {
-		known[item.ItemID] = item
-		plain, ok := plaintext[item.ItemID]
-		if !ok {
-			v.add(Finding{Severity: SeverityFailed, Reason: ReferenceItemMissing, ItemID: item.ItemID})
-			continue
-		}
-		v.referencePasskeys(item, plain)
-		v.referenceAttachments(item)
-	}
-	for _, id := range order {
-		if _, ok := known[id]; !ok {
-			v.add(Finding{Severity: SeverityFailed, Reason: ReferenceItemNotExpected, ItemID: id})
-		}
-	}
-}
-
-// referencePasskeys matches passkeys by credential ID. The credential ID
-// itself never enters a finding.
-func (v *verifier) referencePasskeys(item capture.ReferenceItem, plain capture.PlaintextItem) {
-	exported := map[string]int{}
-	for i, p := range plain.Passkeys {
-		if _, ok := exported[p.CredentialID]; !ok {
-			exported[p.CredentialID] = i
-		}
-	}
-	expected := map[string]bool{}
-	for _, want := range item.Passkeys {
-		expected[want.CredentialID] = true
-		i, ok := exported[want.CredentialID]
-		if !ok {
-			v.add(Finding{Severity: SeverityFailed, Reason: ReferencePasskeyMissing, ItemID: item.ItemID})
-			continue
-		}
-		got := plain.Passkeys[i]
-		if keyFingerprint(got.KeyValue) != want.KeySHA256 {
-			v.add(Finding{Severity: SeverityFailed, Reason: ReferencePasskeyKeyMismatch, ItemID: item.ItemID, Passkey: intp(i)})
-		}
-		// Counters grow with use, so a higher counter than the reference
-		// passes. A lower one points to a reset passkey.
-		if counter, err := strconv.ParseUint(got.Counter, 10, 64); err != nil || counter < want.Counter {
-			v.add(Finding{Severity: SeverityFailed, Reason: ReferencePasskeyCounterMismatch, ItemID: item.ItemID, Passkey: intp(i)})
-		}
-	}
-	for i, p := range plain.Passkeys {
-		if !expected[p.CredentialID] {
-			v.add(Finding{Severity: SeverityFailed, Reason: ReferencePasskeyNotExpected, ItemID: item.ItemID, Passkey: intp(i)})
-		}
-	}
-}
-
-// keyFingerprint returns the hex SHA-256 of the decoded key value, or "" when
-// it does not decode.
-func keyFingerprint(keyValue string) string {
-	der, err := decodeKeyValue(keyValue)
-	if err != nil || len(der) == 0 {
-		return ""
-	}
-	sum := sha256.Sum256(der)
-	return hex.EncodeToString(sum[:])
-}
-
-// referenceAttachments compares the attachment IDs the item list shows and
-// the content of every successful download with the reference. A failed or
-// missing download is already reported by the attachment accounting.
-func (v *verifier) referenceAttachments(item capture.ReferenceItem) {
-	listed := map[string]bool{}
-	for _, id := range v.scoped[item.ItemID] {
-		listed[id] = true
-	}
-	expected := map[string]bool{}
-	for _, want := range item.Attachments {
-		expected[want.AttachmentID] = true
-		ref := capture.AttachmentRef{ItemID: item.ItemID, AttachmentID: want.AttachmentID}
-		if !listed[want.AttachmentID] {
-			v.add(attachmentFinding(SeverityFailed, ReferenceAttachmentMissing, ref))
-			continue
-		}
-		d, ok := v.downloads[ref]
-		if !ok || !validDownload(d) {
-			continue
-		}
-		if d.SHA256 != want.SHA256 || d.Size != want.Size {
-			v.add(attachmentFinding(SeverityFailed, ReferenceAttachmentMismatch, ref))
-		}
-	}
-	for _, id := range v.scoped[item.ItemID] {
-		if !expected[id] {
-			v.add(attachmentFinding(SeverityFailed, ReferenceAttachmentNotExpected,
-				capture.AttachmentRef{ItemID: item.ItemID, AttachmentID: id}))
-		}
-	}
 }
 
 func intp(n int) *int {

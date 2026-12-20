@@ -218,6 +218,26 @@ func TestAccountsAreSections(t *testing.T) {
 	})
 }
 
+// Scenario "Name that starts with a hyphen or an underscore": the first
+// character is a letter or a digit, in the file and on the command line.
+func TestNameThatStartsWithAHyphenOrAnUnderscore(t *testing.T) {
+	runErrorCases(t, []errorCase{
+		{name: "section name that starts with a hyphen", content: home + "[account.-x]\n", parts: []string{"account.-x", "account name"}},
+		{name: "section name that starts with an underscore", content: home + "[account._x]\n", parts: []string{"account._x", "account name"}},
+		{name: "argument that starts with a hyphen", content: home, account: "-x", parts: []string{"account name argument"}},
+		{name: "argument that starts with an underscore", content: home, account: "_x", parts: []string{"account name argument"}},
+	})
+	mustLoad(t, strings.Replace(home, "account.home", "account.0-_", 1), "0-_")
+
+	// The names are checked before the file is read.
+	path := filepath.Join(t.TempDir(), "missing.toml")
+	_, err := config.Load(path, "--config", testDirs(t))
+	wantError(t, path, err, "account name argument")
+	if strings.Contains(err.Error(), "does not exist") {
+		t.Errorf("message about the file: %v", err)
+	}
+}
+
 // Dotted keys under [account] decode like a section (design D3).
 func TestDottedKeysAreASection(t *testing.T) {
 	a, _ := mustLoad(t, `

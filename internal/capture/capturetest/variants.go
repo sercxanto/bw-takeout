@@ -244,15 +244,14 @@ func Variants() []Variant {
 		},
 		{
 			Name:    ValidP384Passkey,
-			Models:  "The second passkey is a valid passkey on P-384, as bw creates since 2026.11.2 when a site allows it; the reference inventory holds it.",
-			Changes: append(passkeyChanges(1, "keyCurve", "keyValue"), "~ reference"),
+			Models:  "The second passkey is a valid passkey on P-384, as bw creates since 2026.11.2 when a site allows it.",
+			Changes: passkeyChanges(1, "keyCurve", "keyValue"),
 			apply: func(t testing.TB, f *Fixture) {
 				p384 := newP384Passkey(t, 2, "6")
 				f.eachDecryptedPasskey(t, ItemPasskeyLogin, 1, func(p map[string]any) {
 					p["keyCurve"] = p384.keyCurve
 					p["keyValue"] = p384.keyValue
 				})
-				f.setReferencePasskey(t, ItemPasskeyLogin, 1, p384)
 			},
 		},
 		{
@@ -365,18 +364,11 @@ func Variants() []Variant {
 				"- archived["+ItemArchivedLogin+"]",
 				"- plaintext/items["+ItemArchivedLogin+"]",
 				"- encrypted/items["+ItemArchivedLogin+"]",
-				"~ attachments", "~ reference"),
+				"~ attachments"),
 			apply: func(t testing.TB, f *Fixture) {
 				f.PlaintextExport["items"] = withoutItem(f.PlaintextItems(), ItemArchivedLogin)
 				f.EncryptedExport["items"] = withoutItem(f.EncryptedItems(), ItemArchivedLogin)
 				f.Attachments = withoutAttachmentsOf(f.Attachments, ItemArchivedLogin)
-				var kept []ReferenceItem
-				for _, item := range f.Reference.Items {
-					if item.ItemID != ItemArchivedLogin {
-						kept = append(kept, item)
-					}
-				}
-				f.Reference.Items = kept
 				f.ArchivedItemList = cloneTree(f.ItemList).([]any)
 			},
 		},
@@ -501,26 +493,6 @@ func (f *Fixture) eachDecryptedPasskey(t testing.TB, itemID string, position int
 		}
 		fn(passkeys[position].(map[string]any))
 	})
-}
-
-// setReferencePasskey replaces the passkey at the given position of an item
-// in the reference inventory.
-func (f *Fixture) setReferencePasskey(t testing.TB, itemID string, position int, p passkeySpec) {
-	t.Helper()
-	for i := range f.Reference.Items {
-		item := &f.Reference.Items[i]
-		if item.ItemID != itemID {
-			continue
-		}
-		if position >= len(item.Passkeys) {
-			t.Fatalf("reference item %s has no passkey at position %d", itemID, position)
-		}
-		passkeys := append([]ReferencePasskey(nil), item.Passkeys...)
-		passkeys[position] = p.reference(t)
-		item.Passkeys = passkeys
-		return
-	}
-	t.Fatalf("reference has no item %s", itemID)
 }
 
 // seal replaces the legacy content of the passkey login in the encrypted

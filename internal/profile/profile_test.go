@@ -10,21 +10,12 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 )
-
-var testNow = time.Date(2026, 11, 15, 17, 0, 0, 0, time.UTC)
-
-func fixedClock() time.Time { return testNow }
 
 const (
 	testServer  = "https://vault.example.org"
 	otherServer = "https://other.example.org"
 )
-
-func nameAt(created time.Time, random string) string {
-	return NamePrefix + created.Format(timeLayout) + "-" + random
-}
 
 // snapshot maps every path under root to "dir" or the SHA-256 of the file.
 func snapshot(t *testing.T, root string) map[string]string {
@@ -71,7 +62,7 @@ func unchanged(t *testing.T, root string, before map[string]string) {
 func testStore(t *testing.T) *Store {
 	t.Helper()
 	root := t.TempDir()
-	return &Store{Location: filepath.Join(root, "state"), FormerLocation: filepath.Join(root, "cache"), Now: fixedClock}
+	return &Store{Location: filepath.Join(root, "state")}
 }
 
 func mustOpen(t *testing.T, s *Store, server string) *Profile {
@@ -82,24 +73,6 @@ func mustOpen(t *testing.T, s *Store, server string) *Profile {
 	}
 	t.Cleanup(p.Release)
 	return p
-}
-
-// leftoverAt writes a directory that looks like a profile of the per-run
-// form of an earlier version, with a data file, and returns its name.
-func leftoverAt(t *testing.T, loc string, created time.Time, random string) string {
-	t.Helper()
-	name := nameAt(created, random)
-	data := filepath.Join(loc, name, DataDirName)
-	if err := os.MkdirAll(data, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(loc, name, WorkDirName), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(data, "data.json"), []byte(`{"leftover":"`+random+`"}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return name
 }
 
 func gone(t *testing.T, path string) {
@@ -225,9 +198,6 @@ func TestNameForm(t *testing.T) {
 		if strings.HasSuffix(name, ".") || len(name) > maxHostLength+1+hashDigits {
 			t.Errorf("%s: %q", address, name)
 		}
-		if _, ok := ParseName(name); ok {
-			t.Errorf("%s: %q has the per-run form", address, name)
-		}
 	}
 	name, _ := Name("https://Vault.Example.org:8443/")
 	if !strings.HasPrefix(name, "vault.example.org-") || len(name) != len("vault.example.org-")+hashDigits {
@@ -287,17 +257,6 @@ func TestPermissionsOnLinuxAndMacOS(t *testing.T) {
 	fi, err := os.Stat(p.LockPath)
 	if err != nil || fi.Mode().Perm() != 0o600 {
 		t.Errorf("lock file %v, %v", fi, err)
-	}
-}
-
-func TestFormerLocation(t *testing.T) {
-	cache, err := os.UserCacheDir()
-	if err != nil {
-		t.Skipf("skipped: the system reports no user cache directory: %v", err)
-	}
-	loc, err := FormerLocation()
-	if err != nil || loc != filepath.Join(cache, "bw-takeout", "profiles") {
-		t.Errorf("got %s, %v", loc, err)
 	}
 }
 
@@ -550,167 +509,6 @@ func TestTeardownWithAStrayFile(t *testing.T) {
 			t.Fatalf("kept %v, %v", kept, err)
 		}
 		gone(t, p.Path)
-	}
-}
-
-// Task 1.6: leftovers.
-
-func TestLeftoverFromAKilledRun(t *testing.T) {
-	s := testStore(t)
-	created := testNow.Add(-26 * time.Hour)
-	if err := os.MkdirAll(s.Location, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	name := leftoverAt(t, s.Location, created, "deadbeef")
-	before := snapshot(t, s.Location)
-	got, err := s.Leftovers()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1 || got[0].Name != name || got[0].Age != 26*time.Hour || got[0].Path != filepath.Join(s.Location, name) {
-		t.Fatalf("got %+v", got)
-	}
-	unchanged(t, s.Location, before)
-}
-
-func TestLeftoverFromAnEarlierVersion(t *testing.T) {
-	s := testStore(t)
-	if err := os.MkdirAll(s.FormerLocation, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	name := leftoverAt(t, s.FormerLocation, testNow.Add(-time.Hour), "0123abcd")
-	before := snapshot(t, s.FormerLocation)
-	got, err := s.Leftovers()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1 || got[0].Path != filepath.Join(s.FormerLocation, name) || got[0].Age != time.Hour {
-		t.Fatalf("got %+v", got)
-	}
-	unchanged(t, s.FormerLocation, before)
-}
-
-func TestLeftoversInBothLocations(t *testing.T) {
-	s := testStore(t)
-	for _, loc := range []string{s.Location, s.FormerLocation} {
-		if err := os.MkdirAll(loc, 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	a := leftoverAt(t, s.Location, testNow.Add(-time.Hour), "0123abcd")
-	b := leftoverAt(t, s.FormerLocation, testNow.Add(-2*time.Hour), "0123abcd")
-	got, err := s.Leftovers()
-	if err != nil || len(got) != 2 {
-		t.Fatalf("got %+v, %v", got, err)
-	}
-	// Same name: ordered by path.
-	paths := []string{filepath.Join(s.Location, a), filepath.Join(s.FormerLocation, b)}
-	if paths[0] > paths[1] {
-		paths[0], paths[1] = paths[1], paths[0]
-	}
-	if got[0].Path != paths[0] || got[1].Path != paths[1] {
-		t.Errorf("got %+v", got)
-	}
-	// The same directory as both locations is listed once.
-	s.FormerLocation = s.Location
-	got, err = s.Leftovers()
-	if err != nil || len(got) != 1 {
-		t.Errorf("got %+v, %v", got, err)
-	}
-}
-
-func TestOwnProfileIsNoLeftover(t *testing.T) {
-	s := testStore(t)
-	own := mustOpen(t, s, testServer)
-	fillProfile(t, own)
-	other := leftoverAt(t, s.Location, testNow.Add(-time.Hour), "deadbeef")
-	before := snapshot(t, s.Location)
-	got, err := s.Leftovers()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1 || got[0].Name != other {
-		t.Fatalf("got %+v", got)
-	}
-	unchanged(t, s.Location, before)
-}
-
-func TestKeptProfilesAreNoLeftovers(t *testing.T) {
-	s := testStore(t)
-	for _, server := range []string{testServer, otherServer} {
-		p := mustOpen(t, s, server)
-		fillProfile(t, p)
-		if kept, err := p.Teardown(nil); !kept || err != nil {
-			t.Fatal(kept, err)
-		}
-	}
-	before := snapshot(t, s.Location)
-	got, err := s.Leftovers()
-	if err != nil || len(got) != 0 {
-		t.Fatalf("got %+v, %v", got, err)
-	}
-	unchanged(t, s.Location, before)
-}
-
-func TestUnrelatedEntriesInTheProfileLocation(t *testing.T) {
-	s := testStore(t)
-	for _, loc := range []string{s.Location, s.FormerLocation} {
-		if err := os.MkdirAll(loc, 0o700); err != nil {
-			t.Fatal(err)
-		}
-		write := func(name string) { writeFile(t, filepath.Join(loc, name), "unrelated "+name) }
-		mkdir := func(name string) {
-			if err := os.MkdirAll(filepath.Join(loc, name), 0o700); err != nil {
-				t.Fatal(err)
-			}
-			writeFile(t, filepath.Join(loc, name, "file"), "unrelated "+name)
-		}
-		write("notes.txt")
-		write(nameAt(testNow, "0123abcd")) // a file with a per-run name
-		write("vault.example.org-0123456789abcdef" + LockSuffix)
-		write(nameAt(testNow, "89abcdef") + LockSuffix)
-		mkdir("notes")
-		// Another random part than the file above, because the file
-		// systems of macOS and Windows do not tell names apart by case.
-		mkdir(nameAt(testNow, "4567ABCD"))
-		mkdir(nameAt(testNow, "0123abcd") + ".old")
-	}
-	beforeLoc, beforeFormer := snapshot(t, s.Location), snapshot(t, s.FormerLocation)
-	got, err := s.Leftovers()
-	if err != nil || len(got) != 0 {
-		t.Fatalf("got %+v, %v", got, err)
-	}
-	unchanged(t, s.Location, beforeLoc)
-	unchanged(t, s.FormerLocation, beforeFormer)
-}
-
-func TestLeftoversWithoutLocation(t *testing.T) {
-	s := testStore(t)
-	got, err := s.Leftovers()
-	if err != nil || len(got) != 0 {
-		t.Fatalf("got %+v, %v", got, err)
-	}
-	gone(t, s.Location)
-	gone(t, s.FormerLocation)
-}
-
-func TestParseName(t *testing.T) {
-	if created, ok := ParseName(nameAt(testNow, "0123abcd")); !ok || !created.Equal(testNow) {
-		t.Errorf("valid name refused")
-	}
-	for _, name := range []string{
-		"notes",
-		nameAt(testNow, "0123ABCD"),
-		nameAt(testNow, "0123abc"),
-		nameAt(testNow, "0123abcd") + ".old",
-		nameAt(testNow, "0123abcd") + LockSuffix,
-		"profile-20261315T170000Z-0123abcd",
-		"x" + nameAt(testNow, "0123abcd"),
-		"vault.example.org-0123456789abcdef",
-	} {
-		if _, ok := ParseName(name); ok {
-			t.Errorf("%s accepted", name)
-		}
 	}
 }
 
