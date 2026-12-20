@@ -76,15 +76,14 @@ type Progress interface {
 	// plan, once all downloads have ended. collect returns the results
 	// only then. position counts from 1.
 	Attachment(position, total int, d capture.Download)
-	// Interrupted is called for the first signal, and once more when a
-	// signal cancels the logout.
+	// Interrupted is called for the first signal and for the second.
 	Interrupted(Interrupt)
 }
 
 // Interrupt is the notice of design D6.
 type Interrupt struct {
-	// LogoutSkipped is true when the signal cancelled the logout.
-	LogoutSkipped bool
+	// Again is true for the second signal, which ends the logout.
+	Again bool
 	// LogoutLimit is the limit of the logout that follows.
 	LogoutLimit time.Duration
 }
@@ -248,36 +247,42 @@ type Failure struct {
 	AfterInterrupt bool
 }
 
-// LogoutResult is the outcome of the logout (design D5).
+// LogoutResult is the outcome of the logout (design D1 of the change
+// simple-logout-and-retry).
 type LogoutResult string
 
-// The six logout outcomes.
+// The three logout outcomes.
 const (
-	// LogoutNotNeeded: no login was started, so no logout ran.
+	// LogoutNotNeeded: no login was started, or the logout ran and bw held
+	// no login. Outcome.LoginAttempts tells the two apart.
 	LogoutNotNeeded LogoutResult = "not_needed"
 	LogoutOK        LogoutResult = "ok"
-	LogoutFailed    LogoutResult = "failed"
-	LogoutLimit     LogoutResult = "stopped_at_limit"
-	LogoutSkipped   LogoutResult = "skipped"
-	// LogoutNotLoggedIn: the logout ran and failed with the class not
-	// logged in, so bw reported that no login was left. It counts as not
-	// needed (design D3 and D4 of the change logout-when-logged-out).
-	LogoutNotLoggedIn LogoutResult = "not_logged_in"
+	// LogoutFailed: bw is not known to be logged out; the profile is
+	// removed.
+	LogoutFailed LogoutResult = "failed"
 )
 
-// loggedOut reports whether a logout left bw logged out.
-func (r LogoutResult) loggedOut() bool { return r == LogoutOK || r == LogoutNotLoggedIn }
+// LogoutReason says why bw is not known to be logged out.
+type LogoutReason string
+
+// The four reasons of a failed logout.
+const (
+	ReasonLimit           LogoutReason = "stopped at the limit"
+	ReasonSecondInterrupt LogoutReason = "stopped by the second interrupt"
+	ReasonStillLoggedIn   LogoutReason = "bw is still logged in"
+	ReasonStatusFailed    LogoutReason = "the status query failed"
+)
 
 // Logout is the logout of teardown.
 type Logout struct {
 	Result LogoutResult
-	// Class is the class of a failed logout.
-	Class    bwcli.Class
+	// Reason is set for a failed logout only.
+	Reason   LogoutReason
 	Duration time.Duration
-	// SessionForgotten reports that the client holds no session key after
-	// teardown.
-	SessionForgotten bool
 }
+
+// LoggedOut reports whether bw is logged out after the logout.
+func (l Logout) LoggedOut() bool { return l.Result != LogoutFailed }
 
 // Outcome is everything the report and the exit status are computed from
 // (design D7).
@@ -324,16 +329,4 @@ type Outcome struct {
 	// before the first run of its call. It was not backed up, and no run
 	// of it started (design D3 of the change multiple-accounts).
 	Skipped bool
-}
-
-// TeardownComplete reports whether the logout was not needed, succeeded or
-// found that bw held no login, and the profile was kept or removed without
-// an error (design D7 of the changes interactive-backup-run and
-// reuse-cli-profile).
-func (o *Outcome) TeardownComplete() bool {
-	switch o.Logout.Result {
-	case LogoutNotNeeded, LogoutOK, LogoutNotLoggedIn:
-		return o.RemoveErr == nil
-	}
-	return false
 }

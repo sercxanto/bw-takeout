@@ -26,7 +26,7 @@ Before it starts `bw`, a run first limits crash dumps: on Linux and macOS it set
 
 Before the first login, the command runs the checks above for every account. An account that fails a check is skipped: no `bw` process starts for it, and no profile is created, locked or changed. The report names every skipped account first, under the heading `Skipped, the checks failed:`, with the lines `Config:`, `Account:`, the file or directory of the failed check and `Failed:      checks: ...`. The other accounts are backed up. Each run checks its account once more right before its first `bw` process, so a target that disappeared while an earlier account was backed up fails then.
 
-A run that ends without a generation does not stop the others: after a refused login that you do not try again, a failed account check, a failed export or a failed verdict, the next account is backed up. To skip an account at the [question after a refused login](#login), answer `n`. Ctrl-C ends the whole call: the current account tears down as after any interrupt, and no further account is started. This holds at a prompt of `bw` as well: there Ctrl-C reaches `bw` only, which ends its login, and the call then ends as after an interrupt, so that the next account does not ask for its password where you wanted to stop, see [limitations](limitations.md#interrupting-a-backup). An interrupt between two accounts writes `Interrupted.` to standard error, with nothing about a logout, because none is pending, and starts no further account.
+A run that ends without a generation does not stop the others: after a refused login that you do not try again, a failed account check, a failed export or a failed verdict, the next account is backed up. To skip an account at the [question after a refused login](#login), answer `n`. Ctrl-C ends the whole call: the current account tears down as after any interrupt, and no further account is started. A login failure other than a login that `bw` refused with an exit code ends the call in the same way, after the teardown of that account: Ctrl-C at a prompt of `bw`, where Ctrl-C reaches `bw` only, a login without a terminal, a login that ends without a session key, or a `bw` that cannot start. The summary names the later accounts `not started`, and no `Interrupted.` is written, see [limitations](limitations.md#interrupting-a-backup). An interrupt between two accounts writes `Interrupted.` to standard error, with nothing about a logout, because none is pending, and starts no further account.
 
 Before the setup lines of each account, a header names it with its position in the call, its name, its login address and its server:
 
@@ -49,7 +49,7 @@ Exit status: 1
 
 The result of an account is one of these:
 
-- `verified` or `unverified` with the path of its generation. `, logout failed` follows the word when the logout failed, was stopped or skipped, and `, profile not removed` when the profile had to be removed and could not be,
+- `verified` or `unverified` with the path of its generation. `, profile not removed` follows the word when the profile had to be removed and could not be. A failed logout whose profile was removed adds no note; the report of the account names it,
 - `failed` with what ended its run, as its `Failed:` line names it, or `interrupted during <phase>`, or `the verdict is failed`,
 - `skipped` with its failed check and the path the check was about,
 - `not started`: an interrupt ended the call before its run.
@@ -92,7 +92,7 @@ With an email address, from `--email` or from the configuration file, the run st
 
 Upper and lower case and surrounding spaces do not matter. A run makes at most three login attempts; after the third failed one it ends without the question. The question waits as long as you need, and until then no other run can use the profile of this server.
 
-The question follows only a login that `bw` ended with an error: the failure class `exit` with an exit code. This can also happen for another reason than a typo, such as a server that cannot be reached; answer `n` then. Every other login failure ends the run without the question, also Ctrl-C at a prompt of `bw` (see [limitations](limitations.md#interrupting-a-backup) for what is not observed). The run logs out only after your answer. After a wrong password or code `bw` holds no login; a `bw` that fails after the server has accepted you can still be logged in while the question waits, see [security](security.md#the-cli-profile-of-a-server). When the logout before the next attempt is not successful, the run starts no further login, ends with the failure of the last attempt and logs out once more.
+The question follows only a login that `bw` ended with an error: the failure class `exit` with an exit code. This can also happen for another reason than a typo, such as a server that cannot be reached; answer `n` then. Every other login failure ends the run without the question, also Ctrl-C at a prompt of `bw`, and in a call over several accounts it starts no further account (see [limitations](limitations.md#interrupting-a-backup) for what is not observed). The run logs out only after your answer. After a wrong password or code `bw` holds no login; a `bw` that fails after the server has accepted you can still be logged in while the question waits, see [security](security.md#the-cli-profile-of-a-server). When the logout before the next attempt is not successful, the run starts no further login, ends with the failure of the last attempt and logs out once more.
 
 A wrong master password and a wrong two-step code gave the class `exit` on Vaultwarden 1.37.4. Bitwarden Cloud was not tested.
 
@@ -171,10 +171,9 @@ In this order, it shows:
 - what ended the run: a failure with its phase, its `bw` operation and class, for an organization command its organization ID, for a refused organization its ID and the reason, for a failed [account check](#account-check) both addresses, or the phase in which it was interrupted. When another run against the same server is running, the run ends before it starts `bw`, without setup lines, with `Failed:      profile: another run is using the profile of server <address>`; wait until the other run has ended,
 - the result of the logout with its duration, and what became of the profile: `Profile:     kept` after a logout that left `bw` logged out, `Profile:     removed` otherwise, or `Profile:     not removed, remove <path> by hand` when it had to be removed and could not be. The line shows the logout at the end of the run, not one between two login attempts. It reads one of these:
   - `ok (<duration>)`: `bw logout` succeeded,
-  - `not needed, bw reported no login (<duration>)`: `bw` refused the logout because no account was logged in, and a status query afterwards, run without the session key, reported the state unauthenticated. This is the usual line after a login that the server refused, and after a run in which `bw` logged itself out. It is not an error,
-  - `failed (<class>) (<duration>)`: the logout failed and `bw` may still hold a login. The class is `locked` when the status query afterwards reports a locked vault, and `exit` for any other failure,
-  - `stopped at the limit (<duration>)` and `skipped by the interrupt (<duration>)`: see [limitations](limitations.md#interrupting-a-backup),
-  - `not needed, no login was started`: the run ended before the login.
+  - `not needed (<duration>)`: `bw logout` failed, and a status query afterwards, run without the session key, reported the state unauthenticated, so `bw` held no login. This is the usual line after a login that the server refused, and after a run in which `bw` logged itself out. It is not an error,
+  - `not needed`: the run ended before the login, so no logout ran,
+  - `failed (<reason>) (<duration>)`: `bw` is not known to be logged out, so the profile is removed. The reason is `bw is still logged in` when the status query afterwards reports another state than unauthenticated, `the status query failed` when that query failed, `stopped at the limit` when the logout and the query took longer than 10 seconds, and `stopped by the second interrupt` after a second Ctrl-C, see [limitations](limitations.md#interrupting-a-backup).
 
 For a failed verdict the report is the only record, because no generation is published.
 
@@ -184,13 +183,13 @@ For a failed verdict the report is the only record, because no generation is pub
 |---:|---|
 | 0 | Generation published, capture verified, teardown complete |
 | 3 | Generation published, capture unverified, teardown complete |
-| 4 | Generation published, but the logout failed, was stopped or skipped, or the profile had to be removed and could not be |
+| 4 | Generation published, but the profile had to be removed and could not be |
 | 1 | No generation: a failed check, login, sync, account check, organization check, export or download, a failed verdict or an interrupt |
 | 2 | Usage error: for `backup`, an input flag of `backup-standalone`, a flag after an account name, an account name given twice or one that the file does not hold, a file without accounts for a call without names, or a [configuration file](configuration.md#errors) that is missing or has a mistake; for `backup-standalone`, a missing required flag, an argument, `--config`, a server address that is not HTTPS or that is `https://bitwarden.com`, an organization ID that is not a UUID or is given twice, or an invalid `--email`; for both, an unknown flag |
 
 The table holds for the run of one account. The exit status of `bw-takeout backup` is the highest ranked status of its accounts, ranked 1 before 4 before 3 before 0: one account without a generation makes it 1, also when the others are verified. A skipped account and an account not started count as 1. A call over one account exits with the status of that account, as `backup-standalone` does with the same inputs. The [summary](#several-accounts-in-one-call) says which account needs attention. A usage error ends the call before any account is checked.
 
-Teardown is complete when the logout succeeded, `bw` reported no login at the logout, or no login was started, and the profile was kept or removed without an error. 0, 1, 2 and 3 mean the same as for `verify`. See [limitations](limitations.md#interrupting-a-backup) for interrupts.
+Teardown is complete when the profile was kept or removed without an error. A failed logout whose profile was removed is complete: the tokens are gone with the profile, and the report names the failed logout. 0, 1, 2 and 3 mean the same as for `verify`. See [limitations](limitations.md#interrupting-a-backup) for interrupts.
 
 To check a generation later, on this or another system, use `bw-takeout verify` below.
 

@@ -491,109 +491,59 @@ func TestFailedLogoutOverwritesTheSessionKey(t *testing.T) {
 	}
 }
 
-// Requirement: A failed logout is classified by the status.
-
-func TestFailedLogoutIsClassifiedByTheStatus(t *testing.T) {
-	for name, tc := range map[string]struct {
-		status bwclitest.Behavior
-		want   Class
-	}{
-		"unauthenticated": {statusUnauthenticated, ClassNotLoggedIn},
-		"locked":          {statusLocked, ClassLocked},
-		"unlocked":        {statusUnlocked, ClassExit},
-	} {
-		t.Run(name, func(t *testing.T) {
-			f := newFixture(t, scenario("logout", notLoggedIn, "status", tc.status))
-			login(f)
-			err := f.client.Logout(bg)
-			e := wantClass(t, err, tc.want)
-			if e.Op != OpLogout || e.ExitCode != 1 {
-				t.Errorf("got %v, want the failure of the logout with exit code 1", e)
-			}
-			recs := f.records()
-			if len(recs) != 2 || !slices.Equal(recs[0].Args, []string{"logout"}) || !slices.Equal(recs[1].Args, []string{"status"}) {
-				t.Fatalf("started %d processes, want the logout and one status query", len(recs))
-			}
-			if v, _ := recs[0].Lookup("BW_SESSION"); v != testKey {
-				t.Error("the logout did not receive the session key")
-			}
-			if _, ok := recs[1].Lookup("BW_SESSION"); ok {
-				t.Error("the status query after the logout received a session key")
-			}
-			if f.client.LoggedIn() {
-				t.Error("session key kept")
-			}
-			wantNoKeyInArguments(t, recs)
-		})
-	}
-}
-
-func TestStatusQueryAfterAFailedLogoutFails(t *testing.T) {
-	for name, status := range map[string]bwclitest.Behavior{
-		"exit code":      {Exit: 1, Stderr: "You are not logged in.\n", Stdout: statusUnauthenticated.Stdout},
-		"not a document": {Stdout: "unauthenticated"},
-		"empty output":   {},
-		"unknown state":  {Stdout: `{"status":"logged_out"}`},
-		"stray file":     {Stdout: statusUnauthenticated.Stdout, WriteFile: "status.json"},
-		"does not end":   {Hang: true},
-	} {
-		t.Run(name, func(t *testing.T) {
-			f := newFixture(t, scenario("logout", notLoggedIn, "status", status),
-				func(c *Config) { c.Timeouts.Short = 300 * time.Millisecond })
-			login(f)
-			e := wantClass(t, f.client.Logout(bg), ClassExit)
-			if e.Op != OpLogout || e.ExitCode != 1 {
-				t.Errorf("got %v, want the failure of the logout with exit code 1", e)
-			}
-			if n := len(f.records()); n != 2 {
-				t.Errorf("%d processes started, want the logout and one status query", n)
-			}
-		})
-	}
-}
-
-func TestLogoutOfAnAccountThatStaysLoggedIn(t *testing.T) {
-	f := newFixture(t, scenario("logout", notLoggedIn, "status", statusLocked))
-	login(f)
-	e := wantClass(t, f.client.Logout(bg), ClassLocked)
-	if e.Op != OpLogout {
-		t.Errorf("got %v, want the failure of the logout", e)
-	}
-}
-
-func TestLogoutWithoutLogin(t *testing.T) {
+// Requirement: Session key stays in the child environment; scenario
+// "Command after logout" after a refused logout. The status query of the
+// caller then receives no session key.
+func TestStatusAfterAFailedLogoutReceivesNoSessionKey(t *testing.T) {
 	f := newFixture(t, scenario("logout", notLoggedIn, "status", statusUnauthenticated))
-	err := f.client.Logout(bg)
-	wantClass(t, err, ClassNotLoggedIn)
-	recs := f.records()
-	if len(recs) != 2 || !slices.Equal(recs[0].Args, []string{"logout"}) {
-		t.Errorf("started %d processes", len(recs))
-	}
-}
-
-func TestSuccessfulLogoutStartsNoStatusQuery(t *testing.T) {
-	f := newFixture(t, scenario("logout", bwclitest.Behavior{Stdout: "You have logged out.\n"}, "status", statusUnauthenticated))
 	login(f)
-	if err := f.client.Logout(bg); err != nil {
+	e := wantClass(t, f.client.Logout(bg), ClassExit)
+	if e.Op != OpLogout || e.ExitCode != 1 {
+		t.Errorf("got %v, want the failure of the logout with exit code 1", e)
+	}
+	if f.client.LoggedIn() {
+		t.Error("session key kept")
+	}
+	if _, err := f.client.Status(bg); err != nil {
 		t.Fatal(err)
 	}
-	if n := len(f.records()); n != 1 {
-		t.Errorf("%d processes started, want the logout only", n)
+	recs := f.records()
+	if len(recs) != 2 || !slices.Equal(recs[0].Args, []string{"logout"}) || !slices.Equal(recs[1].Args, []string{"status"}) {
+		t.Fatalf("started %d processes, want the logout and the status of the caller", len(recs))
 	}
+	if v, _ := recs[0].Lookup("BW_SESSION"); v != testKey {
+		t.Error("the logout did not receive the session key")
+	}
+	if _, ok := recs[1].Lookup("BW_SESSION"); ok {
+		t.Error("the status after the logout received a session key")
+	}
+	wantNoKeyInArguments(t, recs)
 }
 
-func TestOtherLogoutFailuresStartNoStatusQuery(t *testing.T) {
+// The logout starts no status query of its own: the caller decides
+// whether bw is logged out.
+func TestLogoutStartsNoStatusQuery(t *testing.T) {
 	for name, tc := range map[string]struct {
 		b    bwclitest.Behavior
 		want Class
 	}{
+		"success":    {bwclitest.Behavior{Stdout: "You have logged out.\n"}, ""},
+		"exit code":  {notLoggedIn, ClassExit},
 		"stray file": {bwclitest.Behavior{Exit: 1, WriteFile: "logout.txt"}, ClassStrayFile},
 		"timeout":    {bwclitest.Behavior{Hang: true}, ClassTimeout},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t, scenario("logout", tc.b, "status", statusUnauthenticated),
 				func(c *Config) { c.Timeouts.Short = 300 * time.Millisecond })
-			wantClass(t, f.client.Logout(bg), tc.want)
+			login(f)
+			err := f.client.Logout(bg)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				wantClass(t, err, tc.want)
+			}
 			if n := len(f.records()); n != 1 {
 				t.Errorf("%d processes started, want the logout only", n)
 			}
@@ -606,8 +556,7 @@ func TestLogoutCancelled(t *testing.T) {
 		logout, status bwclitest.Behavior
 		records        int
 	}{
-		"during the logout":       {bwclitest.Behavior{Hang: true, SpawnChild: spawnChild}, statusUnauthenticated, 1},
-		"during the status query": {notLoggedIn, bwclitest.Behavior{Hang: true, SpawnChild: spawnChild}, 2},
+		"during the logout": {bwclitest.Behavior{Hang: true, SpawnChild: spawnChild}, statusUnauthenticated, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t, scenario("logout", tc.logout, "status", tc.status))

@@ -125,7 +125,7 @@ func TestEvaluateRound1ProfileReusedIsFine(t *testing.T) {
 
 func TestEvaluateLogoutNotOk(t *testing.T) {
 	r := goodRounds()
-	r[1].Run.Logout = "failed (exit) (1.0 s)"
+	r[1].Run.Logout = "failed (bw is still logged in) (1 s)"
 	if find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "round 2: logout ok").Pass {
 		t.Fatal("failed logout passed")
 	}

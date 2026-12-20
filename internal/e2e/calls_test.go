@@ -183,6 +183,11 @@ func TestCtrlCAtAPromptEndsTheCall(t *testing.T) {
 	if strings.Contains(r.Report, "Account 2 of 2") || !strings.Contains(r.Report, "\n  club  not started\n") {
 		t.Errorf("the second account was started or is not named as not started")
 	}
+	// The login failure ends the call, which is not an interrupt between
+	// two runs (design D6 of the change simple-logout-and-retry).
+	if r.BetweenRuns {
+		t.Error("standard error holds the line Interrupted.")
+	}
 	for _, target := range []string{r.Target, clubTarget} {
 		if entries, err := os.ReadDir(target); err != nil || len(entries) != 0 {
 			t.Errorf("the target %s holds %d entries (%v)", filepath.Base(target), len(entries), err)

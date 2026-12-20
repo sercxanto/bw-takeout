@@ -1,11 +1,8 @@
 package run
 
 import (
-	"errors"
 	"os"
 	"sync"
-
-	"github.com/sercxanto/bw-takeout/internal/bwcli"
 )
 
 // Check runs the checks of a run before its first bw process (design D3 of
@@ -46,8 +43,9 @@ type Calls interface {
 // fails is skipped and reported through out before the first run. Then it
 // runs each other account with Run, which checks again before its first bw
 // process. An interrupt ends the run of the current account as in Run and
-// starts no later one; so does an interrupt between two runs and a login
-// that bw ended by a signal (design D4).
+// starts no later one; so does an interrupt between two runs (design D4),
+// and a login failure other than a refusal by bw (design D6 of the change
+// simple-logout-and-retry).
 //
 // The signals of d.Signals are read by RunAll for the whole call. Each run
 // gets a channel of its own, to which they are forwarded while it is
@@ -94,42 +92,27 @@ func RunAll(cfgs []Config, d Deps, out Calls) []*Outcome {
 		// After the report of the run, so that a message of the call
 		// follows it. A signal during Finish waits in the channel of the
 		// run, and end counts it as one between two runs.
-		b.end(signals, o.Interrupted, endedAtAPrompt(o))
+		b.end(signals, o.Interrupted, endsTheCall(o))
 	}
 	return outcomes
 }
 
-// endedAtAPrompt reports whether bw ended the login of the run by a
-// signal, without an exit code, or with exit code 0 and no session key.
-// Ctrl-C at a prompt of bw gives the first end with bw 2026.11.1 and the
-// second with bw 2026.10.1 (review of 10 December 2026, S1, maintainer
-// decision of the same day):
-// bw reads the terminal in raw mode, so the terminal sends no interrupt
-// signal; bw reads the key and ends itself by the signal. The login stays
-// in the process group of bw-takeout, which holds the interrupt signals
-// while it runs (bwcli.Client.Login). The call then ends as
-// after an interrupt, so that the next account does not prompt where the
-// user wanted to stop (review of 9 December 2026, C1 and S1, maintainer
-// decision of 10 December 2026).
-func endedAtAPrompt(o *Outcome) bool {
+// endsTheCall reports whether the run failed at the login in a way other
+// than a refusal by bw with an exit code. Only a refused login is offered
+// again and lets the call go on; any other login failure, such as Ctrl-C at
+// a prompt of bw, no terminal or a bw that cannot start, ends the call
+// after the teardown of the account.
+func endsTheCall(o *Outcome) bool {
 	f := o.Failure
-	if o.Interrupted || f == nil || f.Phase != PhaseLogin {
-		return false
-	}
-	var e *bwcli.Error
-	if !errors.As(f.Err, &e) {
-		return false
-	}
-	return e.Class == bwcli.ClassExit && e.ExitCode == bwcli.NoExitCode ||
-		e.Class == bwcli.ClassOutput && e.ExitCode == 0
+	return f != nil && f.Phase == PhaseLogin && !refusedByBW(f.Err)
 }
 
 // switchboard is the goroutine that reads the signals of a call (design D4
 // of the change multiple-accounts). It alone holds the state of the call:
-// the channel of the active run, if any, and whether the call was
-// interrupted. Starting and ending a run are requests to it, so that a
-// signal it has already read is handled before the answer, and a signal
-// that waits in the channel when a run would start is taken first.
+// the channel of the active run, if any, and whether the call has ended.
+// Starting and ending a run are requests to it, so that a signal it has
+// already read is handled before the answer, and a signal that waits in the
+// channel when a run would start is taken first.
 type switchboard struct {
 	signals  <-chan os.Signal
 	out      Calls
@@ -137,16 +120,17 @@ type switchboard struct {
 	done     chan struct{}
 	wg       sync.WaitGroup
 
-	// Owned by the goroutine.
-	active      chan os.Signal
-	interrupted bool
+	// Owned by the goroutine. ended is set by an interrupt and by a run
+	// whose end ends the call.
+	active chan os.Signal
+	ended  bool
 }
 
 type switchRequest struct {
 	// begin asks for the channel of a new run; otherwise the run of ended
 	// has ended. interrupted reports that the run handled an interrupt
-	// itself, and stop that it ended in a way that ends the call as an
-	// interrupt between two runs does.
+	// itself, and stop that it ended in a way that ends the call without
+	// a message of an interrupt.
 	begin             bool
 	ended             chan os.Signal
 	interrupted, stop bool
@@ -184,13 +168,13 @@ func (b *switchboard) loop() {
 }
 
 // handle answers a request: the channel of the new run, or nil when the
-// call was interrupted or the request ended a run.
+// call has ended or the request ended a run.
 func (b *switchboard) handle(req switchRequest, signals *<-chan os.Signal) chan os.Signal {
 	if !req.begin {
 		b.active = nil
 		if req.interrupted {
 			// The run reported the interrupt itself.
-			b.interrupted = true
+			b.ended = true
 		}
 		// A signal forwarded while the run stopped reading arrived after
 		// its end.
@@ -199,7 +183,7 @@ func (b *switchboard) handle(req switchRequest, signals *<-chan os.Signal) chan 
 			b.between()
 		}
 		if req.stop {
-			b.between()
+			b.ended = true
 		}
 		return nil
 	}
@@ -217,7 +201,7 @@ func (b *switchboard) handle(req switchRequest, signals *<-chan os.Signal) chan 
 			waiting = false
 		}
 	}
-	if b.interrupted {
+	if b.ended {
 		return nil
 	}
 	b.active = make(chan os.Signal, runSignals)
@@ -238,14 +222,14 @@ func (b *switchboard) deliver(s os.Signal) {
 }
 
 func (b *switchboard) between() {
-	if !b.interrupted {
-		b.interrupted = true
+	if !b.ended {
+		b.ended = true
 		b.out.Interrupted()
 	}
 }
 
 // begin returns the signal channel of the next run, or nil when the call
-// was interrupted and starts no further run.
+// has ended and starts no further run.
 func (b *switchboard) begin() chan os.Signal {
 	reply := make(chan chan os.Signal)
 	b.requests <- switchRequest{begin: true, reply: reply}

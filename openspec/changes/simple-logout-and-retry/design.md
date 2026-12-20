@@ -109,3 +109,15 @@ No new test. The suite checks B5 and B6 with the real `bw`:
 ## Migration Plan
 
 None. Nothing on disk changes form. Scripts that read exit status 4 or the `Logout:` line follow the changelog.
+
+## Review
+
+Code review and security review in fresh contexts, base f6ada40.
+
+- C1 (low, plausible): confirmed. On Windows `ownProcessGroup` does nothing, so a first Ctrl-C during the logout also reaches `bw logout`; the outcome is safe (the status query decides, the profile is removed when `bw` is not logged out). Fixed in the documents (R1); the spec scenario holds for the run itself and stays.
+- C2 (low): confirmed. Scenario-named tests added (R2).
+- C3 (low, simplification): confirmed. Fixture updated (R3).
+- C4 (low, cosmetic): confirmed. Fixed (R4).
+- Security review: no observed or plausible findings. Its theoretical cases (a partial logout of `bw` that keeps a refresh token while the status reads unauthenticated; the same through a Ctrl-C on Windows; scripts that no longer see exit status 4 after a failed logout) are rejected as theoretical: nothing shows `bw` clearing its tokens in parts, and the exit status change is decision B5, listed in the changelog.
+- Theoretical cases of the code review (a Ctrl-C at the question on Windows that arrives after teardown without the removed grace; the late message of a second Ctrl-C after the logout; the unreported reason of the logout before the next attempt) are rejected as theoretical or accepted by D2.
+- Second round, code review and security review of the section "Review fixes" only: no findings and no theoretical cases. The code reviewer noted that the `RunAll` comment cites design D6 although it states the reason itself; kept, because citing the design decision is the convention of the package comments.

@@ -237,7 +237,7 @@ func TestLogoutBeforeTheNextAttemptFails(t *testing.T) {
 	r := e.runReported()
 	wantRefused(t, e, r, 1)
 	wantStarts(t, e, cmdLogin, cmdLogout, cmdLogout)
-	if r.o.Logout.Result != run.LogoutFailed || r.o.Logout.Class != bwcli.ClassLocked || r.o.ProfileKept {
+	if r.o.Logout.Result != run.LogoutFailed || r.o.Logout.Reason != run.ReasonStillLoggedIn || r.o.ProfileKept {
 		t.Errorf("logout %+v, kept %v", r.o.Logout, r.o.ProfileKept)
 	}
 	e.wantProfileRemoved()
@@ -300,7 +300,7 @@ func TestLoginRefusedTwice(t *testing.T) {
 	r := e.runReported()
 	wantRefused(t, e, r, 2)
 	wantStarts(t, e, cmdLogin, cmdLogout, cmdLogin, cmdLogout)
-	if r.o.Logout.Result != run.LogoutNotLoggedIn {
+	if r.o.Logout.Result != run.LogoutNotNeeded {
 		t.Errorf("logout %+v", r.o.Logout)
 	}
 	e.wantProfileKept()
@@ -344,26 +344,6 @@ func (e *env) waitForQuestion() {
 			e.t.Fatal("the run never asked")
 		}
 		time.Sleep(5 * time.Millisecond)
-	}
-}
-
-// The input can end before the signal that goes with it is recorded: a
-// closed terminal gives both, and the console of Windows ends the read at
-// Ctrl-C. The interrupt must not be taken for one during teardown, which
-// would skip the logout (review of 7 December 2026, findings C2 and S2).
-func TestInterruptThatFollowsTheEndOfInput(t *testing.T) {
-	e := newEnv(t, refusedThenAccepted(t))
-	w := e.terminalInput("")
-	finish := e.startReported()
-	e.waitForQuestion()
-	w.Close()
-	time.Sleep(20 * time.Millisecond)
-	e.signals <- os.Interrupt
-	r := finish()
-	wantInterruptedInLogin(t, e, r)
-	wantStarts(t, e, cmdLogin, cmdLogout)
-	if r.o.Logout.Result != run.LogoutNotLoggedIn {
-		t.Errorf("logout %+v", r.o.Logout)
 	}
 }
 

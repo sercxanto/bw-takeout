@@ -30,11 +30,14 @@ type backupRun struct {
 	// Sequence holds the headers of the accounts and the prompts in the
 	// order they appeared on the terminal.
 	Sequence []string
-	Target   string
-	Cache    string // XDG_CACHE_HOME of the run, the former profile location
-	State    string // XDG_STATE_HOME of the run, which holds the kept profile
-	Identity string // age identity file, mode 0600
-	Duration time.Duration
+	// BetweenRuns reports that standard error held the line
+	// "Interrupted.".
+	BetweenRuns bool
+	Target      string
+	Cache       string // XDG_CACHE_HOME of the run, the former profile location
+	State       string // XDG_STATE_HOME of the run, which holds the kept profile
+	Identity    string // age identity file, mode 0600
+	Duration    time.Duration
 	// others are the addresses of further accounts of the call, which
 	// redacted replaces as well.
 	others []string
@@ -188,6 +191,7 @@ func runBackupOf(t *testing.T, a *account, others []*account, answers map[string
 	if term != nil {
 		r.Prompts = term.Prompts
 		r.Sequence = term.Sequence
+		r.BetweenRuns = term.BetweenRuns
 		r.Report = string(term.Stdout)
 		r.ExitCode = term.ExitCode
 	}

@@ -64,6 +64,9 @@ const ctrlC = "\x03"
 var (
 	promptPattern = regexp.MustCompile(`\? ([A-Za-z][A-Za-z0-9 ()'-]*?):|(Login failed\. Try again\?) \[Y/n\]|(Account [0-9]+ of [0-9]+):`)
 	ansiPattern   = regexp.MustCompile(`\x1b(\[[0-9;?]*[ -/]*[@-~]|[@-Z\\-_])`)
+	// betweenRunsPattern matches the message of an interrupt between two
+	// runs of a call, a line of its own.
+	betweenRunsPattern = regexp.MustCompile(`(?m)^Interrupted\.\r?$`)
 )
 
 // terminalRun is what a command under the pseudo-terminal left: its exit
@@ -78,6 +81,10 @@ type terminalRun struct {
 	// Sequence holds the headers and the prompts in the order they
 	// appeared.
 	Sequence []string
+	// BetweenRuns reports that the terminal showed the line
+	// "Interrupted.", the message of an interrupt between two runs. The
+	// terminal text itself is not kept.
+	BetweenRuns bool
 }
 
 // answerFunc returns the text to type at a prompt, or an error. The reader
@@ -250,6 +257,9 @@ loop:
 		scan()
 	}
 	run.Stdout = stdout.Bytes()
+	mu.Lock()
+	run.BetweenRuns = betweenRunsPattern.MatchString(ansiPattern.ReplaceAllString(string(raw), ""))
+	mu.Unlock()
 	if failure != nil {
 		return run, fmt.Errorf("%w (prompts seen: %s)", failure, promptNames(run.Prompts))
 	}

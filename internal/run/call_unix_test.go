@@ -10,9 +10,10 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/report"
 )
 
-// Scenario "Ctrl-C at a prompt of bw" of the change multiple-accounts
-// (review fix 8.4): bw ends itself by the signal, so its login has no exit
-// code, and the call starts no later account. Windows has no such end.
+// Scenario "Ctrl-C at a prompt of bw": bw ends itself by the signal, so its
+// login has no exit code and is not a refusal by bw. The call starts no
+// later account and prints no message of an interrupt. Windows has no such
+// end.
 func TestCtrlCAtAPromptOfBWEndsTheCall(t *testing.T) {
 	e := newEnv(t, keptScenarioOf(t, ct.Intact(t)))
 	cfgs := e.accounts("home", "club")
@@ -32,10 +33,10 @@ func TestCtrlCAtAPromptOfBWEndsTheCall(t *testing.T) {
 	if n := e.questions(); n != 0 {
 		t.Errorf("%d questions", n)
 	}
-	wantEvents(t, c, "start 1/2 home", "finish 1/2", "interrupted")
+	wantEvents(t, c, "start 1/2 home", "finish 1/2")
 	c.wantNoProcessAfter(t, 1)
 	wantStarts(t, e, cmdLogin, cmdLogout)
-	if want := report.Header(1, 2, cfgs[0]) + "\n" + report.BetweenRunsMessage + "\n"; r.stderr != want {
+	if want := report.Header(1, 2, cfgs[0]) + "\n"; r.stderr != want {
 		t.Errorf("standard error %q, want %q", r.stderr, want)
 	}
 	r.want(t, "  home  failed       login: bw login failed: exit\n  club  not started\n")

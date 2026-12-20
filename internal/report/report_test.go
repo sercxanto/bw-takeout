@@ -66,7 +66,8 @@ func exampleOutcome() *run.Outcome {
 		Published:     &publish.Published{Name: "bw-takeout-20261118T101500Z-4f2a91c0.unverified", Path: "/mnt/backup/bw-takeout-20261118T101500Z-4f2a91c0.unverified", Verdict: publish.VerdictUnverified},
 		ProfileOpened: true,
 		ProfileKept:   true,
-		Logout:        run.Logout{Result: run.LogoutOK, Duration: 1400 * time.Millisecond, SessionForgotten: true},
+		LoginAttempts: 1,
+		Logout:        run.Logout{Result: run.LogoutOK, Duration: 1400 * time.Millisecond},
 	}
 }
 
@@ -237,29 +238,32 @@ func TestFindingLineOfAChangedOrganization(t *testing.T) {
 	}
 }
 
+// Exit status 4 means only that the profile had to be removed and could not
+// be (design D3 of the change simple-logout-and-retry): a failed logout
+// whose profile was removed leaves the status of the verdict.
 func TestExitStatusTable(t *testing.T) {
 	published := func(verdict string) *publish.Published {
 		return &publish.Published{Name: "g", Path: "/t/g", Verdict: verdict}
 	}
 	removeErr := &profile.RemoveError{Path: "/p", Err: errors.New("busy")}
-	logouts := []run.LogoutResult{run.LogoutNotNeeded, run.LogoutOK, run.LogoutNotLoggedIn, run.LogoutFailed, run.LogoutLimit, run.LogoutSkipped}
+	logouts := []run.Logout{{Result: run.LogoutNotNeeded}, {Result: run.LogoutOK},
+		{Result: run.LogoutFailed, Reason: run.ReasonStillLoggedIn}, {Result: run.LogoutFailed, Reason: run.ReasonLimit}}
 	for _, pub := range []*publish.Published{nil, published(publish.VerdictVerified), published(publish.VerdictUnverified)} {
 		for _, l := range logouts {
 			for _, rerr := range []error{nil, removeErr} {
-				o := &run.Outcome{Published: pub, Logout: run.Logout{Result: l}, RemoveErr: rerr, ProfileOpened: true}
-				complete := (l == run.LogoutNotNeeded || l == run.LogoutOK || l == run.LogoutNotLoggedIn) && rerr == nil
+				o := &run.Outcome{Published: pub, Logout: l, RemoveErr: rerr, ProfileOpened: true, LoginAttempts: 1}
 				var want int
 				switch {
 				case pub == nil:
 					want = 1
-				case !complete:
+				case rerr != nil:
 					want = 4
 				case pub.Verdict == publish.VerdictVerified:
 					want = 0
 				default:
 					want = 3
 				}
-				name := fmt.Sprintf("published=%v logout=%s removed=%v", pub != nil, l, rerr == nil)
+				name := fmt.Sprintf("published=%v logout=%s %s removed=%v", pub != nil, l.Result, l.Reason, rerr == nil)
 				if pub != nil {
 					name += " verdict=" + pub.Verdict
 				}
@@ -271,6 +275,22 @@ func TestExitStatusTable(t *testing.T) {
 	}
 	if report.ExitUsage != 2 || report.ExitVerified != 0 || report.ExitFailed != 1 || report.ExitUnverified != 3 || report.ExitIncompleteTeardown != 4 {
 		t.Error("exit constants differ from design D7")
+	}
+}
+
+// Scenarios "Published generation, logout failed" and "Published
+// generation, profile not removed".
+func TestExitStatusOfAFailedLogout(t *testing.T) {
+	o := exampleOutcome()
+	o.Published.Verdict = publish.VerdictVerified
+	o.ProfileKept = false
+	o.Logout = run.Logout{Result: run.LogoutFailed, Reason: run.ReasonStillLoggedIn, Duration: time.Second}
+	if got := report.ExitStatus(o); got != 0 {
+		t.Errorf("failed logout, profile removed: status %d, want 0", got)
+	}
+	o.RemoveErr = &profile.RemoveError{Path: keptPath, Err: errors.New("busy")}
+	if got := report.ExitStatus(o); got != 4 {
+		t.Errorf("failed logout, profile not removed: status %d, want 4", got)
 	}
 }
 
@@ -287,8 +307,8 @@ func TestEndingLines(t *testing.T) {
 	loginThenInterrupt.Source, loginThenInterrupt.Downloads, loginThenInterrupt.Verification, loginThenInterrupt.Published = nil, nil, nil, nil
 	loginThenInterrupt.Failure = &run.Failure{Phase: run.PhaseLogin, Err: &bwcli.Error{Op: bwcli.OpLogin, Class: bwcli.ClassOutput, ExitCode: 0}}
 	loginThenInterrupt.Interrupted, loginThenInterrupt.InterruptedIn = true, run.PhaseTeardown
-	loginThenInterrupt.Logout = run.Logout{Result: run.LogoutSkipped}
-	interrupted.Logout = run.Logout{Result: run.LogoutSkipped, Duration: 200 * time.Millisecond}
+	loginThenInterrupt.Logout = run.Logout{Result: run.LogoutOK, Duration: time.Second}
+	interrupted.Logout = run.Logout{Result: run.LogoutFailed, Reason: run.ReasonSecondInterrupt, Duration: 200 * time.Millisecond}
 	login := exampleOutcome()
 	login.Source, login.Downloads, login.Verification, login.Published = nil, nil, nil, nil
 	login.Failure = &run.Failure{Phase: run.PhaseLogin, Err: &bwcli.Error{Op: bwcli.OpLogin, Class: bwcli.ClassOutput, ExitCode: 0}}
@@ -309,11 +329,12 @@ func TestEndingLines(t *testing.T) {
 	kept := exampleOutcome()
 	kept.ProfileKept = false
 	kept.RemoveErr = &profile.RemoveError{Path: keptPath, Err: errors.New("busy")}
-	kept.Logout = run.Logout{Result: run.LogoutFailed, Class: bwcli.ClassExit, Duration: time.Second}
+	kept.Logout = run.Logout{Result: run.LogoutFailed, Reason: run.ReasonStillLoggedIn, Duration: time.Second}
 	checks := &run.Outcome{Failure: &run.Failure{Phase: run.PhaseChecks, Err: run.ErrTarget}}
 	hang := exampleOutcome()
-	hang.Logout = run.Logout{Result: run.LogoutLimit, Duration: 10 * time.Second}
+	hang.Logout = run.Logout{Result: run.LogoutFailed, Reason: run.ReasonLimit, Duration: 10 * time.Second}
 	noLogin := exampleOutcome()
+	noLogin.LoginAttempts = 0
 	noLogin.Logout = run.Logout{Result: run.LogoutNotNeeded}
 
 	for name, c := range map[string]struct {
@@ -321,19 +342,19 @@ func TestEndingLines(t *testing.T) {
 		want, not []string
 	}{
 		"failed verdict": {failed, []string{"Verdict:     failed", "Findings:    1", "Generation:  none published, the verdict is failed"}, []string{"Failed:"}},
-		"interrupted": {interrupted, []string{"Generation:  none published\n", "Interrupted during attachments.\n", "Logout:      skipped by the interrupt (0.2 s)"},
+		"interrupted": {interrupted, []string{"Generation:  none published\n", "Interrupted during attachments.\n", "Logout:      failed (stopped by the second interrupt) (0.2 s)"},
 			[]string{"exit, exit code", "Failed:", "Verdict:"}},
 		"login refused":   {login, []string{"Failed:      login: bw login failed: output, exit code 0", "Generation:  none published"}, []string{"Interrupted", "Sync:"}},
 		"commit failed":   {commit, []string{"Failed:      commit: rename failed", "The partial generation stays in the target"}, nil},
 		"unknown verdict": {unknown, []string{"Failed:      commit: verification result has no known verdict"}, []string{"stays in the target"}},
 		"abort failed": {abortFailed, []string{"Verdict:     failed", "Generation:  none published",
 			"Failed:      commit: capture failed verification, generation not published; remove partial directory\n", "The partial generation stays in the target"}, []string{"?remove"}},
-		"failure before the interrupt": {loginThenInterrupt, []string{"Failed:      login: bw login failed: output, exit code 0\nInterrupted during teardown.\n", "Logout:      skipped by the interrupt"}, nil},
+		"failure before the interrupt": {loginThenInterrupt, []string{"Failed:      login: bw login failed: output, exit code 0\nInterrupted during teardown.\n", "Logout:      ok (1 s)"}, nil},
 		"not flushed":                  {notFlushed, []string{"Generation:  /mnt/backup/bw-takeout-20261118T101500Z-4f2a91c0.unverified\nWarning:     generation g is complete, but the target directory could not be flushed\n"}, []string{"none published", "stays in the target"}},
-		"profile not removed":          {kept, []string{"Logout:      failed (exit) (1 s)", "Profile:     not removed, remove " + keptPath + " by hand"}, nil},
+		"profile not removed":          {kept, []string{"Logout:      failed (bw is still logged in) (1 s)", "Profile:     not removed, remove " + keptPath + " by hand"}, nil},
 		"checks":                       {checks, []string{"Generation:  none published\nFailed:      checks: target is not an existing directory\n"}, []string{"Logout:", "Profile:", "bw:"}},
-		"logout at the limit":          {hang, []string{"Logout:      stopped at the limit (10 s)"}, nil},
-		"no login":                     {noLogin, []string{"Logout:      not needed, no login was started"}, nil},
+		"logout at the limit":          {hang, []string{"Logout:      failed (stopped at the limit) (10 s)"}, nil},
+		"no login":                     {noLogin, []string{"Logout:      not needed\n"}, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			stdout, _ := render(c.o)
@@ -351,22 +372,25 @@ func TestEndingLines(t *testing.T) {
 	}
 }
 
-// Every logout result has its own line, compared exactly (design D5 of the
-// change logout-when-logged-out). The line of a run that started no login is
-// not the line of a run in which bw reported no login.
+// Scenario "Logout lines": every logout result has its own line, compared
+// exactly (design D4 of the change simple-logout-and-retry). The line of a
+// run that started no login has no duration.
 func TestLogoutLines(t *testing.T) {
 	for _, c := range []struct {
-		l    run.Logout
-		want string
+		attempts int
+		l        run.Logout
+		want     string
 	}{
-		{run.Logout{Result: run.LogoutNotNeeded}, "Logout:      not needed, no login was started\n"},
-		{run.Logout{Result: run.LogoutOK, Duration: 1400 * time.Millisecond}, "Logout:      ok (1.4 s)\n"},
-		{run.Logout{Result: run.LogoutNotLoggedIn, Duration: 600 * time.Millisecond}, "Logout:      not needed, bw reported no login (0.6 s)\n"},
-		{run.Logout{Result: run.LogoutFailed, Class: bwcli.ClassLocked, Duration: time.Second}, "Logout:      failed (locked) (1 s)\n"},
-		{run.Logout{Result: run.LogoutLimit, Duration: 10 * time.Second}, "Logout:      stopped at the limit (10 s)\n"},
-		{run.Logout{Result: run.LogoutSkipped, Duration: 200 * time.Millisecond}, "Logout:      skipped by the interrupt (0.2 s)\n"},
+		{0, run.Logout{Result: run.LogoutNotNeeded}, "Logout:      not needed\n"},
+		{1, run.Logout{Result: run.LogoutOK, Duration: 1400 * time.Millisecond}, "Logout:      ok (1.4 s)\n"},
+		{1, run.Logout{Result: run.LogoutNotNeeded, Duration: 600 * time.Millisecond}, "Logout:      not needed (0.6 s)\n"},
+		{2, run.Logout{Result: run.LogoutFailed, Reason: run.ReasonStillLoggedIn, Duration: time.Second}, "Logout:      failed (bw is still logged in) (1 s)\n"},
+		{1, run.Logout{Result: run.LogoutFailed, Reason: run.ReasonStatusFailed, Duration: time.Second}, "Logout:      failed (the status query failed) (1 s)\n"},
+		{1, run.Logout{Result: run.LogoutFailed, Reason: run.ReasonLimit, Duration: 10 * time.Second}, "Logout:      failed (stopped at the limit) (10 s)\n"},
+		{1, run.Logout{Result: run.LogoutFailed, Reason: run.ReasonSecondInterrupt, Duration: 200 * time.Millisecond}, "Logout:      failed (stopped by the second interrupt) (0.2 s)\n"},
 	} {
 		o := exampleOutcome()
+		o.LoginAttempts = c.attempts
 		o.Logout = c.l
 		stdout, _ := render(o)
 		var got string
@@ -376,7 +400,7 @@ func TestLogoutLines(t *testing.T) {
 			}
 		}
 		if got != c.want {
-			t.Errorf("%s: got %q, want %q", c.l.Result, got, c.want)
+			t.Errorf("%s %s: got %q, want %q", c.l.Result, c.l.Reason, got, c.want)
 		}
 	}
 }
@@ -432,15 +456,15 @@ func TestValuesAreCleaned(t *testing.T) {
 }
 
 func TestInterruptMessages(t *testing.T) {
-	if got := report.InterruptMessage(run.Interrupt{LogoutLimit: 10 * time.Second}); got != "Interrupted. Logging out, at most 10 s. Press Ctrl-C again to skip the logout." {
+	if got := report.InterruptMessage(run.Interrupt{LogoutLimit: 10 * time.Second}); got != "Interrupted. Logging out, at most 10 s. Press Ctrl-C again to stop the logout." {
 		t.Errorf("got %q", got)
 	}
-	if got := report.InterruptMessage(run.Interrupt{LogoutSkipped: true, LogoutLimit: 10 * time.Second}); got != "Interrupted. Skipping the logout." {
+	if got := report.InterruptMessage(run.Interrupt{Again: true, LogoutLimit: 10 * time.Second}); got != "Interrupted again. Stopping the logout." {
 		t.Errorf("got %q", got)
 	}
 	var out, errOut bytes.Buffer
 	report.New(&out, &errOut).Interrupted(run.Interrupt{LogoutLimit: 200 * time.Millisecond})
-	if out.Len() != 0 || errOut.String() != "Interrupted. Logging out, at most 0.2 s. Press Ctrl-C again to skip the logout.\n" {
+	if out.Len() != 0 || errOut.String() != "Interrupted. Logging out, at most 0.2 s. Press Ctrl-C again to stop the logout.\n" {
 		t.Errorf("stdout %q, stderr %q", out.String(), errOut.String())
 	}
 }

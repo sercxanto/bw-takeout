@@ -28,7 +28,7 @@ func TestIntactRunPublishes(t *testing.T) {
 	if o.Failure != nil || o.Published == nil || o.Published.Verdict != publish.VerdictVerified {
 		t.Fatalf("failure %v, published %v", o.Failure, o.Published)
 	}
-	if !o.TeardownComplete() || o.Logout.Result != run.LogoutOK || !o.Logout.SessionForgotten {
+	if o.RemoveErr != nil || o.Logout.Result != run.LogoutOK {
 		t.Errorf("teardown %+v, remove %v", o.Logout, o.RemoveErr)
 	}
 	e.wantProfileKept()

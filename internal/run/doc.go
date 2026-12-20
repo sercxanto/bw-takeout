@@ -37,20 +37,22 @@
 //     capture, the wipe of the four documents, the verification and the
 //     manifest.
 //  6. Teardown (D5): a logout after every login attempt, bounded by
-//     Deps.LogoutLimit. The profile is kept for the next run after a
-//     logout that left bw logged out, and removed otherwise (D7 of the
-//     change reuse-cli-profile). Then the lock is released.
+//     Deps.LogoutLimit. bw is logged out when the logout succeeded, or when
+//     a status query without the session key afterwards reports
+//     unauthenticated. The profile is then kept for the next run, and
+//     removed otherwise (D7 of the change reuse-cli-profile, D1 of the
+//     change simple-logout-and-retry). Then the lock is released.
 //
 // # Interrupts
 //
 // The signals on Deps.Signals are read by one goroutine (D6). Under
 // RunAll, Deps.Signals of a run is a channel of its own, to which RunAll
 // forwards the signals of the call while the run is active. The first
-// one sets the interrupted flag and cancels the run context. A signal that
-// arrives once teardown has started, or any later signal, cancels the
-// logout. A signal before the logout starts lets the logout end without
-// starting bw. Publishing takes no context, so a commit that has begun
-// finishes.
+// one sets the interrupted flag and cancels the run context, which teardown
+// does not use. The second cancels the logout, as its limit does; a second
+// signal before the logout starts lets the logout end without starting bw.
+// Later signals change nothing. Publishing takes no context, so a commit
+// that has begun finishes.
 //
 // # Output
 //
