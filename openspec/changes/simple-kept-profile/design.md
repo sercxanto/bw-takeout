@@ -87,7 +87,7 @@ Code review and security review of 20 December 2026, each in a fresh context.
 
 - C1 (low, observed): confirmed. The comments in `internal/run/doc.go` and on `Progress.Setup` still named the logout of a login left behind; rewritten to the one rule (task R.1).
 - C2 (low, observed): confirmed, simplification. `TestProfileLoggedOut` named a removed scenario and repeated what `TestTwoRunsReuseTheProfile` checks; deleted (task R.2).
-- C3 (low, observed): confirmed. The test of "Reused profile with a wider mode" carried the name of the removed requirement; renamed (task R.3).
+- C3 (low, observed): confirmed. The test of "Reused profile with a wider mode" carried the name of the removed requirement; renamed (task R.3). The rename first failed the Windows job of CI, because the list of expected skips still held the old name; the list now names the new test and drops the deleted `TestReusedProfileWithAForeignEntry` (task R.4).
 - C4 (low, observed): confirmed, outside the change. The edit of the apply rule in `openspec/config.yaml` is workflow infrastructure that the maintainer asked for in the apply session; it is committed separately from this change, with no code change here.
 - Security review: no observed or plausible finding.
 - Theoretical, both reviewers: an interrupt between the return of a status `locked` and the interrupt check in `prepare` ends the run and keeps the kept profile logged in until the next run, which replaces it. Rejected as theoretical; the tokens were already on disk from the killed run.

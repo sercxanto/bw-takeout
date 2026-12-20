@@ -39,6 +39,7 @@ Model `claude-opus-5-5` at effort `medium`: the change removes branches from `in
 - [x] R.1 (C1) The comments of step 2 in `internal/run/doc.go` and of `Progress.Setup` in `internal/run/types.go` state the one rule instead of the logout of a login left behind. Comments only; no test.
 - [x] R.2 (C2) Delete `TestProfileLoggedOut`, whose scenario "Profile logged out" this change removes; `TestTwoRunsReuseTheProfile` and `wantNoLogoutBeforeLogin` cover the order. A removal; no new test.
 - [x] R.3 (C3) Rename `TestReusedProfileIsReadableByTheOwnerOnly` to `TestReusedProfileWithAWiderMode`, the scenario of the added requirement "Profile directories are readable by the owner only". Name only; no new test.
+- [x] R.4 (C3) `.github/expected-skips.txt` names the renamed test, so that its skip on Windows stays allowed, and no longer lists the deleted `TestReusedProfileWithAForeignEntry`. The Windows job of CI checks it.
 
 ## Workflow follow-up
 
