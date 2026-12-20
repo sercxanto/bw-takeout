@@ -1,6 +1,6 @@
 # Security
 
-The archive contains passkey keys and other highly sensitive data. Anyone who has both an archive and a matching identity can read all of it. Handling of temporary plaintext and leftovers from aborted runs is defined for writing and verifying archives. The handling of the `bw` process and its profile, described below, is built and tested against a stand-in for `bw`. `bw-takeout backup` and `bw-takeout backup-standalone` use it, and a backup was run by hand against a Vaultwarden server on Linux and macOS, see [testing](../development/testing.md#backup-exercise-of-18-november-2026).
+The archive contains passkey keys and other highly sensitive data. Anyone who has both an archive and a matching identity can read all of it. Handling of temporary plaintext and leftovers from aborted runs is defined for writing and verifying archives. The handling of the `bw` process and its profile, described below, is built and tested against a stand-in for `bw`. `bw-takeout backup` and `bw-takeout backup-standalone` use it, and a backup was run by hand against a Vaultwarden server on Linux and macOS, see [testing](../research/backup-exercise-2026-11-18.md).
 
 ## Key Separation
 

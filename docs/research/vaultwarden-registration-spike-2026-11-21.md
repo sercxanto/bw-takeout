@@ -2,7 +2,7 @@
 
 Date of the run: 21 November 2026 (UTC), during the explore session of the change `vaultwarden-test-setup`. The spike asked whether a synthetic account can be registered on the pinned Vaultwarden over HTTP alone, and whether the pinned `bw` can log in to it and seed it. No product code was written, and the product did not run.
 
-**Main result.** Two HTTP calls register an account that `bw` 2026.10.1 accepts. `bw` logged in, returned a session key of the expected form, reported `unlocked` and synced. Seeding through `bw` gave the three items of the [backup exercise of 18 November 2026](../development/testing.md#backup-exercise-of-18-november-2026), with the passkey intact and the archived item in the plaintext export.
+**Main result.** Two HTTP calls register an account that `bw` 2026.10.1 accepts. `bw` logged in, returned a session key of the expected form, reported `unlocked` and synced. Seeding through `bw` gave the three items of the [backup exercise of 18 November 2026](backup-exercise-2026-11-18.md), with the passkey intact and the archived item in the plaintext export.
 
 ## Versions and artifacts
 
