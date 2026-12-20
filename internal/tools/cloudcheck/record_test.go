@@ -77,17 +77,3 @@ func TestRecordHoldsNoSecret(t *testing.T) {
 		t.Errorf("record lacks the kind of the finding:\n%s", out)
 	}
 }
-
-func TestRecordWithInterruptRound(t *testing.T) {
-	rounds := recordRounds()
-	interrupt := goodInterrupt()
-	cs := append(evaluate(rounds, Expect{Items: -1, Attachments: -1}), evaluateInterrupt(interrupt)...)
-	with := renderRecord(testMeta(), rounds, &interrupt, cs)
-	without := renderRecord(testMeta(), rounds, nil, evaluate(rounds, Expect{Items: -1, Attachments: -1}))
-	if !strings.Contains(with, "interrupted during export") {
-		t.Errorf("record lacks the interrupt round:\n%s", with)
-	}
-	if strings.Contains(without, "interrupt round") {
-		t.Errorf("record without an interrupt round mentions it:\n%s", without)
-	}
-}

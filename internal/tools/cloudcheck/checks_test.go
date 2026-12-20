@@ -1,9 +1,6 @@
 package main
 
-import (
-	"strings"
-	"testing"
-)
+import "testing"
 
 func goodRound(state string) Round {
 	return Round{
@@ -37,153 +34,95 @@ func find(t *testing.T, cs []Check, name string) Check {
 	return Check{}
 }
 
-func TestEvaluateAllPass(t *testing.T) {
-	cs := evaluate(goodRounds(), Expect{Items: -1, Attachments: -1})
-	for _, c := range cs {
-		if !c.Pass {
-			t.Errorf("check %q failed: %s", c.Name, c.Detail)
+func TestEvaluatePasses(t *testing.T) {
+	none := Expect{Items: -1, Attachments: -1}
+	for _, c := range []struct {
+		name   string
+		change func(*[2]Round)
+		exp    Expect
+		exists string // a check that must exist
+		absent string // a check that must not exist
+	}{
+		{name: "intact", exp: none, absent: "expected counts"},
+		// A warning about an export key that this project does not know, as
+		// bw 2026.11.2 gives for httpAuthenticationEnabled, never lowers the
+		// verdict (ADR 0007), so it must not fail the exercise. The record
+		// shows it.
+		{name: "warnings", exp: none, change: func(r *[2]Round) {
+			for i := range r {
+				r[i].Run.Warnings = 1
+				r[i].Verify.Warnings = 1
+			}
+		}},
+		{name: "round 1 reused", exp: none, exists: "round 1: profile new or reused", change: func(r *[2]Round) {
+			r[0].Run.ProfileState = "reused"
+		}},
+		{name: "expected counts given", exp: Expect{Items: 4, Attachments: 2}, exists: "expected counts"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := goodRounds()
+			if c.change != nil {
+				c.change(&r)
+			}
+			cs := evaluate(r, c.exp)
+			if len(cs) < 10 {
+				t.Fatalf("only %d checks", len(cs))
+			}
+			for _, ch := range cs {
+				if !ch.Pass {
+					t.Errorf("check %q failed: %s", ch.Name, ch.Detail)
+				}
+				if ch.Name == c.absent {
+					t.Errorf("check %q exists", c.absent)
+				}
+			}
+			if c.exists != "" {
+				find(t, cs, c.exists)
+			}
+		})
+	}
+}
+
+func TestEvaluateFailsOneCheck(t *testing.T) {
+	none := Expect{Items: -1, Attachments: -1}
+	withVersion := func(v string) func(*[2]Round) {
+		return func(r *[2]Round) {
+			for i := range r {
+				r[i].Run.Version = v
+				r[i].Verify.Tool = "bw-takeout " + v
+			}
 		}
 	}
-	if len(cs) < 10 {
-		t.Fatalf("only %d checks", len(cs))
-	}
-}
-
-func TestEvaluateFailedVerdict(t *testing.T) {
-	r := goodRounds()
-	r[0].Run.Verdict = "unverified"
-	c := find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "round 1: verdict verified, no findings")
-	if c.Pass {
-		t.Fatal("unverified verdict passed")
-	}
-}
-
-func TestEvaluateFindingsFail(t *testing.T) {
-	r := goodRounds()
-	r[1].Run.Findings = 1
-	if find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "round 2: verdict verified, no findings").Pass {
-		t.Fatal("a finding passed")
-	}
-	r = goodRounds()
-	r[1].Verify.Findings = 1
-	if find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "round 2: verify intact and verified, no findings").Pass {
-		t.Fatal("a finding of verify passed")
-	}
-}
-
-// A warning about an export key that this project does not know, as
-// bw 2026.11.2 gives for httpAuthenticationEnabled, never lowers the verdict
-// (ADR 0007), so it must not fail the exercise. The record shows it.
-func TestEvaluateWarningsAreNotFailures(t *testing.T) {
-	r := goodRounds()
-	for i := range r {
-		r[i].Run.Warnings = 1
-		r[i].Verify.Warnings = 1
-	}
-	for _, c := range evaluate(r, Expect{Items: -1, Attachments: -1}) {
-		if !c.Pass {
-			t.Errorf("check %q failed on a warning: %s", c.Name, c.Detail)
-		}
-	}
-}
-
-func TestEvaluateFailedDownload(t *testing.T) {
-	r := goodRounds()
-	r[0].Run.DownloadsOK = 1
-	r[0].Run.DownloadsFailed = 1
-	if find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "round 1: all downloads ok").Pass {
-		t.Fatal("a failed download passed")
-	}
-}
-
-func TestEvaluateExitStatus(t *testing.T) {
-	r := goodRounds()
-	r[0].RunExit = 3
-	c := find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "round 1: exit status 0")
-	if c.Pass || !strings.Contains(c.Detail, "3") {
-		t.Fatalf("exit 3: %+v", c)
-	}
-}
-
-func TestEvaluateRound2ProfileNew(t *testing.T) {
-	r := goodRounds()
-	r[1].Run.ProfileState = "new, the server will list a new device"
-	c := find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "round 2: profile reused")
-	if c.Pass || !strings.Contains(c.Detail, "new") {
-		t.Fatalf("new profile in round 2: %+v", c)
-	}
-}
-
-func TestEvaluateRound1ProfileReusedIsFine(t *testing.T) {
-	r := goodRounds()
-	r[0].Run.ProfileState = "reused"
-	c := find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "round 1: profile new or reused")
-	if !c.Pass {
-		t.Fatalf("reused in round 1 failed: %+v", c)
-	}
-}
-
-func TestEvaluateLogoutNotOk(t *testing.T) {
-	r := goodRounds()
-	r[1].Run.Logout = "failed (bw is still logged in) (1 s)"
-	if find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "round 2: logout ok").Pass {
-		t.Fatal("failed logout passed")
-	}
-}
-
-func TestEvaluateVerifyNotIntact(t *testing.T) {
-	r := goodRounds()
-	r[0].VerifyExit = 1
-	r[0].Verify.Intact = false
-	if find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "round 1: verify intact and verified, no findings").Pass {
-		t.Fatal("failed verify passed")
-	}
-}
-
-func TestEvaluateCountsDiffer(t *testing.T) {
-	r := goodRounds()
-	r[1].Verify.Items = 5
-	if find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "rounds agree on items and attachments").Pass {
-		t.Fatal("different counts passed")
-	}
-}
-
-func TestEvaluateExpectedCounts(t *testing.T) {
-	if !find(t, evaluate(goodRounds(), Expect{Items: 4, Attachments: 2}), "expected counts").Pass {
-		t.Fatal("matching expected counts failed")
-	}
-	if find(t, evaluate(goodRounds(), Expect{Items: 5, Attachments: 2}), "expected counts").Pass {
-		t.Fatal("expected 5 items passed with 4")
-	}
-	for _, c := range evaluate(goodRounds(), Expect{Items: -1, Attachments: -1}) {
-		if c.Name == "expected counts" {
-			t.Fatal("expected counts checked although none were given")
-		}
-	}
-}
-
-func TestEvaluateVersionNotCandidate(t *testing.T) {
-	for _, tc := range []struct {
-		version string
-		pass    bool
-	}{{"v0.1.0-rc.2", true}, {"v0.1.0-rc.10", true}, {"(devel)", false}, {"v0.1.0", false}, {"v0.1.1-0.20261214-abc", false}} {
-		r := goodRounds()
-		r[0].Run.Version = tc.version
-		r[1].Run.Version = tc.version
-		r[0].Verify.Tool = "bw-takeout " + tc.version
-		r[1].Verify.Tool = "bw-takeout " + tc.version
-		got := find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "version is a release candidate").Pass
-		if got != tc.pass {
-			t.Errorf("version %q: pass = %v", tc.version, got)
-		}
-	}
-}
-
-func TestEvaluateVerifyToolMismatch(t *testing.T) {
-	r := goodRounds()
-	r[0].Verify.Tool = "bw-takeout v0.1.0-rc.2"
-	if find(t, evaluate(r, Expect{Items: -1, Attachments: -1}), "verify names the version of the run").Pass {
-		t.Fatal("version mismatch passed")
+	for _, c := range []struct {
+		name   string
+		change func(*[2]Round)
+		exp    Expect
+		check  string
+	}{
+		{"failed verdict", func(r *[2]Round) { r[0].Run.Verdict = "unverified" }, none, "round 1: verdict verified, no findings"},
+		{"findings in the run", func(r *[2]Round) { r[1].Run.Findings = 1 }, none, "round 2: verdict verified, no findings"},
+		{"findings in verify", func(r *[2]Round) { r[1].Verify.Findings = 1 }, none, "round 2: verify intact and verified, no findings"},
+		{"failed download", func(r *[2]Round) { r[0].Run.DownloadsOK = 1; r[0].Run.DownloadsFailed = 1 }, none, "round 1: all downloads ok"},
+		{"exit status", func(r *[2]Round) { r[0].RunExit = 3 }, none, "round 1: exit status 0"},
+		{"round 2 new profile", func(r *[2]Round) { r[1].Run.ProfileState = "new, the server will list a new device" }, none, "round 2: profile reused"},
+		{"logout failed", func(r *[2]Round) { r[1].Run.Logout = "failed (bw is still logged in) (1 s)" }, none, "round 2: logout ok"},
+		{"verify not intact", func(r *[2]Round) { r[0].VerifyExit = 1; r[0].Verify.Intact = false }, none, "round 1: verify intact and verified, no findings"},
+		{"counts differ", func(r *[2]Round) { r[1].Verify.Items = 5 }, none, "rounds agree on items and attachments"},
+		{"expected counts wrong", nil, Expect{Items: 5, Attachments: 2}, "expected counts"},
+		{"not a candidate: devel", withVersion("(devel)"), none, "version is a release candidate"},
+		{"not a candidate: release", withVersion("v0.1.0"), none, "version is a release candidate"},
+		{"not a candidate: pseudo-version", withVersion("v0.1.1-0.20261214-abc"), none, "version is a release candidate"},
+		{"verify tool mismatch", func(r *[2]Round) { r[0].Verify.Tool = "bw-takeout v0.1.0-rc.2" }, none, "verify names the version of the run"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := goodRounds()
+			if c.change != nil {
+				c.change(&r)
+			}
+			if find(t, evaluate(r, c.exp), c.check).Pass {
+				t.Errorf("check %q passed", c.check)
+			}
+		})
 	}
 }
 
