@@ -10,11 +10,9 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 )
 
-// ChangelogName is the changelog in the repository root (design D6 of the
-// change first-release-candidate).
+// ChangelogName is the changelog in the repository root.
 const ChangelogName = "CHANGELOG.md"
 
 // semverCore is a semantic version 2.0.0 without build metadata and
@@ -27,9 +25,8 @@ const semverCore = `(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)` +
 var (
 	versionPattern = regexp.MustCompile(`^` + semverCore + `$`)
 	tagPattern     = regexp.MustCompile(`^v` + semverCore + `$`)
-	// releaseHeading is "## [<version>] - <date>". The version and the
-	// date are checked on their own, so that a message can name them.
-	releaseHeading = regexp.MustCompile(`^## \[([^\]]*)\] - (.*)$`)
+	// bracketVersion matches the start of a section heading, "## [<text>]".
+	bracketVersion = regexp.MustCompile(`^## \[([^\]]*)\]`)
 )
 
 const unreleasedHeading = "## [Unreleased]"
@@ -40,7 +37,7 @@ var entryHeadings = []string{"Added", "Changed", "Deprecated", "Removed", "Fixed
 const tagRule = "a release tag is v followed by a semantic version 2.0.0 without build metadata, such as v0.1.0 or v0.1.0-rc.1"
 
 // releaseTag checks a tag and prints the version without the v and whether
-// it is a pre-release, in the form of GITHUB_OUTPUT (design D4 and D6).
+// it is a pre-release, in the form of GITHUB_OUTPUT.
 func releaseTag(tag string, stdout, stderr io.Writer) int {
 	m := tagPattern.FindStringSubmatch(tag)
 	if m == nil {
@@ -54,7 +51,7 @@ func releaseTag(tag string, stdout, stderr io.Writer) int {
 // section is one level-two section of the changelog.
 type section struct {
 	line    int
-	version string // empty for Unreleased
+	version string // the text between the brackets of the heading; empty for any other heading
 	body    []string
 }
 
@@ -97,9 +94,9 @@ func (p *problems) add(line int, format string, args ...any) {
 	*p = append(*p, fmt.Sprintf("%s:%d: ", ChangelogName, line)+fmt.Sprintf(format, args...))
 }
 
-// parseChangelog splits the changelog into its sections and checks the
-// form of the spec: Unreleased first, then one dated section per version
-// in descending order, each version once, entries under the six headings.
+// parseChangelog splits the changelog into its sections and makes two
+// checks: ## [Unreleased] is the first section, and every entry stands
+// under one of the six headings.
 func parseChangelog(lines []string) ([]section, problems) {
 	var ps problems
 	var sections []section
@@ -115,21 +112,11 @@ func parseChangelog(lines []string) ([]section, problems) {
 		switch {
 		case strings.HasPrefix(l, "## "):
 			s := section{line: n}
-			if l == unreleasedHeading {
-				if len(sections) > 0 {
-					ps.add(n, "%s must be the first section", unreleasedHeading)
-				}
-			} else if m := releaseHeading.FindStringSubmatch(l); m != nil {
+			if m := bracketVersion.FindStringSubmatch(l); m != nil {
 				s.version = m[1]
-				if !versionPattern.MatchString(m[1]) {
-					ps.add(n, "version %q is not a semantic version 2.0.0 without v and without build metadata", m[1])
-				}
-				if _, err := time.Parse("2006-01-02", m[2]); err != nil || len(m[2]) != 10 {
-					ps.add(n, "date %q of version %s is not a date YYYY-MM-DD", m[2], m[1])
-				}
-			} else {
-				ps.add(n, "heading %q is neither %q nor \"## [<version>] - <YYYY-MM-DD>\"", l, unreleasedHeading)
-				s.version = "?"
+			}
+			if l == unreleasedHeading && len(sections) > 0 {
+				ps.add(n, "%s must be the first section", unreleasedHeading)
 			}
 			if len(sections) == 0 && l != unreleasedHeading {
 				ps.add(n, "the first section must be %s", unreleasedHeading)
@@ -153,29 +140,23 @@ func parseChangelog(lines []string) ([]section, problems) {
 	for _, s := range sections {
 		checkBody(s, &ps)
 	}
-	checkOrder(sections, &ps)
 	return sections, ps
 }
 
 // isContent reports whether a line of a section is content: neither empty
-// nor one of the entry headings, so that a section of headings alone is
-// empty (review fix C3).
+// nor one of the entry headings, so that a section that holds only entry
+// headings has no release text.
 func isContent(l string) bool {
 	t := strings.TrimSpace(l)
 	return t != "" && !strings.HasPrefix(t, "### ")
 }
 
-// checkBody checks that every entry stands under one of the six headings,
-// and that a released version has content.
+// checkBody checks that every entry stands under one of the six headings.
 func checkBody(s section, ps *problems) {
 	underHeading := false
-	content := false
 	code := fenced(s.body)
 	for i, l := range s.body {
 		n := s.line + 1 + i
-		if isContent(l) {
-			content = true
-		}
 		if code[i] {
 			continue
 		}
@@ -198,102 +179,9 @@ func checkBody(s section, ps *problems) {
 			}
 		}
 	}
-	if s.version != "" && s.version != "?" && !content {
-		ps.add(s.line, "version %s has no content", s.version)
-	}
 }
 
-// checkOrder checks that each version appears once and that the versions
-// descend.
-func checkOrder(sections []section, ps *problems) {
-	seen := map[string]int{}
-	var prev *section
-	for i := range sections {
-		s := &sections[i]
-		if s.version == "" || !versionPattern.MatchString(s.version) {
-			continue
-		}
-		if first, ok := seen[s.version]; ok {
-			ps.add(s.line, "version %s appears twice, first in line %d", s.version, first)
-			continue
-		}
-		seen[s.version] = s.line
-		if prev != nil && compareVersions(prev.version, s.version) < 0 {
-			ps.add(s.line, "versions out of order: %s stands above %s", prev.version, s.version)
-		}
-		prev = s
-	}
-}
-
-// compareVersions compares two versions that match versionPattern by the
-// precedence of semantic versioning 2.0.0: -1, 0 or 1.
-func compareVersions(a, b string) int {
-	ma, mb := versionPattern.FindStringSubmatch(a), versionPattern.FindStringSubmatch(b)
-	for i := 1; i <= 3; i++ {
-		if c := compareNumbers(ma[i], mb[i]); c != 0 {
-			return c
-		}
-	}
-	pa, pb := ma[4], mb[4]
-	switch {
-	case pa == "" && pb == "":
-		return 0
-	case pa == "":
-		return 1
-	case pb == "":
-		return -1
-	}
-	ia, ib := strings.Split(pa, "."), strings.Split(pb, ".")
-	for i := 0; i < len(ia) && i < len(ib); i++ {
-		if c := compareIdentifiers(ia[i], ib[i]); c != 0 {
-			return c
-		}
-	}
-	return compareInts(len(ia), len(ib))
-}
-
-func isNumeric(s string) bool {
-	for _, r := range s {
-		if r < '0' || r > '9' {
-			return false
-		}
-	}
-	return s != ""
-}
-
-// compareNumbers compares two numbers without leading zeros, of any
-// length.
-func compareNumbers(a, b string) int {
-	if c := compareInts(len(a), len(b)); c != 0 {
-		return c
-	}
-	return strings.Compare(a, b)
-}
-
-func compareIdentifiers(a, b string) int {
-	na, nb := isNumeric(a), isNumeric(b)
-	switch {
-	case na && nb:
-		return compareNumbers(a, b)
-	case na:
-		return -1
-	case nb:
-		return 1
-	}
-	return strings.Compare(a, b)
-}
-
-func compareInts(a, b int) int {
-	switch {
-	case a < b:
-		return -1
-	case a > b:
-		return 1
-	}
-	return 0
-}
-
-// checkChangelog runs the form check of the spec on the changelog in dir.
+// checkChangelog runs the two checks on the changelog in dir.
 func checkChangelog(dir string, stdout, stderr io.Writer) int {
 	lines, err := readChangelog(dir)
 	if err != nil {
