@@ -63,8 +63,8 @@ func TestSentinelsInTheVaultAndInBWOutput(t *testing.T) {
 			e := newEnv(t, s)
 			e.cfg.Email = c.email
 			// The profile path holds a control character, where the file
-			// system allows one (task 3.3 of the change
-			// reuse-cli-profile).
+			// system allows one, so that the search also covers the
+			// profile lines of the report.
 			if runtime.GOOS != "windows" {
 				e.location = filepath.Join(e.root, "pro\x1b[2Jfiles")
 				e.store.Location = e.location

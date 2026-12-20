@@ -33,8 +33,7 @@ import (
 )
 
 // The tests run the real bwcli.Client against the fake bw of package
-// bwclitest (design D11). The fake answers each command with one fixed
-// behavior.
+// bwclitest. The fake answers each command with one fixed behavior.
 
 // fakePath is the fake bw, built once per package run.
 var fakePath string

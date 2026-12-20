@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// The question after a refused login (design D3 of the change login-retry).
+// The question after a refused login.
 const (
 	retryQuestion = "Login failed. Try again? [Y/n] "
 	// answerLimit is the longest line read as an answer.

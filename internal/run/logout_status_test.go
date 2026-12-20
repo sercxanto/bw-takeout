@@ -1,6 +1,7 @@
 package run_test
 
 import (
+	"context"
 	"os"
 	"slices"
 	"strings"
@@ -182,4 +183,77 @@ func TestSecondInterruptDuringTheStatusQuery(t *testing.T) {
 	}
 	wantNotices(t, e.progress, false, true)
 	e.wantProfileRemoved()
+}
+
+// The one question after a logout: the cause of the end of the context
+// decides first, also when bw ended on its own with a non-zero exit code,
+// as on Windows after an interrupt; then the status query without the
+// session key.
+func TestLogOutReasons(t *testing.T) {
+	exit1 := bwclitest.Behavior{Exit: 1, Stderr: stderrSentinel}
+	unauthenticated := bwclitest.Behavior{Stdout: `{"serverUrl":null,"lastSync":null,"status":"unauthenticated"}`}
+	for name, c := range map[string]struct {
+		logout, status bwclitest.Behavior
+		cause          error
+		want           run.LogoutResult
+		reason         run.LogoutReason
+		processes      int
+	}{
+		"logout succeeds":        {bwclitest.Behavior{Stdout: "You have logged out.\n"}, unauthenticated, nil, run.LogoutOK, "", 1},
+		"bw holds no login":      {exit1, unauthenticated, nil, run.LogoutNotNeeded, "", 2},
+		"bw is still logged in":  {exit1, bwclitest.Behavior{Stdout: statusLocked}, nil, run.LogoutFailed, run.ReasonStillLoggedIn, 2},
+		"the status query fails": {exit1, exit1, nil, run.LogoutFailed, run.ReasonStatusFailed, 2},
+		"stopped at the limit":   {exit1, unauthenticated, run.ErrLogoutLimit, run.LogoutFailed, run.ReasonLimit, 0},
+		"stopped by the second":  {exit1, unauthenticated, run.ErrSecondInterrupt, run.LogoutFailed, run.ReasonSecondInterrupt, 0},
+		"ended by the first":     {exit1, unauthenticated, context.Canceled, run.LogoutFailed, run.ReasonStillLoggedIn, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dataDir, workDir := t.TempDir(), t.TempDir()
+			s := bwclitest.Scenario{Commands: map[string]bwclitest.Behavior{cmdLogout: c.logout, cmdStatus: c.status}}
+			if err := bwclitest.WriteScenario(dataDir, s); err != nil {
+				t.Fatal(err)
+			}
+			client, err := bwcli.New(bwcli.Config{Executable: fakePath, DataDir: dataDir, WorkDir: workDir})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancelCause(context.Background())
+			defer cancel(nil)
+			if c.cause != nil {
+				cancel(c.cause)
+			}
+			got := run.LogOut(ctx, client)
+			if got.Result != c.want || got.Reason != c.reason {
+				t.Errorf("got %s %q, want %s %q", got.Result, got.Reason, c.want, c.reason)
+			}
+			if got.LoggedOut() != (c.want != run.LogoutFailed) {
+				t.Errorf("logged out %v", got.LoggedOut())
+			}
+			recs, err := bwclitest.ReadRecords(dataDir)
+			if err != nil && c.processes > 0 {
+				t.Fatal(err)
+			}
+			if len(recs) != c.processes {
+				t.Errorf("%d processes, want %d", len(recs), c.processes)
+			}
+		})
+	}
+}
+
+// A failure before the first signal stays in the report when the signal
+// arrives during teardown.
+func TestFailureBeforeAnInterruptDuringTheLogout(t *testing.T) {
+	s := scenarioOf(t, ct.Intact(t))
+	s.Commands["login"] = bwclitest.Behavior{Stdout: "not a session key\n"}
+	s.Commands[cmdLogout] = bwclitest.Behavior{Stdout: "You have logged out.\n", DelayMillis: 1000}
+	e := newEnv(t, s)
+	go func() {
+		e.waitForCommand(cmdLogout)
+		e.signals <- os.Interrupt
+	}()
+	r := e.runReported()
+	if r.o.Failure == nil || r.o.Failure.Phase != run.PhaseLogin || r.o.Failure.AfterInterrupt || r.o.InterruptedIn != run.PhaseTeardown {
+		t.Fatalf("failure %+v, interrupted in %s", r.o.Failure, r.o.InterruptedIn)
+	}
+	r.want(t, "Failed:      login: bw login failed: output, exit code 0\n", "Interrupted during teardown.\n", "Logout:      ok (")
 }

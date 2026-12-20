@@ -23,9 +23,9 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
-// The tests of this file belong to the change multiple-accounts. The
-// accounts of a call share the server, so they share one profile, and
-// callRecorder writes the scenario of each account into it before its run.
+// The tests of this file belong to the spec backup-run. The accounts of a
+// call share the server, so they share one profile, and callRecorder
+// writes the scenario of each account into it before its run.
 
 // syncBuffer is a bytes.Buffer that is safe for concurrent use.
 type syncBuffer struct {

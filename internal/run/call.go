@@ -5,13 +5,12 @@ import (
 	"sync"
 )
 
-// Check runs the checks of a run before its first bw process (design D3 of
-// the change interactive-backup-run, and step 1 of design D3 of the change
-// multiple-accounts): it limits crash dumps and checks the target, the
-// recipients file, bw, the CA file and the characters the Windows shell
-// would read, and lists the partial generations of the target. It starts
-// no process and touches no profile. The outcome holds a failure in the
-// checks phase when a check failed, and no failure otherwise.
+// Check runs the checks of a run before its first bw process: it limits
+// crash dumps and checks the target, the recipients file, bw, the CA file
+// and the characters the Windows shell would read, and lists the partial
+// generations of the target. It starts no process and touches no profile.
+// The outcome holds a failure in the checks phase when a check failed, and
+// no failure otherwise.
 func Check(cfg Config, d Deps) *Outcome {
 	r := &runner{cfg: cfg, d: d.withDefaults(), o: &Outcome{}}
 	if err := r.check(); err != nil {
@@ -20,10 +19,10 @@ func Check(cfg Config, d Deps) *Outcome {
 	return r.o
 }
 
-// Calls receives the output of a call over several accounts (design D3 to
-// D6 of the change multiple-accounts). Interrupted is called from the
-// goroutine that reads the signals, so an implementation must be safe for
-// concurrent use. The other methods are called by RunAll, in order.
+// Calls receives the output of a call over several accounts. Interrupted
+// is called from the goroutine that reads the signals, so an
+// implementation must be safe for concurrent use. The other methods are
+// called by RunAll, in order.
 type Calls interface {
 	// Skipped is called before the first run, once for each account that
 	// failed its checks, in the order of the call. position counts from 1.
@@ -38,14 +37,16 @@ type Calls interface {
 	Interrupted()
 }
 
-// RunAll backs up the accounts of one call one after the other (design D3
-// of the change multiple-accounts). It first checks every account; one that
-// fails is skipped and reported through out before the first run. Then it
-// runs each other account with Run, which checks again before its first bw
-// process. An interrupt ends the run of the current account as in Run and
-// starts no later one; so does an interrupt between two runs (design D4),
-// and a login failure other than a refusal by bw (design D6 of the change
-// simple-logout-and-retry).
+// RunAll backs up the accounts of one call one after the other. It first
+// checks every account; one that fails is skipped and reported through out
+// before the first run. Then it runs each other account with Run, which
+// checks again before its first bw process, because a target on a
+// removable drive can disappear while an earlier account runs. An
+// interrupt ends the run of the current account as in Run and starts no
+// later one; so does an interrupt between two runs, and a login failure
+// other than a refusal by bw: a user who pressed Ctrl-C at a prompt of bw
+// could take the prompt of the next account for the same one and type the
+// master password into the login of another account.
 //
 // The signals of d.Signals are read by RunAll for the whole call. Each run
 // gets a channel of its own, to which they are forwarded while it is
@@ -107,8 +108,9 @@ func endsTheCall(o *Outcome) bool {
 	return f != nil && f.Phase == PhaseLogin && !refusedByBW(f.Err)
 }
 
-// switchboard is the goroutine that reads the signals of a call (design D4
-// of the change multiple-accounts). It alone holds the state of the call:
+// switchboard is the goroutine that reads the signals of a call, so that a
+// signal between two runs, when no run reads them, ends the call instead
+// of the checks of the next run. It alone holds the state of the call:
 // the channel of the active run, if any, and whether the call has ended.
 // Starting and ending a run are requests to it, so that a signal it has
 // already read is handled before the answer, and a signal that waits in the

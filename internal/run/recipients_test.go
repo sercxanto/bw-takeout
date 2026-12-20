@@ -15,7 +15,8 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/report"
 )
 
-// The tests of this file belong to the change hybrid-age-recipients.
+// The tests of this file belong to the specs backup-run and
+// offline-verification.
 
 // writeRecipients replaces the recipients file of the env.
 func (e *env) writeRecipients(lines ...string) {
@@ -127,8 +128,7 @@ func TestBackupToHybridRecipients(t *testing.T) {
 }
 
 // wantNoMatch checks that verify reports no match for a file at path that
-// holds only the given identity, against the generation in dir (review fix
-// 7.4 of the change).
+// holds only the given identity, against the generation in dir.
 func wantNoMatch(t *testing.T, path, identity, dir string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(identity+"\n"), 0o600); err != nil {

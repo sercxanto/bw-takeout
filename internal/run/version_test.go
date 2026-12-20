@@ -11,8 +11,7 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/version"
 )
 
-// The tests of this file belong to the change first-release-candidate,
-// spec tool-version.
+// The tests of this file belong to the spec tool-version.
 
 // built makes the run read the given module version as its own.
 func built(v string) func() {

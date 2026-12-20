@@ -19,10 +19,10 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/run"
 )
 
-// The crash dump tests of the change memory-hardening (design D6). The
-// in-process tests inject the limit. The real crashdump.Limit runs only in
-// a re-executed child of the test binary, so that the test process keeps
-// its own limits.
+// The crash dump tests, which belong to the specs backup-run and
+// bw-invocation. The in-process tests inject the limit. The real
+// crashdump.Limit runs only in a re-executed child of the test binary, so
+// that the test process keeps its own limits.
 
 // wantCrashDumpFailure checks a run whose crash dump limit failed: exit
 // status 1, the checks phase, the Failed: line naming what failed, no
@@ -54,7 +54,8 @@ func TestCoreLimitCannotBeSet(t *testing.T) {
 }
 
 // crashdump.Limit gives the same error for a read-back that is not zero
-// as for a failed set (design D1). Its own tests cover that mapping.
+// as for a failed set, because the report need not tell them apart. Its
+// own tests cover that mapping.
 func TestCoreLimitDoesNotReadBackAsZero(t *testing.T) {
 	e := newEnv(t, scenarioOf(t, ct.Intact(t)))
 	e.limitErr = crashdump.ErrCoreLimit
@@ -112,7 +113,7 @@ const (
 // limit the fake recorded, "core <soft> <hard>" and on Linux "dumpable
 // <v>" as read afterwards, and "result <phase or published>". It returns
 // instead of exiting, so that the cleanups of newEnv remove its temporary
-// directories (review of 19 November 2026, finding C1).
+// directories.
 func TestCrashDumpHelper(t *testing.T) {
 	mode := os.Getenv(helperModeEnv)
 	if mode == "" {
@@ -208,8 +209,7 @@ func TestBWInheritsTheLimit(t *testing.T) {
 	t.Logf("%d starts of the fake saw core limit [0,0]", n)
 }
 
-// Scenario "Run process not dumpable" (review of 19 November 2026,
-// finding C3).
+// Scenario "Run process not dumpable".
 func TestRunProcessNotDumpable(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("the not-dumpable mark exists on Linux only")

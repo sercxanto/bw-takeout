@@ -13,8 +13,8 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/run"
 )
 
-// Runs with chosen organizations (the backup-run delta of the change
-// organization-export).
+// Runs with chosen organizations. The tests of this file belong to the spec
+// backup-run.
 
 const (
 	secondOrg      = ct.OrganizationSecond
@@ -183,7 +183,7 @@ func TestOrganizationExportFailed(t *testing.T) {
 
 // The organization export without the role logs bw out on Vaultwarden. If
 // the role changed after the check, the failure names the export, the
-// class not_logged_in and the organization (design D2).
+// class not_logged_in and the organization.
 func TestOrganizationExportLogsOut(t *testing.T) {
 	s, _ := orgScenario(t, orgName)
 	s.Commands[bwclitest.OrganizationExport(ct.ChosenOrganization)] = bwclitest.Behavior{Exit: 1, LogOut: true}

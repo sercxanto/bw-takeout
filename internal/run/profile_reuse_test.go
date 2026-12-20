@@ -476,9 +476,8 @@ func TestBWThatCannotStartReplacesTheProfile(t *testing.T) {
 	e.wantUnlocked()
 }
 
-// Review fix of the security review: a replacement whose removal failed
-// leaves the profile in an unknown state, so teardown removes it and the
-// report does not call it kept.
+// A replacement whose removal failed leaves the profile in an unknown
+// state, so teardown removes it and the report does not call it kept.
 func TestFailedReplacementIsNotKept(t *testing.T) {
 	e := newEnv(t, keptScenarioOf(t, ct.Intact(t)))
 	path, _ := keptProfileTree(t, e)
