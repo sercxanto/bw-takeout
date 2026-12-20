@@ -18,23 +18,36 @@ The verification SHALL return exactly one verdict for a capture: failed, unverif
 - **THEN** the verdict is failed
 - **AND** both findings are listed
 
-### Requirement: Scope statement and standing limits
-Every result SHALL state the scope its verdict refers to: the personal items present in the captured local snapshot and, for each chosen organization by its ID, the items of its organization exports. A result SHALL NOT claim that all items on the server are covered. Every result SHALL list the checks that were not possible for this capture. A result with a chosen organization SHALL list as a limit that the organization exports are separate reads from the server.
+### Requirement: Result states its scope
+Every result SHALL state the scope its verdict refers to: the personal items present in the captured local snapshot and, for each chosen organization by its ID, the items of its organization exports. A result SHALL NOT claim that all items on the server are covered.
 
-#### Scenario: Verified result without reference inventory
-- **WHEN** a capture is verified and no reference inventory was supplied
-- **THEN** the result names the scope
-- **AND** the result states that credential identity and attachment content were not checked independently
+#### Scenario: Scope without an organization
+- **WHEN** a capture without a chosen organization is verified
+- **THEN** the scope names the personal items only
 
 #### Scenario: Scope with a chosen organization
 - **WHEN** a capture with one chosen organization is verified
 - **THEN** the scope names the personal items and the ID of that organization
-- **AND** the result lists the limit that the organization exports are separate reads from the server
+
+### Requirement: Result lists the standing limits
+Every result SHALL list the checks that were not possible for this capture, among them that credential identity and attachment content are not checked independently. A result with a chosen organization SHALL list as a limit that the organization exports are separate reads from the server.
+
+#### Scenario: Verified result and its limits
+- **WHEN** a capture is verified
+- **THEN** the result states that credential identity and attachment content were not checked independently
+
+#### Scenario: Swapped credential
+- **WHEN** an item's passkey was replaced by a different valid passkey and the count is unchanged
+- **THEN** no finding is reported for the swap
+- **AND** the result lists credential identity as not checked independently
+
+#### Scenario: Limit with a chosen organization
+- **WHEN** a capture with one chosen organization is verified
+- **THEN** the result lists the limit that the organization exports are separate reads from the server
 
 #### Scenario: No organization chosen
 - **WHEN** a capture without a chosen organization is verified
-- **THEN** the scope names the personal items only
-- **AND** the result does not list the limit about organization exports
+- **THEN** the result does not list the limit about organization exports
 
 ### Requirement: Document form validation
 The verification SHALL reject a capture whose documents do not have the expected form: a plaintext export that is not marked as unencrypted, an encrypted export that is not account-bound, or any document that cannot be parsed.
@@ -128,37 +141,6 @@ The verification SHALL check every passkey in the plaintext export for the requi
 #### Scenario: Unknown curve
 - **WHEN** a passkey declares ECDSA on a curve other than P-256 and P-384
 - **THEN** the verdict is unverified
-
-### Requirement: Reference inventory comparison
-When a reference inventory is supplied, the verification SHALL compare against it the item IDs of the personal exports and of the plaintext exports of the chosen organizations, the credential identity, key fingerprint and counter of every passkey, and the content hash of every attachment. Any difference SHALL produce a failed finding, except that a passkey counter higher than in the reference SHALL pass, because counters grow with use.
-
-#### Scenario: Swapped credential without reference
-- **WHEN** an item's passkey was replaced by a different valid passkey, the count is unchanged and no reference inventory is supplied
-- **THEN** no finding is reported for the swap
-- **AND** the result lists credential identity as not checked independently
-
-#### Scenario: Swapped credential with reference
-- **WHEN** the same capture is verified with a reference inventory that holds the original credential
-- **THEN** the verdict is failed
-- **AND** the finding names the item ID
-
-#### Scenario: Attachment content differs from reference
-- **WHEN** a downloaded attachment's content hash differs from the reference inventory
-- **THEN** the verdict is failed
-
-#### Scenario: Organization item missing from the capture
-- **WHEN** the reference inventory holds an item of a chosen organization that its plaintext export does not contain
-- **THEN** the verdict is failed
-- **AND** the finding names the item ID
-
-#### Scenario: Counter grew since the reference
-- **WHEN** a passkey's counter in the plaintext export is higher than in the reference inventory and everything else matches
-- **THEN** no finding is reported for this passkey
-
-#### Scenario: Counter lower than the reference
-- **WHEN** a passkey's counter in the plaintext export is lower than in the reference inventory
-- **THEN** the verdict is failed
-- **AND** the finding names the item ID and the passkey position
 
 ### Requirement: Attachment accounting by ID
 The verification SHALL expect one download result for every attachment the item list shows on a personal item or on an item of a chosen organization, identified by item ID and attachment ID. A failed download, a missing result or a result for an attachment the item list does not show SHALL produce a failed finding. File names SHALL NOT be used to identify attachments.

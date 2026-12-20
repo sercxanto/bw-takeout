@@ -54,7 +54,7 @@ A key given a second value in any spelling, and a section that is a list at any 
 - **THEN** the command exits with the usage status and names `defaults`
 
 ### Requirement: Accounts are sections with restricted names
-Each account SHALL be one section `[account.<name>]`. A name SHALL consist of one to 64 ASCII letters, digits, `-` and `_`, and SHALL be compared with regard to case. An account name given as an argument of the backup command that does not have this form, or that names no section of the file, SHALL be a usage error, reported before any account is checked.
+Each account SHALL be one section `[account.<name>]`. A name SHALL consist of one to 64 ASCII letters, digits, `-` and `_`, SHALL start with a letter or a digit, and SHALL be compared with regard to case. An account name given as an argument of the backup command that does not have this form, or that names no section of the file, SHALL be a usage error, reported before any account is checked.
 
 #### Scenario: Chosen account
 - **WHEN** the file holds `[account.home]` and `[account.club]` and the backup command runs with the argument `club`
@@ -68,6 +68,17 @@ Each account SHALL be one section `[account.<name>]`. A name SHALL consist of on
 #### Scenario: Name with a dot
 - **WHEN** the file holds the section `[account."home.private"]`
 - **THEN** the command exits with the usage status and names the section
+
+#### Scenario: Name that starts with a hyphen or an underscore
+- **WHEN** the file holds the section `[account.-x]` or `[account._x]`
+- **THEN** the command exits with the usage status and names the section
+- **AND** no `bw` process was started
+
+#### Scenario: Name argument that starts with a hyphen
+- **WHEN** the backup command runs with the argument `-x`
+- **THEN** it exits with the usage status
+- **AND** the message does not repeat the argument
+- **AND** no `bw` process was started and no profile was created
 
 ### Requirement: An account names its address, server, target and recipients
 An account section SHALL accept the keys `email`, `server`, `target`, `recipients-file`, `bw`, `ca` and `organizations`. `email` and `target` SHALL be required in the account section. `server` and `recipients-file` SHALL be required in the account section or in `[defaults]`. Each value SHALL be checked as the corresponding flag is checked, and a value that fails SHALL be a usage error naming the account and the key.

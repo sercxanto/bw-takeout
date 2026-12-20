@@ -54,32 +54,6 @@ Teardown SHALL attempt the logout once a login was started. It SHALL keep the pr
 - **THEN** no logout is attempted
 - **AND** the profile directory still exists
 
-### Requirement: Leftover profiles are reported and never removed
-A run SHALL be able to list the profile directories of earlier versions that used one profile per run, in the profile location and in the former location under the user cache directory, each with its name and age. It SHALL NOT modify or remove them. A kept profile of a server SHALL NOT be listed as a leftover.
-
-#### Scenario: Leftover from a killed run
-- **WHEN** the profile location or the former location holds a profile directory of the per-run form that a killed run of an earlier version left
-- **THEN** the directory is listed with its name and age
-- **AND** the directory and its content are unchanged
-
-#### Scenario: Leftover from an earlier version
-- **WHEN** the former profile location under the cache directory holds a profile directory of the per-run form
-- **THEN** the directory is listed with its name and age
-- **AND** the directory and its content are unchanged
-
-#### Scenario: Own profile
-- **WHEN** a run lists leftovers while its own kept profile exists
-- **THEN** its own profile is not listed
-
-#### Scenario: Kept profiles
-- **WHEN** a run lists leftovers while the profile location holds the kept profiles of two servers
-- **THEN** neither kept profile is listed
-
-#### Scenario: Unrelated entries in the profile location
-- **WHEN** the profile location holds a file or a directory whose name has neither the form of a per-run profile nor that of a kept profile
-- **THEN** the entry is not listed
-- **AND** it is unchanged
-
 ### Requirement: One kept profile per server
 Each run SHALL use the profile of its server, a directory under the profile location whose name is derived from the normalized server address. A run SHALL create the profile when it does not exist and SHALL use the existing one otherwise. Addresses that differ only in the case of the host, a trailing slash or the default port SHALL name the same profile. The user's own CLI profile SHALL NOT be used.
 

@@ -164,12 +164,12 @@ The run SHALL NOT write any document, attachment or other vault content to a fil
 - **THEN** that directory is still empty after the run
 
 ### Requirement: Report shows the setup and the leftovers
-Before the login, the report SHALL name the `bw` executable with its version and SHA-256, the server, the target, the number of recipients and the ID of each chosen organization. When the run uses a configuration file, the report SHALL also name the path of the file and the name of the account. It SHALL list leftover profiles of other runs and leftover partial generations in the target, each with its path and age, and SHALL NOT modify or remove them.
+Before the login, the report SHALL name the `bw` executable with its version and SHA-256, the server, the target, the number of recipients and the ID of each chosen organization. When the run uses a configuration file, the report SHALL also name the path of the file and the name of the account. It SHALL list leftover partial generations in the target, each with its path and age, and SHALL NOT modify or remove them.
 
 #### Scenario: Leftovers present
-- **WHEN** the profile location holds a profile of another run and the target holds a partial generation
-- **THEN** the report lists both with their paths and ages
-- **AND** both are unchanged after the run
+- **WHEN** the target holds a partial generation
+- **THEN** the report lists it with its path and age
+- **AND** it is unchanged after the run
 
 #### Scenario: Chosen organizations
 - **WHEN** the run has two chosen organizations
@@ -557,19 +557,14 @@ When the account check ends the run, the report SHALL name the phase, the expect
 - **WHEN** the run ends because the status reports no address and the expected address is `alice@example.org`
 - **THEN** the report names the expected address and that the status reported none
 
-### Requirement: Two backup commands
-The backup command SHALL take its inputs from the configuration file only, and the standalone backup command from its flags only. An input flag given to the backup command, including the email and the organization flag, SHALL be a usage error that names the flag and the standalone backup command. The former account flag SHALL be a usage error that shows the account name as an argument. An argument or the configuration flag given to the standalone backup command SHALL be a usage error.
+### Requirement: Backup commands take their inputs from one source
+The backup command SHALL take its inputs from the configuration file only, and the standalone backup command from its flags only. An input flag given to the backup command, including the email and the organization flag, SHALL be a usage error that names the flag and the standalone backup command. An argument or the configuration flag given to the standalone backup command SHALL be a usage error.
 
 #### Scenario: Input flag given to the backup command
 - **WHEN** the backup command runs with the server flag
 - **THEN** it exits with the usage status
 - **AND** the message names the server flag and the standalone backup command
 - **AND** no `bw` process was started and no profile was created
-
-#### Scenario: Former account flag
-- **WHEN** the backup command runs with `--account home`
-- **THEN** it exits with the usage status
-- **AND** the message shows `bw-takeout backup home`
 
 #### Scenario: Account name given to the standalone command
 - **WHEN** the standalone backup command runs with the server, target and recipients flags and the argument `home`
@@ -595,7 +590,7 @@ The backup command SHALL accept any number of account names as arguments after i
 #### Scenario: Flag after a name
 - **WHEN** the backup command runs with the argument `home` followed by the configuration flag
 - **THEN** it exits with the usage status
-- **AND** the message says that flags come before the account names
+- **AND** no `bw` process was started and no profile was created
 
 ### Requirement: Every account is checked before the first bw process
 Before the first `bw` process of a call, the backup command SHALL run the checks of "Inputs are checked before the first bw process" for every account of the call. An account that fails a check SHALL be skipped: its run SHALL start no `bw` process and SHALL create, lock or change no profile. The report SHALL name each skipped account with its failed check before the first login of the call. The other accounts SHALL be backed up.
