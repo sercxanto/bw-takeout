@@ -274,7 +274,7 @@ func TestExitStatusTable(t *testing.T) {
 		}
 	}
 	if report.ExitUsage != 2 || report.ExitVerified != 0 || report.ExitFailed != 1 || report.ExitUnverified != 3 || report.ExitIncompleteTeardown != 4 {
-		t.Error("exit constants differ from design D7")
+		t.Error("exit constants differ from the documented exit statuses")
 	}
 }
 

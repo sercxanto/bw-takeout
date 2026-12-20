@@ -107,7 +107,7 @@ func TestOrganizationDocumentOrder(t *testing.T) {
 	}
 	if archive.OrganizationPlaintextExportPath(capturetest.ChosenOrganization) != "documents/organizations/"+capturetest.ChosenOrganization+"/export.json" ||
 		archive.OrganizationEncryptedExportPath(capturetest.ChosenOrganization) != "documents/organizations/"+capturetest.ChosenOrganization+"/export.encrypted.json" {
-		t.Error("entry names differ from design D7")
+		t.Error("entry names differ from the organization layout")
 	}
 }
 

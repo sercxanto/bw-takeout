@@ -143,7 +143,7 @@ func TestCrashDumpHelper(t *testing.T) {
 func runHelper(t *testing.T, mode string) []string {
 	t.Helper()
 	if runtime.GOOS == "windows" {
-		t.Skip("Windows has no core file size limit, and crashdump.Limit changes nothing there (design D3)")
+		t.Skip("Windows has no core file size limit, and crashdump.Limit changes nothing there")
 	}
 	// The child gets a temporary directory of its own, which must be empty
 	// once it has ended.
