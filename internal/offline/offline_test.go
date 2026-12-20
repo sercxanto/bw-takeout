@@ -230,6 +230,46 @@ func TestAdditionalKeyInTheEmbeddedResult(t *testing.T) {
 	}
 }
 
+// A generation of v0.1.0-rc.1 may hold a warning that later versions no
+// longer write. The offline check counts the
+// stored warnings without reading their codes, so such a generation
+// verifies with its stored verdict and the count of its warning.
+func TestStoredWarningThatIsNoLongerWritten(t *testing.T) {
+	f, v := fixtureFor(t, verify.Verified)
+	var stored map[string]any
+	if err := json.Unmarshal(v, &stored); err != nil {
+		t.Fatal(err)
+	}
+	if w, _ := stored["warnings"].([]any); len(w) != 0 {
+		t.Fatalf("precondition: the intact fixture has warnings %v", w)
+	}
+	stored["warnings"] = []any{map[string]any{
+		"severity": "warning", "reason": "export_item_type_unknown",
+		"document": "plaintext_export", "item_type": 9, "count": 2,
+	}}
+	old, err := json.Marshal(stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := archivetest.NewKey(t)
+	pub, err := (&publish.Publisher{}).Publish(t.TempDir(), func(w io.Writer, _ time.Time) ([]byte, error) {
+		return archivetest.WriteTo(t, w, f, old, id.Recipient().String()), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	code := verifyGeneration(writeIdentity(t, id), pub.Path, &stdout, &stderr)
+	if code != ExitVerified || stderr.Len() != 0 {
+		t.Fatalf("exit %d, want %d\n%s%s", code, ExitVerified, stdout.String(), stderr.String())
+	}
+	for _, want := range []string{"\nVerdict:     verified\n", "\nWarnings:    1\n"} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Errorf("output lacks %q\n%s", want, stdout.String())
+		}
+	}
+}
+
 // Scenarios "Reference generation of format version 1" and "Generation of
 // a release candidate" of offline-verification (change
 // freeze-format-version-1): the reference generation that v0.1.0-rc.1 wrote,

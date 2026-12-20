@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -254,23 +253,6 @@ func (r *backupRun) decryptionErrorCount(document string) (int, bool) {
 		}
 	}
 	return 0, false
-}
-
-// exportKeyReasons are the warnings of the change bw-version-2026-11 about
-// export keys and item types this project does not know.
-var exportKeyReasons = []string{"export_key_unknown", "export_key_unknown_omitted", "export_item_type_unknown"}
-
-// wantNoUnknownExportKeys fails for every report line with one of the
-// exportKeyReasons. Such a line names a key path and holds no vault
-// content, so it is logged.
-func (r *backupRun) wantNoUnknownExportKeys(t *testing.T) {
-	t.Helper()
-	for _, l := range strings.Split(r.Report, "\n") {
-		fields := strings.Fields(l)
-		if len(fields) >= 2 && fields[0] == "warning" && slices.Contains(exportKeyReasons, fields[1]) {
-			t.Errorf("the export holds a key or item type this project does not know: %s", l)
-		}
-	}
 }
 
 // wantKeptProfile checks that the profile location under the temporary

@@ -15,9 +15,12 @@ Each change that users can see adds its line under `Unreleased`, below one of th
 
 - An account name, in the configuration file and on the command line, now starts with a letter or a digit. Rename a section such as `[account.-x]` or `[account._x]` that worked with `v0.1.0-rc.1`; the program refuses the file and names the section until you do. `--account` no longer shows a hint for the new form and is an unknown flag like any other.
 
+### Removed
+
+- A backup no longer warns about export keys and item types that it does not know (`export_key_unknown`, `export_key_unknown_omitted`, `export_item_type_unknown`). The exports are stored as before, and the checks that decide the verdict are unchanged.
+
 ### Fixed
 
-- With `bw` 2026.11.2 a backup no longer shows the warning `export_key_unknown` for `items[].login.httpAuthenticationEnabled`.
 - Passkeys with a P-384 key, which Bitwarden apps of version 2026.11.2 can create when Bitwarden has turned this on and a site allows it, are checked like P-256 passkeys and no longer make a backup `unverified`.
 
 ## [0.1.0-rc.1] - 2026-12-11

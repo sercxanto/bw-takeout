@@ -278,8 +278,8 @@
 //     and no attachments. Deleted items are left out.
 //
 // [ParseOrganizationPlaintextExport] and [ParseOrganizationEncryptedExport]
-// apply the rules of the personal parsers, which read folders and
-// collections only to compare their keys with the known sets. A rejection is a [DocumentError] with the document
+// apply the rules of the personal parsers and do not read folders and
+// collections. A rejection is a [DocumentError] with the document
 // organization_plaintext_export or organization_encrypted_export and the
 // organization ID. An absent export is a zero-length input and is rejected
 // as invalid JSON.
@@ -287,32 +287,12 @@
 // Not observed: blob items and passkeys in an organization export, and
 // decryption error lines on one.
 //
-// # Unknown keys and item types
+// # Unknown item types
 //
-// The parsers of the four exports compare every key they meet with the keys
-// this project knows at that place (design D4 of the change
-// bw-version-2026-11). The known sets are the union of the keys the export
-// models write in 2026.10.1, 2026.11.1 and 2026.11.2: one set per document
-// form, one for an element of folders and of collections, one for an item
-// in both forms (with key and data), one per type-specific object, and one
-// for an element of login.uris, login.fido2Credentials, fields and
-// passwordHistory. [PlaintextExport.UnknownKeys] and
-// [EncryptedExport.UnknownKeys] list each unknown path once, sorted, with
-// the number of items, folders or collections that carry it. A path at
-// document level has the count 1. The value of an unknown key is never
-// walked, and neither is a known key whose value has an unexpected type,
-// because the other rules judge that value already.
-//
-// A key enters a path only when it is an identifier: an ASCII letter
-// followed by at most 63 ASCII letters or digits. Any other unknown key is
-// written as [OtherKey] at its place (design D5). Every key of the export
-// models has the identifier form, so an identifier-shaped path names a key
-// of the schema of bw, not vault content.
-//
-// [PlaintextExport.UnknownItemTypes] counts the items whose integer type is
-// not one of the eight known types. The encrypted export keeps its rule: an
-// item of an unknown type has [FormatUnknown]. The item lists are not
-// compared with any key set (design D7).
+// An item of the encrypted export whose type is not one of the eight known
+// types has [FormatUnknown], so the verification reports its format as not
+// recognized. The parsers do not compare the keys of a document with a
+// known set: the exports are archived as bw wrote them.
 //
 // # Revision dates
 //
