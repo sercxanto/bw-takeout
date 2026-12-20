@@ -322,7 +322,7 @@ The suite needs the tools of `mise.toml` and the npm `bw` of `mise run setup`, a
 
 ## Cloud and Windows Exercise
 
-The exercise answers two criteria for `v0.1.0` in [releases](releases.md#criteria-for-v010): a backup run against Bitwarden Cloud with a release candidate, and a test with the real `bw` on Windows. It is manual because the account is the maintainer's private one and stays out of CI, and because the master password and the two-step code are typed at the prompts of `bw`. The development tool `internal/tools/cloudcheck` does everything else ([design](../superpowers/specs/2026-12-14-cloudcheck-design.md)).
+The exercise runs a backup against Bitwarden Cloud with the real `bw`, on Windows or on Linux. The maintainer runs it when a change or a new `bw` calls for it, not before every release; it answered two criteria for `v0.1.0` in [releases](releases.md#criteria-for-v010), a backup run against Bitwarden Cloud with a release candidate and a test with the real `bw` on Windows. It is manual because the account is the maintainer's private one and stays out of CI, and because the master password and the two-step code are typed at the prompts of `bw`. The development tool `internal/tools/cloudcheck` does everything else ([design](../superpowers/specs/2026-12-14-cloudcheck-design.md)).
 
 It runs `bw-takeout backup-standalone` twice against the server with a throwaway age key, then `bw-takeout verify` on both generations, and prints a record with a table of checks on standard output. The reports of the runs appear on standard error. The record holds no account address, account ID, path or item ID, and `cloudcheck` stores and types no credential. The generations, which hold the whole vault, are removed at the end unless `-keep` is given.
 

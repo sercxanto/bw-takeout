@@ -49,10 +49,20 @@ func TestParseRunVerified(t *testing.T) {
 	}
 }
 
-func TestParseRunNewProfileState(t *testing.T) {
-	text := "Profile:     /p/x (new, the server will list a new device)\n"
-	if got := parseRun(text).ProfileState; got != "new, the server will list a new device" {
-		t.Fatalf("ProfileState = %q", got)
+func TestParseRunProfileLines(t *testing.T) {
+	for _, c := range []struct {
+		name, text, state, end string
+	}{
+		{"new state", "Profile:     /p/x (new, the server will list a new device)\n", "new, the server will list a new device", ""},
+		{"path with parentheses", "Profile:     /tmp/a (b)/p (reused)\n", "reused", ""},
+		{"kept profile end", "Profile:     /p/x (reused)\nProfile:     kept\n", "reused", "kept"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got := parseRun(c.text)
+			if got.ProfileState != c.state || got.ProfileEnd != c.end {
+				t.Fatalf("state %q end %q, want %q and %q", got.ProfileState, got.ProfileEnd, c.state, c.end)
+			}
+		})
 	}
 }
 
@@ -100,21 +110,6 @@ func TestParseRunInterrupted(t *testing.T) {
 	}
 	if got.LoginAttempts != 2 {
 		t.Fatalf("LoginAttempts = %d", got.LoginAttempts)
-	}
-}
-
-func TestParseRunPathWithParentheses(t *testing.T) {
-	text := "Profile:     /tmp/a (b)/p (reused)\n"
-	if got := parseRun(text).ProfileState; got != "reused" {
-		t.Fatalf("ProfileState = %q", got)
-	}
-}
-
-func TestParseRunKeptProfileEnd(t *testing.T) {
-	text := "Profile:     /p/x (reused)\nProfile:     kept\n"
-	got := parseRun(text)
-	if got.ProfileState != "reused" || got.ProfileEnd != "kept" {
-		t.Fatalf("state %q end %q", got.ProfileState, got.ProfileEnd)
 	}
 }
 

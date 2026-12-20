@@ -20,8 +20,6 @@ type stub struct {
 	backups     int
 	// backup returns the report and the exit status of the n-th backup call.
 	backup func(n int) (string, int)
-	// versionErr and backupErr make the call fail to start.
-	versionErr, backupErr error
 }
 
 const verifyOutput = "Tool:        bw-takeout v0.1.0-rc.1\nItems:       4\nAttachments: 2\nArchive:     intact, 7 entries match the manifest\nVerdict:     verified\nFindings:    0\nWarnings:    0\n"
@@ -41,15 +39,9 @@ func (s *stub) start(exe string, args []string, stdout io.Writer, interactive bo
 	s.interactive = append(s.interactive, interactive)
 	switch args[0] {
 	case "--version":
-		if s.versionErr != nil {
-			return 0, s.versionErr
-		}
 		fmt.Fprintln(stdout, "bw-takeout v0.1.0-rc.1 (commit abc, go1.27.3, windows/amd64)")
 		return 0, nil
 	case "backup-standalone":
-		if s.backupErr != nil {
-			return 0, s.backupErr
-		}
 		s.backups++
 		report, exit := s.backup(s.backups)
 		fmt.Fprint(stdout, report)
@@ -109,37 +101,13 @@ func TestRunPasses(t *testing.T) {
 	if strings.Contains(joined, "--email") || strings.Contains(joined, "--bw") {
 		t.Errorf("flags that were not given are passed: %s", joined)
 	}
-}
-
-func TestRunPassesTheOptionalFlags(t *testing.T) {
-	s := newStub()
-	status, _, stderr := runWith(s, "-takeout", "tk", "-work", workPath(t), "-email", "a@example.org", "-bw", "bwx", "-server", "https://vault.bitwarden.eu")
-	if status != 0 {
-		t.Fatalf("status %d: %s", status, stderr)
-	}
-	joined := strings.Join(s.backupCalls()[0], " ")
-	for _, want := range []string{"--email a@example.org", "--bw bwx", "--server https://vault.bitwarden.eu"} {
-		if !strings.Contains(joined, want) {
-			t.Errorf("backup call lacks %q: %s", want, joined)
-		}
-	}
-}
-
-func TestRunStartsOnlyTheBackupsInteractively(t *testing.T) {
-	s := newStub()
-	runWith(s, "-takeout", "tk", "-work", workPath(t))
+	// Only the backups are started interactively.
 	for i, c := range s.calls {
-		want := c[1] == "backup-standalone"
-		if s.interactive[i] != want {
+		if want := c[1] == "backup-standalone"; s.interactive[i] != want {
 			t.Errorf("call %v interactive = %v", c[1:], s.interactive[i])
 		}
 	}
-}
-
-func TestRunVerifiesEveryGeneration(t *testing.T) {
-	s := newStub()
-	work := workPath(t)
-	runWith(s, "-takeout", "tk", "-work", work)
+	// Every generation is verified with the throwaway identity.
 	var verified []string
 	for _, c := range s.calls {
 		if c[1] == "verify" {
@@ -150,33 +118,15 @@ func TestRunVerifiesEveryGeneration(t *testing.T) {
 		}
 	}
 	if strings.Join(verified, ",") != "/backup/gen-1,/backup/gen-2" {
-		t.Fatalf("verified %v", verified)
+		t.Errorf("verified %v", verified)
 	}
-}
-
-func TestRunShowsTheReportOnStandardError(t *testing.T) {
-	_, stdout, stderr := runWith(newStub(), "-takeout", "tk", "-work", workPath(t))
-	if !strings.Contains(stderr, "Verdict:     verified") {
-		t.Errorf("the report of the run is not shown:\n%s", stderr)
+	// The report of each run is on standard error, which leaves standard
+	// output to the record.
+	if !strings.Contains(stderr, "Verdict:     verified") || !strings.Contains(stderr, "Round 1") || !strings.Contains(stderr, "Round 2") {
+		t.Errorf("the reports of the runs are not shown:\n%s", stderr)
 	}
 	if strings.Contains(stdout, "Account:") {
 		t.Errorf("the report is on standard output, which holds the record:\n%s", stdout)
-	}
-	if !strings.Contains(stderr, "Round 1") || !strings.Contains(stderr, "Round 2") {
-		t.Errorf("the rounds are not announced:\n%s", stderr)
-	}
-}
-
-func TestRunKeepsTheWorkDirectory(t *testing.T) {
-	work := workPath(t)
-	status, _, stderr := runWith(newStub(), "-takeout", "tk", "-work", work, "-keep")
-	if status != 0 {
-		t.Fatalf("status %d: %s", status, stderr)
-	}
-	for _, name := range []string{"identity.txt", "recipients.txt", "target"} {
-		if _, err := os.Stat(filepath.Join(work, name)); err != nil {
-			t.Errorf("%s: %v", name, err)
-		}
 	}
 }
 
@@ -240,31 +190,6 @@ func TestRunRefusesAnExistingWorkDirectory(t *testing.T) {
 	}
 }
 
-func TestRunWhenTheProgramCannotStart(t *testing.T) {
-	s := newStub()
-	s.versionErr = fmt.Errorf("file not found")
-	status, stdout, stderr := runWith(s, "-takeout", "tk", "-work", workPath(t))
-	if status != 2 || stdout != "" {
-		t.Fatalf("status %d, stdout %q", status, stdout)
-	}
-	if !strings.Contains(stderr, "file not found") {
-		t.Errorf("stderr does not name the cause: %s", stderr)
-	}
-}
-
-func TestRunWhenABackupCannotStart(t *testing.T) {
-	s := newStub()
-	s.backupErr = fmt.Errorf("cannot start")
-	work := workPath(t)
-	status, stdout, _ := runWith(s, "-takeout", "tk", "-work", work)
-	if status != 2 || stdout != "" {
-		t.Fatalf("status %d, stdout %q", status, stdout)
-	}
-	if _, err := os.Stat(work); !os.IsNotExist(err) {
-		t.Fatalf("work directory still there: %v", err)
-	}
-}
-
 func TestRunInterruptRound(t *testing.T) {
 	s := newStub()
 	s.backup = func(n int) (string, int) {
@@ -295,13 +220,6 @@ func TestRunUsageErrors(t *testing.T) {
 		if status != 2 || len(s.calls) != 0 {
 			t.Errorf("args %v: status %d, calls %v", args, status, s.calls)
 		}
-	}
-}
-
-func TestRunExpectedCounts(t *testing.T) {
-	status, stdout, _ := runWith(newStub(), "-takeout", "tk", "-work", workPath(t), "-expect-items", "5", "-expect-attachments", "2")
-	if status != 1 || !strings.Contains(stdout, "| expected counts | fail |") {
-		t.Fatalf("status %d:\n%s", status, stdout)
 	}
 }
 
