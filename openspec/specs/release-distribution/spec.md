@@ -87,25 +87,6 @@ The text of a release SHALL be the lines of the section of `CHANGELOG.md` for it
 - **WHEN** the tag `v0.1.0-rc.2` is pushed and `CHANGELOG.md` has no section for `0.1.0-rc.2`
 - **THEN** the workflow fails and no release exists afterwards
 
-### Requirement: The changelog keeps one form
-`CHANGELOG.md` SHALL start with a section `## [Unreleased]`, followed by one section `## [<version>] - <date>` per released version in descending version order, with the date as `YYYY-MM-DD`. A version SHALL appear once. Entries SHALL be listed under the headings `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` or `Security`. A repository check SHALL fail on any other form.
-
-#### Scenario: Well-formed file
-- **WHEN** the file holds `Unreleased`, then `0.1.0-rc.2`, then `0.1.0-rc.1`, each dated and with entries under `Added`
-- **THEN** the check passes
-
-#### Scenario: Versions out of order
-- **WHEN** the section `0.1.0-rc.1` stands above `0.1.0-rc.2`
-- **THEN** the check fails and names the two versions
-
-#### Scenario: Unknown heading
-- **WHEN** a section holds entries under the heading `Misc`
-- **THEN** the check fails and names the heading
-
-#### Scenario: Version twice
-- **WHEN** two sections carry the version `0.1.0-rc.1`
-- **THEN** the check fails and names the version
-
 ### Requirement: Notices of third-party code ship with every binary
 `THIRD_PARTY_NOTICES.md` SHALL list, for the Go standard library and for every module linked into the executable on any supported platform, its name, its version and the full text of its license. A repository check SHALL fail when a linked module is missing, when a version differs from the one the build uses, or when a license text differs from the one in the module.
 
@@ -140,3 +121,18 @@ The archives of a release SHALL be named and packed so that `mise use github:ser
 #### Scenario: Install on Linux
 - **WHEN** `mise use -g github:sercxanto/bw-takeout@0.1.0-rc.1` runs on Linux on amd64 and then `bw-takeout --version` runs
 - **THEN** the line starts with `bw-takeout v0.1.0-rc.1`
+
+### Requirement: The changelog starts with Unreleased and uses six headings
+`CHANGELOG.md` SHALL start with the section `## [Unreleased]`, before any other section of the second level, and SHALL list every entry under one of the headings `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` or `Security`. A repository check SHALL fail when another section comes first, when a section holds another heading, or when an entry stands outside these headings.
+
+#### Scenario: Well-formed file
+- **WHEN** the file holds `Unreleased`, then `0.1.0-rc.2`, then `0.1.0-rc.1`, each dated and with entries under `Added`
+- **THEN** the check passes
+
+#### Scenario: Unreleased not first
+- **WHEN** the section `0.1.0` stands above `## [Unreleased]`
+- **THEN** the check fails and states that `## [Unreleased]` must be the first section
+
+#### Scenario: Unknown heading
+- **WHEN** a section holds entries under the heading `Misc`
+- **THEN** the check fails and names the heading

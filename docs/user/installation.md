@@ -25,7 +25,7 @@ mise use -g github:sercxanto/bw-takeout@0.1.0-rc.1
 bw-takeout --version
 ```
 
-The version line starts with `bw-takeout v0.1.0-rc.1`. mise gets the release data, with the checksum GitHub lists for each archive, and the build provenance through `mise-versions.jdx.dev`, a service of the mise project, and checks the archive against both; the verbose output of `mise use -v` shows these steps. It does not say which repository, workflow and tag the provenance must name, so it shows less about the origin than the check of a downloaded archive below. If you need to know where the program comes from, install from a downloaded archive and run `gh attestation verify`, see [security](security.md#checking-a-download). This was seen on Linux amd64 ([install of 11 December 2026](../research/release-candidate-2026-12-11.md#install-from-the-release-11-december-2026)).
+The version line starts with `bw-takeout v0.1.0-rc.1`. mise gets the release data, with the checksum GitHub lists for each archive, and the build provenance through `mise-versions.jdx.dev`, a service of the mise project, and checks the archive against both; the verbose output of `mise use -v` shows these steps. It does not say which repository, workflow and tag the provenance must name, so it shows less about the origin than the check of a downloaded archive below. If you need to know where the program comes from, install from a downloaded archive and run `gh attestation verify`, see [security](security.md#checking-a-download). This was seen on Linux amd64 ([install from the release](../research/release-candidate-2026-12-11.md#install-from-the-release-11-december-2026)).
 
 ## From a Downloaded Archive
 
@@ -69,7 +69,7 @@ The macOS executable is not signed with an Apple developer certificate and not n
 xattr -d com.apple.quarantine bw-takeout
 ```
 
-If you copied it already, run the command on the copy. A file written by mise, `curl`, `gh release download` or `go install` carries no such mark. On the first macOS install from the release, the archive downloaded with a browser and unpacked with `tar` was stopped this way and ran after `xattr -d`, and the install with mise ran without a stop ([macOS check](../research/release-candidate-2026-12-11.md#macos-check-of-v010-rc1-13-december-2026)).
+If you copied it already, run the command on the copy. A file written by mise, `curl`, `gh release download` or `go install` carries no such mark. On macOS, the archive downloaded with a browser and unpacked with `tar` was stopped this way and ran after `xattr -d`, and the install with mise ran without a stop ([macOS check](../research/release-candidate-2026-12-11.md#macos-check-of-v010-rc1-13-december-2026)).
 
 ## With Go
 
@@ -80,7 +80,7 @@ go install github.com/sercxanto/bw-takeout/cmd/bw-takeout@v0.1.0-rc.1
 bw-takeout --version
 ```
 
-The program lands in `$(go env GOPATH)/bin`, or in `GOBIN` when it is set. Its version line names `v0.1.0-rc.1` and `commit unknown`, because a build from the module cache records no commit. This is also the way on Windows until a Windows archive exists. The exercise of 19 December 2026 ran a build made this way (cross-built from the tag) with the real `bw` against Bitwarden Cloud, see the [limitations](limitations.md#interrupting-a-backup) for what Ctrl-C does there ([exercise](../research/cloud-windows-exercise-2026-12-19.md)).
+The program lands in `$(go env GOPATH)/bin`, or in `GOBIN` when it is set. Its version line names `v0.1.0-rc.1` and `commit unknown`, because a build from the module cache records no commit. This is also the way on Windows until a Windows archive exists. The Cloud and Windows exercise ran a build made this way (cross-built from the tag) with the real `bw` against Bitwarden Cloud, see the [limitations](limitations.md#interrupting-a-backup) for what Ctrl-C does there ([Cloud and Windows exercise](../research/cloud-windows-exercise-2026-12-19.md)).
 
 ## Checking the Version
 

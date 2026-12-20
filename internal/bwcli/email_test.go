@@ -7,9 +7,8 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/bwcli"
 )
 
-// Requirement "The email flag names the login address" of the change
-// named-accounts: the one check for the flag and the configuration file
-// (design D6).
+// Requirement "The email flag is checked before the first bw process": the
+// one check for the flag and the configuration file.
 func TestValidEmailAddress(t *testing.T) {
 	// 244 + len("@example.org") = 256 bytes.
 	longest := strings.Repeat("a", 244) + "@example.org"

@@ -195,7 +195,7 @@ func TestStatusIsNotReadFromTheExitCode(t *testing.T) {
 	wantClass(t, err, ClassExit)
 }
 
-// Requirement: Server address is checked before use.
+// Requirement: Only a checked server address reaches bw.
 
 func TestAddressWithoutHTTPS(t *testing.T) {
 	f := newFixture(t, scenario("*", bwclitest.Behavior{}))
