@@ -10,7 +10,8 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/run"
 )
 
-// The tests of this file belong to the spec backup-config.
+// The tests of this file belong to the specs backup-config and
+// backup-run.
 
 const accountEmail = "alice@example.org"
 

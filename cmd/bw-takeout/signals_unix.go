@@ -8,8 +8,8 @@ import (
 	"syscall"
 )
 
-// interruptSignals count as interrupts of a backup: the
-// keyboard interrupt and quit, terminate and hangup.
+// interruptSignals count as interrupts of a backup: the keyboard interrupt
+// and quit, terminate and hangup.
 var interruptSignals = []os.Signal{os.Interrupt, syscall.SIGQUIT, syscall.SIGTERM, syscall.SIGHUP}
 
 // keepRunningOnBrokenPipe keeps a closed standard output from ending the
