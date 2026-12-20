@@ -164,7 +164,7 @@ func TestVerifyNamesTheTool(t *testing.T) {
 }
 
 // Scenarios "Archive written to a hybrid recipient" and "Line that is no
-// identity" of offline-verification (change hybrid-age-recipients).
+// identity" of offline-verification.
 func TestHybridIdentityFile(t *testing.T) {
 	f, v := fixtureFor(t, verify.Verified)
 	id := archivetest.NewHybridKey(t)
@@ -200,10 +200,9 @@ func TestHybridIdentityFile(t *testing.T) {
 	})
 }
 
-// Scenario "Additional key in the embedded result" of backup-archive
-// (change freeze-format-version-1): a later version may add a key to the
-// verification result, and the offline check still reports the stored
-// verdict.
+// Scenario "Additional key in the embedded result" of backup-archive: a
+// later version may add a key to the verification result, and the offline
+// check still reports the stored verdict.
 func TestAdditionalKeyInTheEmbeddedResult(t *testing.T) {
 	f, v := fixtureFor(t, verify.Unverified)
 	if v[0] != '{' {
@@ -271,10 +270,10 @@ func TestStoredWarningThatIsNoLongerWritten(t *testing.T) {
 }
 
 // Scenarios "Reference generation of format version 1" and "Generation of
-// a release candidate" of offline-verification (change
-// freeze-format-version-1): the reference generation that v0.1.0-rc.1 wrote,
-// encrypted at test time to a new key, verifies with the output and exit
-// status of its stored verdict and the note about a pre-release.
+// a release candidate" of offline-verification: the reference generation
+// that v0.1.0-rc.1 wrote, encrypted at test time to a new key, verifies with
+// the output and exit status of its stored verdict and the note about a
+// pre-release.
 func TestReferenceGenerationVerifies(t *testing.T) {
 	plain, err := os.ReadFile(filepath.Join("..", "archive", "testdata", "format-v1", "generation.tar"))
 	if err != nil {

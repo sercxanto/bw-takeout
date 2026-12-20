@@ -15,9 +15,9 @@ import (
 
 // TestRecoveryWithStandardTools decrypts an archive with the age command and
 // unpacks it with the tar command, then compares every file with the
-// captured bytes (design D12), the documents of a chosen organization
-// included (design D7 of organization-export). It writes synthetic plaintext to a test
-// directory, the only test that does so on purpose.
+// captured bytes, the documents of a chosen organization included. It
+// writes synthetic plaintext to a test directory, the only test that does so
+// on purpose.
 func TestRecoveryWithStandardTools(t *testing.T) {
 	f := capturetest.IntactOrganization(t)
 	id, data := organizationArchive(t, f)
@@ -26,8 +26,7 @@ func TestRecoveryWithStandardTools(t *testing.T) {
 
 // TestRecoveryWithStandardToolsHybrid is the same for an archive written to
 // a hybrid post-quantum recipient, opened with the identity that
-// age-keygen -pq writes (design D6 of hybrid-age-recipients). It needs the
-// age command 1.3.0 or later.
+// age-keygen -pq writes. It needs the age command 1.3.0 or later.
 func TestRecoveryWithStandardToolsHybrid(t *testing.T) {
 	f := capturetest.IntactOrganization(t)
 	id := archivetest.NewHybridKey(t)

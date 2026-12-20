@@ -17,8 +17,9 @@ type Leftover struct {
 
 // ListPartial returns the partial generations in the target, sorted by
 // name, with their age at now. It only reads the directory listing and
-// changes nothing (design D9). A partial generation may belong to a run
-// that is still in progress, so the caller must not remove it.
+// changes nothing. A partial generation may belong to a run that is still
+// in progress, and without a lock there is no safe way to tell a dead run
+// from a running one, so the caller must not remove it.
 func ListPartial(target string, now time.Time) ([]Leftover, error) {
 	entries, err := os.ReadDir(target)
 	if err != nil {

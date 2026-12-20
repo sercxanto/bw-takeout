@@ -18,9 +18,9 @@ import (
 )
 
 // Tests of the reference generation of format version 1, which the code of
-// v0.1.0-rc.1 wrote (change freeze-format-version-1, design D4). See
-// testdata/format-v1/README.md. The expected values are literal and come
-// from the manifest of the file; they are never derived from the code.
+// v0.1.0-rc.1 wrote. See testdata/format-v1/README.md. The expected values
+// are literal and come from the manifest of the file; they are never derived
+// from the code.
 
 const referencePath = "testdata/format-v1/generation.tar"
 

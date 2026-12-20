@@ -15,8 +15,7 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/capture/capturetest"
 )
 
-// Tests of the organization documents (design D7 of the change
-// organization-export).
+// Tests of the organization documents.
 
 // twoOrganizations returns the intact organization fixture with a second
 // organization whose exports are a copy of the first.

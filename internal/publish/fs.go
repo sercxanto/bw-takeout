@@ -17,7 +17,7 @@ type file interface {
 }
 
 // fileSystem holds every file system operation publishing uses, so that
-// tests can inject a failure at each step of design D8.
+// tests can inject a failure at each step of publishing.
 type fileSystem interface {
 	Stat(name string) (fs.FileInfo, error)
 	Mkdir(name string, perm fs.FileMode) error

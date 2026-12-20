@@ -2,9 +2,7 @@
 // item IDs, attachment IDs and organization IDs. The archive uses them for
 // entry names and the bw client for arguments, so an ID that passes here can
 // be neither a path nor an option. The package imports only the standard
-// library. See the design of the change archive-generation, decision D3, of
-// the change bw-process-adapter, decision D5, and of the change
-// organization-export, decision D1.
+// library.
 package vaultid
 
 import (
@@ -20,11 +18,10 @@ var (
 )
 
 // AppendOrganizationID appends value, lowercased as bw prints IDs, to the
-// chosen organizations (design D1 of the change organization-export). A
-// value given twice, also in another case, is refused, because it is
-// almost always a typo for another organization. The flag --organization
-// and the list of the configuration file share this rule. After an error
-// ids is returned unchanged.
+// chosen organizations. A value given twice, also in another case, is
+// refused, because it is almost always a typo for another organization. The
+// flag --organization and the list of the configuration file share this
+// rule. After an error ids is returned unchanged.
 func AppendOrganizationID(ids []string, value string) ([]string, error) {
 	if !ValidOrganizationID(value) {
 		return ids, ErrOrganizationForm

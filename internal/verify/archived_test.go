@@ -293,7 +293,7 @@ func TestArchiveFilterWarningLeavesTheVerdict(t *testing.T) {
 // archived list as a personal item with its attachments. The attachment
 // checks read every entry, as capture.ScopedAttachments does, so the
 // personal attachments count as listed and an attachment of the
-// organization entry stays out of scope (design D6 of capture-collection).
+// organization entry stays out of scope.
 func TestItemListedAsOrganizationAndPersonalItem(t *testing.T) {
 	f := ct.Intact(t)
 	personal := listEntry(t, f.ItemList, ct.ItemPasskeyLogin)
@@ -329,7 +329,8 @@ func TestItemListedAsOrganizationAndPersonalItem(t *testing.T) {
 
 // The lists are checked as documents also for an item of an organization
 // that is not chosen (requirement "Item lists are checked as documents in
-// every scope", review of 21 November 2026).
+// every scope"), because both lists come from one snapshot and a
+// disagreement between them is evidence about the lists themselves.
 func TestUnchosenOrganizationItemThatDiffersBetweenTheLists(t *testing.T) {
 	f := variant(t, ct.OrganizationItems)
 	item := listEntry(t, f.ItemList, ct.ItemOrgFirstA)

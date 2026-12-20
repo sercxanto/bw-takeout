@@ -292,9 +292,8 @@ func TestMarshalRefusesInvalidOrganizations(t *testing.T) {
 	}
 }
 
-// Scenario "Format name" of backup-archive (change freeze-format-version-1):
-// a manifest of another format is refused, and the message names the key,
-// not the value the manifest holds.
+// Scenario "Format name" of backup-archive: a manifest of another format is
+// refused, and the message names the key, not the value the manifest holds.
 func TestParseRefusesAnotherFormatName(t *testing.T) {
 	const other = "another-generation-format"
 	_, err := Parse(replace(t, func(d map[string]any) { d["format"] = other }))

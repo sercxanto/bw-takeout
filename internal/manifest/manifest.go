@@ -1,7 +1,6 @@
 // Package manifest holds the manifest of one backup generation: what the
 // archive holds, where the capture came from, and the verification result
-// the generation was published with. See the design of the change
-// archive-generation, decisions D4 and D5.
+// the generation was published with.
 //
 // The manifest holds IDs, sizes, hashes, attachment file names and the names
 // of the chosen organizations. File names and organization names are vault
@@ -44,7 +43,7 @@ type Manifest struct {
 	Counts  Counts
 	// Organizations lists the chosen organizations in the order they were
 	// chosen. It is empty without one, and the key is required in format
-	// version 1 (design D7 of organization-export).
+	// version 1.
 	Organizations []Organization
 	// Verification is the serialized verification result, kept byte for
 	// byte. It must be a JSON object without surrounding white space.
@@ -221,7 +220,8 @@ func Parse(data []byte) (*Manifest, error) {
 	}
 	// A manifest of the layout before organizations has no such key. It is
 	// refused rather than read as empty, because format version 1 was
-	// redefined before any release (design D7 of organization-export).
+	// redefined before any release, so no compatibility rule for the earlier
+	// layout is needed.
 	if w.Organizations == nil {
 		return nil, invalid("organizations is missing")
 	}

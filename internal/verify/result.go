@@ -5,7 +5,8 @@ import (
 	"sort"
 )
 
-// Verdict is the outcome of a verification (design D2).
+// Verdict is the outcome of a verification. Failed outranks unverified,
+// which outranks verified.
 type Verdict string
 
 // The verdicts, from strongest to weakest.
@@ -66,12 +67,11 @@ const (
 	// DocumentDecryptionErrors: the CLI wrote decryption error lines with
 	// the document. The lines name no item, so the check that every item
 	// decrypted did not pass. Unverified, with the document and the number
-	// of lines (design D9 of capture-collection).
+	// of lines.
 	DocumentDecryptionErrors Reason = "document_decryption_errors"
 )
 
-// Reason codes for the chosen organizations (design D5 of the change
-// organization-export).
+// Reason codes for the chosen organizations.
 const (
 	// OrganizationItemMismatch: an item of an organization export does not
 	// carry the ID of that organization, or the item lists show it with
@@ -111,8 +111,7 @@ const (
 	AttachmentDownloadOutOfScope Reason = "attachment_download_out_of_scope"
 	// AttachmentDecryptionErrors: the CLI wrote decryption error lines
 	// with a successful download. A warning with the number of lines,
-	// because size and SHA-256 cover the content (design D9 of
-	// capture-collection).
+	// because size and SHA-256 cover the content.
 	AttachmentDecryptionErrors Reason = "attachment_decryption_errors"
 )
 
@@ -142,7 +141,7 @@ const (
 	// read from the server of its own, separate from the local snapshot and
 	// from the other export. A change between the reads shows up only for
 	// items whose revision date changed. Part of every result with a
-	// chosen organization (design D5 of organization-export).
+	// chosen organization.
 	LimitOrganizationExportsSeparateReads Limit = "organization_exports_separate_server_reads"
 )
 
@@ -178,7 +177,8 @@ type Scope struct {
 }
 
 // Result is the outcome of one verification. It holds IDs, positions,
-// counts and reason codes, never content (design D10).
+// counts and reason codes, never content such as names, values or the error
+// text of the CLI.
 type Result struct {
 	Verdict        Verdict   `json:"verdict"`
 	Scope          Scope     `json:"scope"`

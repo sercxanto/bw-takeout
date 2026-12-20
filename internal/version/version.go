@@ -1,7 +1,8 @@
 // Package version names the version of the running program from the build
 // information that Go records in the binary, and decides whether a version
-// is a release version (design D1 of the change first-release-candidate).
-// It uses the standard library only, so that every command may import it.
+// is a release version, so that every build that is not an exact release tag
+// counts as test software. It uses the standard library only, so that every
+// command may import it.
 package version
 
 import (

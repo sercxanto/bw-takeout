@@ -9,10 +9,9 @@ import (
 )
 
 // forbidden reports whether the offline command must not depend on the
-// package (design D9 of interactive-backup-run): no network, no process
-// start, and none of the packages that start bw, collect, judge a capture
-// or run a backup. verify is excluded because its key parsing pulls in the
-// network package.
+// package: no network, no process start, and none of the packages that start
+// bw, collect, judge a capture or run a backup. verify is excluded because
+// its key parsing pulls in the network package.
 func forbidden(pkg string) bool {
 	switch pkg {
 	case "net", "os/exec",

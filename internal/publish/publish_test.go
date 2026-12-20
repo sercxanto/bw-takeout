@@ -472,7 +472,7 @@ func causedBy(err, injected error) bool {
 	return errors.Is(err, injected) || (err != nil && strings.Contains(err.Error(), injected.Error()))
 }
 
-// The steps of design D8 in the order a run calls them. Stat is called for
+// The steps of publishing in the order a run calls them. Stat is called for
 // the target, twice for the final names after the partial directory was
 // created, and once before the rename.
 var steps = []fault{
@@ -798,9 +798,9 @@ func TestVerdictsMatchPackageVerify(t *testing.T) {
 }
 
 // Scenarios "Name of a verified generation", "Name of an unverified
-// generation" and "Name while writing" of generation-publishing (change
-// freeze-format-version-1). The names are literal: a change of one of them
-// needs a new format version (ADR 0005).
+// generation" and "Name while writing" of generation-publishing. The names
+// are literal: a change of one of them needs a new format version
+// (ADR 0005).
 func TestNamesOfFormatVersion1(t *testing.T) {
 	const frozen = "a change of this part needs a new format version (ADR 0005)"
 	id := archivetest.NewKey(t)
