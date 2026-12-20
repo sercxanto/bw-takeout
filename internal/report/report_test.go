@@ -44,7 +44,6 @@ func exampleOutcome() *run.Outcome {
 			Profile:    run.ProfileSetup{Path: keptPath, State: profile.StateReused},
 		},
 		Leftovers: run.Leftovers{
-			Profiles: []profile.Leftover{{Name: "profile-x", Path: "/home/u/.cache/bw-takeout/profiles/profile-x", Age: 76 * time.Hour}},
 			Partials: []publish.Leftover{{Name: "bw-takeout-20261118T090300Z-00000001.partial", Age: 72 * time.Minute}},
 			Target:   "/mnt/backup",
 		},
@@ -101,7 +100,6 @@ Target:      /mnt/backup
 Recipients:  2
 Crash dumps: core limit 0, process not dumpable
 Profile:     ` + keptPath + ` (reused)
-Leftover profile:  /home/u/.cache/bw-takeout/profiles/profile-x (age 3d4h)
 Leftover partial:  ` + filepath.Join("/mnt/backup", "bw-takeout-20261118T090300Z-00000001.partial") + ` (age 1h12m)
 Sync:        fresh
 Synced from: https://vault.example.org
@@ -158,7 +156,6 @@ Recipients:  2
 Organizations: ` + exampleOrganization + `
 Crash dumps: core limit 0, process not dumpable
 Profile:     ` + keptPath + ` (reused)
-Leftover profile:  /home/u/.cache/bw-takeout/profiles/profile-x (age 3d4h)
 Leftover partial:  ` + filepath.Join("/mnt/backup", "bw-takeout-20261118T090300Z-00000001.partial") + ` (age 1h12m)
 Sync:        fresh
 Synced from: https://vault.example.org

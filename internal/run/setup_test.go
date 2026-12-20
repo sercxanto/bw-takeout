@@ -224,7 +224,6 @@ type env struct {
 	t          *testing.T
 	root       string
 	location   string
-	former     string
 	store      *profile.Store
 	target     string
 	recipients string
@@ -261,7 +260,6 @@ func newEnv(t *testing.T, s bwclitest.Scenario) *env {
 	e := &env{
 		t: t, root: root,
 		location:   filepath.Join(root, "profiles"),
-		former:     filepath.Join(root, "cache", "profiles"),
 		target:     filepath.Join(root, "target"),
 		recipients: filepath.Join(root, "recipients.txt"),
 		id:         archivetest.NewKey(t),
@@ -285,12 +283,10 @@ func newEnv(t *testing.T, s bwclitest.Scenario) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { loginErr.Close() })
-	e.store = &profile.Store{Location: e.location, FormerLocation: e.former, Now: func() time.Time { return fakeSyncStart },
-		RemoveAll: e.removeAll, Created: e.created}
+	e.store = &profile.Store{Location: e.location, RemoveAll: e.removeAll, Created: e.created}
 	e.cfg = run.Config{Server: fakeServer, Target: e.target, RecipientsFile: e.recipients, BW: fakePath}
 	e.deps = run.Deps{
 		OpenProfile: e.openProfile,
-		Leftovers:   e.store.Leftovers,
 		Terminal:    fakeTerminal{},
 		Stdin:       null,
 		Stderr:      loginErr,
@@ -526,7 +522,7 @@ func (e *env) wantProfileKept() {
 // server.
 func (e *env) wantUnlocked() {
 	e.t.Helper()
-	p, err := (&profile.Store{Location: e.location, FormerLocation: e.former}).Open(fakeServer)
+	p, err := (&profile.Store{Location: e.location}).Open(fakeServer)
 	if errors.Is(err, profile.ErrInUse) {
 		e.t.Error("profile still locked")
 		return

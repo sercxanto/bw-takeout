@@ -34,7 +34,7 @@ func twoOrganizations(t *testing.T) *capturetest.Fixture {
 func organizationArchive(t *testing.T, f *capturetest.Fixture) (*age.X25519Identity, []byte) {
 	t.Helper()
 	id := archivetest.NewKey(t)
-	v, _ := archivetest.Verification(t, f, true)
+	v, _ := archivetest.Verification(t, f)
 	return id, archivetest.Build(t, f, v, id.Recipient().String())
 }
 
@@ -215,7 +215,7 @@ func TestNoOrganizationChosen(t *testing.T) {
 func TestOrganizationWithoutAName(t *testing.T) {
 	f := capturetest.IntactOrganization(t)
 	id := archivetest.NewKey(t)
-	v, _ := archivetest.Verification(t, f, false)
+	v, _ := archivetest.Verification(t, f)
 	var b bytes.Buffer
 	aw, err := archive.NewWriter(&b, []string{id.Recipient().String()}, archivetest.Created, archivetest.Documents(t, f))
 	if err != nil {

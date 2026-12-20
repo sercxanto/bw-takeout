@@ -53,7 +53,7 @@ func TestOrganizationVariants(t *testing.T) {
 		{ct.OrgP384Passkey, verify.Verified, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			r := run(t, variant(t, tc.name), false)
+			r := run(t, variant(t, tc.name))
 			wantVerdict(t, r, tc.verdict)
 			want := append([]verify.Reason(nil), tc.reasons...)
 			sort.Slice(want, func(i, j int) bool { return want[i] < want[j] })
@@ -89,7 +89,7 @@ func TestOrganizationVariants(t *testing.T) {
 // Requirement: Organization exports are validated as documents.
 
 func TestPasswordProtectedOrganizationExport(t *testing.T) {
-	r := run(t, variant(t, ct.OrgPasswordProtectedExport), false)
+	r := run(t, variant(t, ct.OrgPasswordProtectedExport))
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.DocumentPasswordProtected)
 	if got.Document != orgSealDoc {
@@ -101,7 +101,7 @@ func TestPasswordProtectedOrganizationExport(t *testing.T) {
 }
 
 func TestOrganizationExportAbsent(t *testing.T) {
-	r := run(t, variant(t, ct.OrgDocumentAbsent), false)
+	r := run(t, variant(t, ct.OrgDocumentAbsent))
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.DocumentInvalidJSON)
 	if got.Document != orgPlainDoc {
@@ -116,7 +116,7 @@ func TestRejectedPersonalAndOrganizationDocuments(t *testing.T) {
 	f := variant(t, ct.OrgDocumentAbsent)
 	in := f.Input(t)
 	in.ItemList = in.ItemList[:len(in.ItemList)/2]
-	r := runInput(t, f, in, false)
+	r := runInput(t, in)
 	wantVerdict(t, r, verify.Failed)
 	wantReasons(t, r, verify.DocumentInvalidJSON, verify.DocumentInvalidJSON)
 	if r.Findings[0].OrganizationID != "" || r.Findings[1].OrganizationID != ct.ChosenOrganization {
@@ -127,7 +127,7 @@ func TestRejectedPersonalAndOrganizationDocuments(t *testing.T) {
 // Requirement: Organization exports are compared like the personal exports.
 
 func TestItemMissingFromThePlaintextOrganizationExport(t *testing.T) {
-	r := run(t, variant(t, ct.OrgItemMissingFromPlaintextExport), false)
+	r := run(t, variant(t, ct.OrgItemMissingFromPlaintextExport))
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.ItemMissingFromPlaintextExport)
 	if got.ItemID != ct.ItemOrgNote || got.Document != orgPlainDoc {
@@ -137,7 +137,7 @@ func TestItemMissingFromThePlaintextOrganizationExport(t *testing.T) {
 }
 
 func TestBlobFormatItemInAnOrganizationExport(t *testing.T) {
-	r := run(t, variant(t, ct.OrgBlobLoginItem), false)
+	r := run(t, variant(t, ct.OrgBlobLoginItem))
 	wantVerdict(t, r, verify.Unverified)
 	got := only(t, r, verify.PasskeyCountUnverifiable)
 	if got.ItemID != ct.ItemOrgLogin {
@@ -147,7 +147,7 @@ func TestBlobFormatItemInAnOrganizationExport(t *testing.T) {
 }
 
 func TestPasskeyWithAnEmptyKeyInAnOrganizationExport(t *testing.T) {
-	r := run(t, variant(t, ct.OrgEmptyPasskeyKey), false)
+	r := run(t, variant(t, ct.OrgEmptyPasskeyKey))
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.PasskeyFieldMissing)
 	if got.ItemID != ct.ItemOrgLogin || got.Field != "keyValue" || intValue(t, got.Passkey) != 0 {
@@ -157,12 +157,10 @@ func TestPasskeyWithAnEmptyKeyInAnOrganizationExport(t *testing.T) {
 }
 
 func TestIntactOrganization(t *testing.T) {
-	for _, withReference := range []bool{false, true} {
-		r := run(t, ct.IntactOrganization(t), withReference)
-		wantVerdict(t, r, verify.Verified)
-		if len(r.Findings) != 0 || len(r.Warnings) != 0 {
-			t.Errorf("reference %v: %s", withReference, dump(t, r))
-		}
+	r := run(t, ct.IntactOrganization(t))
+	wantVerdict(t, r, verify.Verified)
+	if len(r.Findings) != 0 || len(r.Warnings) != 0 {
+		t.Error(dump(t, r))
 	}
 }
 
@@ -172,7 +170,7 @@ func TestDuplicateIDInAnOrganizationExport(t *testing.T) {
 	f := ct.IntactOrganization(t)
 	o := f.Organization(t, ct.ChosenOrganization)
 	o.EncryptedExport["items"] = append(o.EncryptedItems(), o.EncryptedItems()[1])
-	r := run(t, f, false)
+	r := run(t, f)
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.DuplicateItemID)
 	if got.Document != orgSealDoc || got.ItemID != ct.ItemOrgNote {
@@ -184,7 +182,7 @@ func TestDuplicateIDInAnOrganizationExport(t *testing.T) {
 // Requirement: Organization items belong to their organization.
 
 func TestItemOfAnotherOrganizationInTheExport(t *testing.T) {
-	r := run(t, variant(t, ct.OrgExportHoldsOtherOrganization), false)
+	r := run(t, variant(t, ct.OrgExportHoldsOtherOrganization))
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.OrganizationItemMismatch)
 	if got.ItemID != ct.ItemOrgNote || got.Document != orgPlainDoc {
@@ -194,7 +192,7 @@ func TestItemOfAnotherOrganizationInTheExport(t *testing.T) {
 }
 
 func TestExportedItemListedAsPersonalItem(t *testing.T) {
-	r := run(t, variant(t, ct.OrgItemListedAsPersonal), false)
+	r := run(t, variant(t, ct.OrgItemListedAsPersonal))
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.OrganizationItemMismatch)
 	if got.ItemID != ct.ItemOrgNote || got.Document != string(capture.ItemListDocument) {
@@ -212,7 +210,7 @@ func TestOrganizationExportItemWithoutOrganization(t *testing.T) {
 			delete(item, "organizationId")
 		}
 	}
-	r := run(t, f, false)
+	r := run(t, f)
 	got := only(t, r, verify.OrganizationItemMismatch)
 	if got.ItemID != ct.ItemOrgLogin || got.Document != orgSealDoc {
 		t.Errorf("finding %+v", got)
@@ -222,7 +220,7 @@ func TestOrganizationExportItemWithoutOrganization(t *testing.T) {
 // Requirement: Organization exports agree on revisions.
 
 func TestItemChangedBetweenTheTwoExports(t *testing.T) {
-	r := run(t, variant(t, ct.OrgRevisionDiffersBetweenExports), false)
+	r := run(t, variant(t, ct.OrgRevisionDiffersBetweenExports))
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.OrganizationChangedDuringCapture)
 	if got.ItemID != ct.ItemOrgNote || got.Severity != verify.SeverityFailed {
@@ -232,7 +230,7 @@ func TestItemChangedBetweenTheTwoExports(t *testing.T) {
 }
 
 func TestSameRevisions(t *testing.T) {
-	r := run(t, ct.IntactOrganization(t), false)
+	r := run(t, ct.IntactOrganization(t))
 	if got := find(r, verify.OrganizationChangedDuringCapture); len(got) != 0 {
 		t.Errorf("revision findings %+v", got)
 	}
@@ -255,7 +253,7 @@ func TestRevisionDatesComparedAtMillisecondPrecision(t *testing.T) {
 				item["revisionDate"] = value
 			}
 		}
-		r := run(t, f, false)
+		r := run(t, f)
 		if got := len(find(r, verify.OrganizationChangedDuringCapture)) == 1; got != changed {
 			t.Errorf("%s: changed %v, want %v; result: %s", value, got, changed, dump(t, r))
 		}
@@ -280,7 +278,7 @@ func TestOrganizationItemWithoutARevisionDate(t *testing.T) {
 				}
 			}
 		}
-		r := run(t, f, false)
+		r := run(t, f)
 		wantVerdict(t, r, verify.Failed)
 		got := only(t, r, verify.DocumentMalformedItem)
 		if got.Document != orgPlainDoc || got.ItemID != ct.ItemOrgLogin {
@@ -302,14 +300,14 @@ func TestPersonalItemWithoutARevisionDate(t *testing.T) {
 			}
 		}
 	}
-	wantVerdict(t, run(t, f, false), verify.Verified)
+	wantVerdict(t, run(t, f), verify.Verified)
 }
 
 // Requirement: Items of chosen organizations are matched with the item
 // lists.
 
 func TestListedOrganizationItemNotExported(t *testing.T) {
-	r := run(t, variant(t, ct.OrgListedItemNotExported), false)
+	r := run(t, variant(t, ct.OrgListedItemNotExported))
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.ListedItemMissingFromExport)
 	if got.ItemID != ct.ItemOrgListedOnly || got.Document != orgPlainDoc {
@@ -319,7 +317,7 @@ func TestListedOrganizationItemNotExported(t *testing.T) {
 }
 
 func TestExportedOrganizationItemNotListed(t *testing.T) {
-	r := run(t, variant(t, ct.OrgExportedItemNotListed), false)
+	r := run(t, variant(t, ct.OrgExportedItemNotListed))
 	wantVerdict(t, r, verify.Unverified)
 	got := only(t, r, verify.ExportedItemNotListed)
 	if got.ItemID != ct.ItemOrgNote || got.Severity != verify.SeverityUnverified {
@@ -329,7 +327,7 @@ func TestExportedOrganizationItemNotListed(t *testing.T) {
 }
 
 func TestItemChangedAfterTheSnapshot(t *testing.T) {
-	r := run(t, variant(t, ct.OrgRevisionDiffersFromList), false)
+	r := run(t, variant(t, ct.OrgRevisionDiffersFromList))
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.OrganizationChangedDuringCapture)
 	if got.ItemID != ct.ItemOrgNote {
@@ -347,7 +345,7 @@ func TestListedOrganizationItemWithoutARevisionDate(t *testing.T) {
 			delete(item, "revisionDate")
 		}
 	}
-	r := run(t, f, false)
+	r := run(t, f)
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.DocumentMalformedItem)
 	if got.Document != string(capture.ItemListDocument) || got.ItemID != ct.ItemOrgNote {
@@ -362,7 +360,7 @@ func TestListedOrganizationItemWithoutARevisionDate(t *testing.T) {
 // they give no finding and no warning, and their attachment is not
 // expected.
 func TestOrganizationNotChosenWithAChosenOne(t *testing.T) {
-	r := run(t, variant(t, ct.OrgNotChosenItems), true)
+	r := run(t, variant(t, ct.OrgNotChosenItems))
 	wantVerdict(t, r, verify.Verified)
 	if len(r.Findings) != 0 || len(r.Warnings) != 0 {
 		t.Errorf("result: %s", dump(t, r))
@@ -375,7 +373,7 @@ func TestDownloadResultForAnAttachmentOutsideTheScope(t *testing.T) {
 	in.Downloads = append(in.Downloads, capture.Download{
 		ItemID: ct.ItemUnchosenA, AttachmentID: ct.AttachmentUnchosen, SHA256: hashOf([]byte("x")), Size: 1,
 	})
-	r := runInput(t, f, in, false)
+	r := runInput(t, in)
 	wantVerdict(t, r, verify.Verified)
 	got := only(t, r, verify.AttachmentDownloadOutOfScope)
 	if got.ItemID != ct.ItemUnchosenA || got.AttachmentID != ct.AttachmentUnchosen {
@@ -383,37 +381,12 @@ func TestDownloadResultForAnAttachmentOutsideTheScope(t *testing.T) {
 	}
 }
 
-// Requirement: Scope statement and standing limits.
+// Requirement: Result states its scope.
 
-func TestScopeWithAChosenOrganization(t *testing.T) {
-	r := run(t, ct.IntactOrganization(t), false)
-	if r.Scope.Code != verify.ScopeCodeWithOrganizations || r.Scope.Statement != verify.ScopeStatementWithOrganizations ||
-		!reflect.DeepEqual(r.Scope.Organizations, []string{ct.ChosenOrganization}) {
-		t.Errorf("scope %+v", r.Scope)
-	}
-	want := []verify.Limit{
-		verify.LimitAttachmentContent, verify.LimitAttachmentInventory, verify.LimitCredentialIdentity,
-		verify.LimitOrganizationExportsSeparateReads, verify.LimitServerCompleteness,
-	}
-	if !reflect.DeepEqual(r.StandingLimits, want) {
-		t.Errorf("standing limits %v, want %v", r.StandingLimits, want)
-	}
-	r = run(t, ct.IntactOrganization(t), true)
-	want = []verify.Limit{verify.LimitOrganizationExportsSeparateReads, verify.LimitServerCompleteness}
-	if !reflect.DeepEqual(r.StandingLimits, want) {
-		t.Errorf("standing limits with reference %v, want %v", r.StandingLimits, want)
-	}
-}
-
-func TestNoOrganizationChosen(t *testing.T) {
-	r := run(t, ct.Intact(t), false)
+func TestScopeWithoutAnOrganization(t *testing.T) {
+	r := run(t, ct.Intact(t))
 	if r.Scope.Code != verify.ScopeCode || r.Scope.Statement != verify.ScopeStatement || r.Scope.Organizations != nil {
 		t.Errorf("scope %+v", r.Scope)
-	}
-	for _, l := range r.StandingLimits {
-		if l == verify.LimitOrganizationExportsSeparateReads {
-			t.Errorf("standing limits %v", r.StandingLimits)
-		}
 	}
 	out := dump(t, r)
 	for _, key := range []string{`"organizations"`, `"organization_id"`} {
@@ -423,54 +396,43 @@ func TestNoOrganizationChosen(t *testing.T) {
 	}
 }
 
+func TestScopeWithAChosenOrganization(t *testing.T) {
+	r := run(t, ct.IntactOrganization(t))
+	if r.Scope.Code != verify.ScopeCodeWithOrganizations || r.Scope.Statement != verify.ScopeStatementWithOrganizations ||
+		!reflect.DeepEqual(r.Scope.Organizations, []string{ct.ChosenOrganization}) {
+		t.Errorf("scope %+v", r.Scope)
+	}
+}
+
+// Requirement: Result lists the standing limits.
+
+func TestLimitWithAChosenOrganization(t *testing.T) {
+	r := run(t, ct.IntactOrganization(t))
+	want := []verify.Limit{
+		verify.LimitAttachmentContent, verify.LimitAttachmentInventory, verify.LimitCredentialIdentity,
+		verify.LimitOrganizationExportsSeparateReads, verify.LimitServerCompleteness,
+	}
+	if !reflect.DeepEqual(r.StandingLimits, want) {
+		t.Errorf("standing limits %v, want %v", r.StandingLimits, want)
+	}
+}
+
+func TestNoOrganizationChosen(t *testing.T) {
+	r := run(t, ct.Intact(t))
+	for _, l := range r.StandingLimits {
+		if l == verify.LimitOrganizationExportsSeparateReads {
+			t.Errorf("standing limits %v", r.StandingLimits)
+		}
+	}
+}
+
 // Requirement: Attachment accounting by ID.
 
 func TestResultMissingForAChosenOrganization(t *testing.T) {
-	r := run(t, variant(t, ct.OrgAttachmentDownloadMissing), false)
+	r := run(t, variant(t, ct.OrgAttachmentDownloadMissing))
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.AttachmentDownloadMissing)
 	if got.ItemID != ct.ItemOrgLogin || got.AttachmentID != ct.AttachmentOrgLogin {
-		t.Errorf("finding %+v", got)
-	}
-}
-
-// Requirement: Reference inventory comparison.
-
-func TestOrganizationItemMissingFromTheCapture(t *testing.T) {
-	r := run(t, variant(t, ct.OrgItemMissingFromPlaintextExport), true)
-	wantVerdict(t, r, verify.Failed)
-	if got := only(t, r, verify.ReferenceItemMissing); got.ItemID != ct.ItemOrgNote {
-		t.Errorf("finding %+v", got)
-	}
-}
-
-// The reference comparison covers the organization items: a swapped
-// passkey, a changed attachment and an item the reference does not hold.
-func TestReferenceCoversOrganizationItems(t *testing.T) {
-	f := ct.IntactOrganization(t)
-	in := f.Input(t)
-	i := downloadIndex(t, in, ct.AttachmentOrgLogin)
-	in.Downloads[i].SHA256 = hashOf([]byte("other content"))
-	r := runInput(t, f, in, true)
-	if got := only(t, r, verify.ReferenceAttachmentMismatch); got.ItemID != ct.ItemOrgLogin {
-		t.Errorf("finding %+v", got)
-	}
-
-	f = ct.IntactOrganization(t)
-	f.Reference.Items = f.Reference.Items[:len(f.Reference.Items)-1]
-	r = run(t, f, true)
-	if got := only(t, r, verify.ReferenceItemNotExpected); got.ItemID != ct.ItemOrgNote {
-		t.Errorf("finding %+v", got)
-	}
-
-	f = ct.IntactOrganization(t)
-	for i := range f.Reference.Items {
-		if f.Reference.Items[i].ItemID == ct.ItemOrgLogin {
-			f.Reference.Items[i].Passkeys[0].KeySHA256 = hashOf([]byte("other key"))
-		}
-	}
-	r = run(t, f, true)
-	if got := only(t, r, verify.ReferencePasskeyKeyMismatch); got.ItemID != ct.ItemOrgLogin {
 		t.Errorf("finding %+v", got)
 	}
 }
@@ -484,7 +446,7 @@ func TestFindingAboutAnOrganizationExport(t *testing.T) {
 			item["login"].(map[string]any)["fido2Credentials"] = []any{}
 		}
 	}
-	r := run(t, f, false)
+	r := run(t, f)
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.PasskeyCountMismatch)
 	if got.ItemID != ct.ItemOrgLogin || intValue(t, got.Expected) != 1 || intValue(t, got.Found) != 0 {
@@ -497,7 +459,7 @@ func TestFindingAboutAnOrganizationExport(t *testing.T) {
 // of an organization.
 func TestFindingsSortByOrganization(t *testing.T) {
 	f := variant(t, ct.OrgItemListedAsPersonal)
-	r := run(t, f, false)
+	r := run(t, f)
 	if len(r.Findings) != 2 || r.Findings[0].OrganizationID != "" || r.Findings[1].OrganizationID != ct.ChosenOrganization {
 		t.Errorf("findings %s", dump(t, r))
 	}
@@ -509,7 +471,7 @@ func TestOrganizationItemInBothLists(t *testing.T) {
 	f := ct.IntactOrganization(t)
 	f.ArchivedItemList = append(f.ArchivedItemList, listEntry(t, f.ItemList, ct.ItemOrgLogin))
 	in := f.Input(t)
-	r := runInput(t, f, in, true)
+	r := runInput(t, in)
 	wantVerdict(t, r, verify.Verified)
 	if len(r.Findings) != 0 {
 		t.Errorf("findings %s", dump(t, r))
@@ -533,7 +495,7 @@ func TestOrganizationItemInBothLists(t *testing.T) {
 // Requirement: Decryption error lines are reported.
 
 func TestDecryptionErrorsOnAnOrganizationExport(t *testing.T) {
-	r := run(t, variant(t, ct.OrgDecryptionErrorLines), false)
+	r := run(t, variant(t, ct.OrgDecryptionErrorLines))
 	wantVerdict(t, r, verify.Unverified)
 	got := only(t, r, verify.DocumentDecryptionErrors)
 	if got.Document != orgPlainDoc || intValue(t, got.Count) != 2 {
@@ -547,7 +509,7 @@ func TestDecryptionErrorsOnAnOrganizationExport(t *testing.T) {
 func TestRejectedOrganizationDocumentKeepsThePersonalChecks(t *testing.T) {
 	f := variant(t, ct.OrgDocumentAbsent)
 	ct.VariantByName(t, ct.OnePasskeyMissing).Apply(t, f)
-	r := run(t, f, false)
+	r := run(t, f)
 	wantVerdict(t, r, verify.Failed)
 	wantReasons(t, r, verify.PasskeyCountMismatch, verify.DocumentInvalidJSON)
 	if got := only(t, r, verify.PasskeyCountMismatch); got.ItemID != ct.ItemPasskeyLogin || got.OrganizationID != "" {
@@ -560,7 +522,7 @@ func TestRejectedOrganizationDocumentKeepsThePersonalChecks(t *testing.T) {
 func TestFindingsSortByOrganizationBeforeDocument(t *testing.T) {
 	f := variant(t, ct.OrgDecryptionErrorLines)
 	f.DecryptionErrors.PlaintextExport = 3
-	r := run(t, f, false)
+	r := run(t, f)
 	if len(r.Findings) != 2 || r.Findings[0].Document != string(capture.PlaintextExportDocument) ||
 		r.Findings[1].Document != orgPlainDoc {
 		t.Errorf("findings %s", dump(t, r))

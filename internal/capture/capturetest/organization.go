@@ -116,8 +116,7 @@ func collectionOf(organizationID string) string {
 // IntactOrganization returns the intact fixture with one chosen
 // organization: ChosenOrganization holds a login with one passkey and one
 // attachment, and a secure note. The default item list shows both, both
-// organization exports hold both with the same revision dates, and the
-// reference inventory includes them.
+// organization exports hold both with the same revision dates.
 func IntactOrganization(t testing.TB) *Fixture {
 	t.Helper()
 	f := Intact(t)
@@ -160,15 +159,9 @@ func IntactOrganization(t testing.TB) *Fixture {
 		o.EncryptedExport["items"] = append(o.EncryptedItems(), sealed)
 		f.ItemList = append(f.ItemList, listItem(s))
 
-		ref := ReferenceItem{ItemID: s.id}
-		for _, p := range s.passkeys {
-			ref.Passkeys = append(ref.Passkeys, p.reference(t))
-		}
 		for _, a := range s.attachments {
-			ref.Attachments = append(ref.Attachments, referenceAttachment(a))
 			f.Attachments = append(f.Attachments, Attachment{ItemID: s.id, AttachmentID: a.id, Content: a.content})
 		}
-		f.Reference.Items = append(f.Reference.Items, ref)
 	}
 	f.Organizations = append(f.Organizations, o)
 	return f
@@ -308,13 +301,12 @@ func OrganizationVariants() []Variant {
 		},
 		{
 			Name:   OrgP384Passkey,
-			Models: "The passkey of the organization login is a valid passkey on P-384 in the plaintext organization export and the item list; the reference inventory holds it.",
+			Models: "The passkey of the organization login is a valid passkey on P-384 in the plaintext organization export and the item list.",
 			Changes: []string{
 				"~ " + orgPlaintext + "[" + ItemOrgLogin + "]/login/fido2Credentials/0/keyCurve",
 				"~ " + orgPlaintext + "[" + ItemOrgLogin + "]/login/fido2Credentials/0/keyValue",
 				"~ list[" + ItemOrgLogin + "]/login/fido2Credentials/0/keyCurve",
 				"~ list[" + ItemOrgLogin + "]/login/fido2Credentials/0/keyValue",
-				"~ reference",
 			},
 			apply: func(t testing.TB, f *Fixture) {
 				p384 := newP384Passkey(t, 3, "4")
@@ -324,7 +316,6 @@ func OrganizationVariants() []Variant {
 					passkey["keyCurve"] = p384.keyCurve
 					passkey["keyValue"] = p384.keyValue
 				}
-				f.setReferencePasskey(t, ItemOrgLogin, 0, p384)
 			},
 		},
 		{

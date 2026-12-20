@@ -40,7 +40,7 @@ func fixtureFor(t *testing.T, verdict verify.Verdict) (*capturetest.Fixture, []b
 	case verify.Unverified:
 		f = capturetest.VariantByName(t, capturetest.BlobLoginItem).Build(t)
 	}
-	v, got := archivetest.Verification(t, f, true)
+	v, got := archivetest.Verification(t, f)
 	if got != verdict {
 		t.Fatalf("precondition: verdict %s, want %s", got, verdict)
 	}

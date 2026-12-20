@@ -138,19 +138,6 @@ const (
 	AttachmentDecryptionErrors Reason = "attachment_decryption_errors"
 )
 
-// Reason codes for the comparison with a reference inventory.
-const (
-	ReferenceItemMissing            Reason = "reference_item_missing"
-	ReferenceItemNotExpected        Reason = "reference_item_not_expected"
-	ReferencePasskeyMissing         Reason = "reference_passkey_missing"
-	ReferencePasskeyNotExpected     Reason = "reference_passkey_not_expected"
-	ReferencePasskeyKeyMismatch     Reason = "reference_passkey_key_mismatch"
-	ReferencePasskeyCounterMismatch Reason = "reference_passkey_counter_mismatch"
-	ReferenceAttachmentMissing      Reason = "reference_attachment_missing"
-	ReferenceAttachmentNotExpected  Reason = "reference_attachment_not_expected"
-	ReferenceAttachmentMismatch     Reason = "reference_attachment_content_mismatch"
-)
-
 // Limit names a check that the verification could not perform. It is part
 // of every result it applies to, whatever the verdict.
 type Limit string
@@ -165,12 +152,13 @@ const (
 	// attachment metadata. An attachment missing from an otherwise intact
 	// list entry stays undetected.
 	LimitAttachmentInventory Limit = "attachment_inventory_single_source"
-	// LimitCredentialIdentity: without a reference inventory, a passkey
-	// swapped for another valid passkey and a well-formed but wrong key
-	// pass.
+	// LimitCredentialIdentity: no source of credentials exists apart from
+	// the server, so a passkey swapped for another valid passkey and a
+	// well-formed but wrong key pass.
 	LimitCredentialIdentity Limit = "credential_identity_not_checked"
-	// LimitAttachmentContent: without a reference inventory, the content
-	// of a downloaded attachment is not compared with anything.
+	// LimitAttachmentContent: no source of attachment content exists apart
+	// from the server, so the content of a downloaded attachment is not
+	// compared with anything.
 	LimitAttachmentContent Limit = "attachment_content_not_checked"
 	// LimitOrganizationExportsSeparateReads: each organization export is a
 	// read from the server of its own, separate from the local snapshot and
@@ -271,10 +259,6 @@ func Reasons() []Reason {
 		AttachmentDownloadMissing, AttachmentDownloadInvalid,
 		AttachmentDownloadNotExpected, AttachmentEmpty, AttachmentDownloadOutOfScope,
 		AttachmentDecryptionErrors,
-		ReferenceItemMissing, ReferenceItemNotExpected, ReferencePasskeyMissing,
-		ReferencePasskeyNotExpected, ReferencePasskeyKeyMismatch,
-		ReferencePasskeyCounterMismatch, ReferenceAttachmentMissing,
-		ReferenceAttachmentNotExpected, ReferenceAttachmentMismatch,
 	}
 }
 

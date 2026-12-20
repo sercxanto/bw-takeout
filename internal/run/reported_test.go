@@ -45,20 +45,7 @@ func (r reported) want(t *testing.T, lines ...string) {
 
 func TestLeftoversPresent(t *testing.T) {
 	e := newEnv(t, scenarioOf(t, ct.Intact(t)))
-	// A profile of another run, 3 hours old, and a partial generation,
-	// 2 hours old, both at the time of the clock of the run.
-	other := filepath.Join(e.location, "profile-"+fakeSyncStart.Add(-3*time.Hour).UTC().Format("20060102T150405Z")+"-0000abcd")
-	for _, d := range []string{other, filepath.Join(other, profile.DataDirName)} {
-		if err := os.MkdirAll(d, 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.WriteFile(filepath.Join(other, profile.DataDirName, "data.json"), []byte("{}"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := profile.ParseName(filepath.Base(other)); !ok {
-		t.Fatalf("precondition: %s is no profile name", other)
-	}
+	// A partial generation, 2 hours old at the time of the clock of the run.
 	partialName := publish.NamePrefix + fakeSyncStart.Add(-2*time.Hour).UTC().Format("20060102T150405Z") + "-0000abcd" + publish.PartialMarker
 	partial := filepath.Join(e.target, partialName)
 	if err := os.Mkdir(partial, 0o700); err != nil {
@@ -67,22 +54,45 @@ func TestLeftoversPresent(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(partial, publish.ArchiveName), []byte("ciphertext"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	beforeProfile, beforePartial := hashTree(t, other), hashTree(t, partial)
+	before := hashTree(t, partial)
 
 	r := e.runReported()
 	if r.o.Published == nil {
 		t.Fatalf("not published\n%s", r.stdout)
 	}
-	if len(r.o.Leftovers.Profiles) != 1 || len(r.o.Leftovers.Partials) != 1 {
+	if len(r.o.Leftovers.Partials) != 1 {
 		t.Fatalf("leftovers %+v", r.o.Leftovers)
 	}
-	profileAge := report.Age(r.o.Leftovers.Profiles[0].Age)
-	r.want(t,
-		"Leftover profile:  "+other+" (age "+profileAge+")",
-		"Leftover partial:  "+partial+" (age 2h0m)",
-	)
-	if !sameTree(beforeProfile, hashTree(t, other)) || !sameTree(beforePartial, hashTree(t, partial)) {
-		t.Error("a leftover changed")
+	r.want(t, "Leftover partial:  "+partial+" (age 2h0m)")
+	if !sameTree(before, hashTree(t, partial)) {
+		t.Error("the partial generation changed")
+	}
+}
+
+// A directory of the per-run form that development builds created before
+// the kept profile is an unrelated entry of the profile location: the run
+// neither lists nor changes it.
+func TestPerRunProfileIsNotListed(t *testing.T) {
+	e := newEnv(t, scenarioOf(t, ct.Intact(t)))
+	other := filepath.Join(e.location, "profile-20261118T090300Z-0123abcd")
+	if err := os.MkdirAll(filepath.Join(other, profile.DataDirName), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(other, profile.DataDirName, "data.json"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before := hashTree(t, other)
+
+	r := e.runReported()
+	if r.o.Published == nil {
+		t.Fatalf("not published\n%s", r.stdout)
+	}
+	if strings.Contains(r.stdout, "profile-20261118T090300Z-0123abcd") || strings.Contains(r.stderr, "profile-20261118T090300Z-0123abcd") {
+		t.Errorf("the report names the directory:\n%s%s", r.stdout, r.stderr)
+	}
+	r.want(t, "Leftovers:   none")
+	if !sameTree(before, hashTree(t, other)) {
+		t.Error("the directory changed")
 	}
 }
 

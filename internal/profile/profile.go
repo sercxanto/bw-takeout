@@ -2,10 +2,9 @@
 // server, with one directory for the CLI data and one empty working
 // directory for bw processes. A run opens the profile of its server under
 // an exclusive lock, creates it when it is missing, keeps it after a
-// logout that left bw logged out and removes it otherwise. Profile
-// directories of earlier versions, one per run, are listed as leftovers and
-// never touched. See the design of the change reuse-cli-profile, decisions
-// D2 to D8, and the specification bw-profile.
+// logout that left bw logged out and removes it otherwise. See the design
+// of the change reuse-cli-profile, decisions D2 to D8, and the
+// specification bw-profile.
 //
 // The package knows nothing about bw. It receives the logout as a function
 // and never reads the content of a profile.
@@ -18,18 +17,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
-	"sort"
 	"sync"
-	"time"
 )
 
 // Names inside a profile and the profile location.
 const (
-	// NamePrefix starts the name of a profile of the per-run form of
-	// earlier versions.
-	NamePrefix = "profile-"
 	// DataDirName is the directory for the CLI data inside a profile.
 	DataDirName = "data"
 	// WorkDirName is the working directory of bw processes inside a
@@ -38,13 +31,10 @@ const (
 	// LockSuffix ends the name of the lock file beside a profile
 	// directory.
 	LockSuffix = ".lock"
-	timeLayout = "20060102T150405Z"
 )
 
 // dirMode is the mode of the location, the profile and its subdirectories.
 const dirMode fs.FileMode = 0o700
-
-var perRunPattern = regexp.MustCompile(`^` + NamePrefix + `(\d{8}T\d{6}Z)-[0-9a-f]{8}$`)
 
 // Errors of the package.
 var (
@@ -76,43 +66,12 @@ func (e *InUseError) Error() string {
 // Is makes errors.Is(err, ErrInUse) true.
 func (e *InUseError) Is(target error) bool { return target == ErrInUse }
 
-// ParseName returns the creation time in the name of a profile of the
-// per-run form. ok is false for any other name.
-func ParseName(name string) (created time.Time, ok bool) {
-	m := perRunPattern.FindStringSubmatch(name)
-	if m == nil {
-		return time.Time{}, false
-	}
-	t, err := time.Parse(timeLayout, m[1])
-	if err != nil {
-		return time.Time{}, false
-	}
-	return t, true
-}
-
-// FormerLocation returns bw-takeout/profiles under the user cache
-// directory of the system, where earlier versions created one profile per
-// run.
-func FormerLocation() (string, error) {
-	dir, err := os.UserCacheDir()
-	if err != nil {
-		return "", fmt.Errorf("former profile location: %w", err)
-	}
-	return filepath.Join(dir, "bw-takeout", "profiles"), nil
-}
-
-// Store opens the kept profiles of servers and lists leftovers. The zero
-// value uses the default locations and the system clock.
+// Store opens the kept profiles of servers. The zero value uses the
+// default location.
 type Store struct {
 	// Location is the directory that holds the kept profiles. Empty
 	// takes DefaultLocation.
 	Location string
-	// FormerLocation is the directory in which earlier versions created
-	// one profile per run. Empty takes the function FormerLocation.
-	FormerLocation string
-	// Now returns the time against which the age of a leftover is
-	// measured. Nil takes time.Now.
-	Now func() time.Time
 	// RemoveAll removes a profile directory. Nil takes os.RemoveAll.
 	// Tests keep what the fake bw recorded with it.
 	RemoveAll func(path string) error
@@ -123,13 +82,6 @@ type Store struct {
 
 	// chmod replaces os.Chmod in the tests of this package.
 	chmod func(name string, mode fs.FileMode) error
-}
-
-func (s *Store) now() time.Time {
-	if s.Now != nil {
-		return s.Now()
-	}
-	return time.Now()
 }
 
 func (s *Store) location() (string, error) {
@@ -143,21 +95,6 @@ func (s *Store) location() (string, error) {
 	abs, err := filepath.Abs(loc)
 	if err != nil {
 		return "", fmt.Errorf("profile location: %w", err)
-	}
-	return abs, nil
-}
-
-func (s *Store) formerLocation() (string, error) {
-	loc := s.FormerLocation
-	if loc == "" {
-		var err error
-		if loc, err = FormerLocation(); err != nil {
-			return "", err
-		}
-	}
-	abs, err := filepath.Abs(loc)
-	if err != nil {
-		return "", fmt.Errorf("former profile location: %w", err)
 	}
 	return abs, nil
 }
@@ -409,69 +346,6 @@ func (p *Profile) Teardown(logout func() (loggedOut bool)) (kept bool, removeErr
 		}
 	}
 	return false, p.remove()
-}
-
-// Leftover is a profile directory of the per-run form of an earlier
-// version.
-type Leftover struct {
-	Name string
-	// Path is the absolute path of the directory.
-	Path string
-	// Age is the time since the creation time in the name.
-	Age time.Duration
-}
-
-// Leftovers returns the profile directories of the per-run form in the
-// profile location and in the former location, with their age, sorted by
-// name and then by path. Kept profiles, lock files and any other entry are
-// not listed. A missing location gives no leftovers. The listing reads only
-// the directory entries and changes nothing. An error names the location
-// that could not be listed; the leftovers of the other one are still
-// returned.
-func (s *Store) Leftovers() ([]Leftover, error) {
-	var locs []string
-	var errs []error
-	for _, f := range []func() (string, error){s.location, s.formerLocation} {
-		loc, err := f()
-		if err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		if len(locs) == 1 && locs[0] == loc {
-			// On Windows the former location is the profile location.
-			continue
-		}
-		locs = append(locs, loc)
-	}
-	now := s.now()
-	var out []Leftover
-	for _, loc := range locs {
-		entries, err := os.ReadDir(loc)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			errs = append(errs, fmt.Errorf("list profile location %s: %w", loc, err))
-			continue
-		}
-		for _, e := range entries {
-			if !e.IsDir() {
-				continue
-			}
-			created, ok := ParseName(e.Name())
-			if !ok {
-				continue
-			}
-			out = append(out, Leftover{Name: e.Name(), Path: filepath.Join(loc, e.Name()), Age: now.Sub(created)})
-		}
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Name != out[j].Name {
-			return out[i].Name < out[j].Name
-		}
-		return out[i].Path < out[j].Path
-	})
-	return out, errors.Join(errs...)
 }
 
 func isDir(path string) bool {

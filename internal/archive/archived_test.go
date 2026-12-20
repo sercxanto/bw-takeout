@@ -47,7 +47,7 @@ func TestEmptyArchivedItemList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, _ := archivetest.Verification(t, f, false)
+	v, _ := archivetest.Verification(t, f)
 	if _, err := w.Finish(archivetest.Meta(v)); err != nil {
 		t.Fatal(err)
 	}

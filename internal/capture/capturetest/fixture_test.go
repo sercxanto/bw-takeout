@@ -3,10 +3,8 @@ package capturetest
 import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
-	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"sort"
 	"strings"
@@ -91,7 +89,7 @@ func TestIntactDocumentForms(t *testing.T) {
 }
 
 // The archived login is in both exports with an archive date, only in the
-// archived item list, and its attachment is in the reference inventory.
+// archived item list, and its attachment has a content.
 func TestIntactArchivedItem(t *testing.T) {
 	f := Intact(t)
 	for name, items := range map[string][]any{
@@ -118,23 +116,10 @@ func TestIntactArchivedItem(t *testing.T) {
 	if len(attachments) != 1 || attachments[0].(map[string]any)["id"] != AttachmentArchived {
 		t.Errorf("archived item attachments = %v", attachments)
 	}
-	var ref *ReferenceItem
-	for i := range f.Reference.Items {
-		if f.Reference.Items[i].ItemID == ItemArchivedLogin {
-			ref = &f.Reference.Items[i]
-		}
-	}
-	if ref == nil || len(ref.Attachments) != 1 || ref.Attachments[0].AttachmentID != AttachmentArchived {
-		t.Fatalf("reference of the archived item = %+v", ref)
-	}
 	found := false
 	for _, a := range f.Attachments {
 		if a.ItemID == ItemArchivedLogin && a.AttachmentID == AttachmentArchived {
 			found = true
-			sum := sha256.Sum256(a.Content)
-			if ref.Attachments[0].SHA256 != hex.EncodeToString(sum[:]) {
-				t.Error("reference does not match the content of the archived attachment")
-			}
 		}
 	}
 	if !found {
@@ -159,10 +144,6 @@ func TestIntactPasskeys(t *testing.T) {
 		t.Error("both passkeys share one credential ID")
 	}
 
-	ref := f.Reference.Items[0]
-	if ref.ItemID != ItemPasskeyLogin || len(ref.Passkeys) != 2 {
-		t.Fatalf("reference: first item %s with %d passkeys", ref.ItemID, len(ref.Passkeys))
-	}
 	for i, p := range plain {
 		der, err := base64.RawURLEncoding.DecodeString(p["keyValue"].(string))
 		if err != nil {
@@ -176,16 +157,6 @@ func TestIntactPasskeys(t *testing.T) {
 		if !ok || key.Curve != elliptic.P256() {
 			t.Errorf("passkey %d: key is not a P-256 ECDSA key", i)
 		}
-		sum := sha256.Sum256(der)
-		if ref.Passkeys[i].KeySHA256 != hex.EncodeToString(sum[:]) {
-			t.Errorf("passkey %d: reference fingerprint does not match the exported key", i)
-		}
-		if ref.Passkeys[i].CredentialID != p["credentialId"] {
-			t.Errorf("passkey %d: reference credential ID does not match", i)
-		}
-	}
-	if ref.Passkeys[0].Counter != 0 || ref.Passkeys[1].Counter != 6 {
-		t.Errorf("reference counters = %d and %d, want 0 and 6", ref.Passkeys[0].Counter, ref.Passkeys[1].Counter)
 	}
 
 	// The encrypted export shows the count and nothing readable.
@@ -239,14 +210,12 @@ func TestIntactAttachments(t *testing.T) {
 	if string(f.Attachments[0].Content) == string(f.Attachments[1].Content) {
 		t.Error("both attachments hold the same content")
 	}
-	ref := f.Reference.Items[0].Attachments
 	for i, a := range f.Attachments[:2] {
 		if a.ItemID != ItemPasskeyLogin {
 			t.Errorf("attachment %d belongs to %s", i, a.ItemID)
 		}
-		sum := sha256.Sum256(a.Content)
-		if ref[i].AttachmentID != a.AttachmentID || ref[i].SHA256 != hex.EncodeToString(sum[:]) || ref[i].Size != int64(len(a.Content)) {
-			t.Errorf("attachment %d: reference does not match the content", i)
+		if a.AttachmentID != listed[i].(map[string]any)["id"] {
+			t.Errorf("attachment %d: content of %s, want %v", i, a.AttachmentID, listed[i].(map[string]any)["id"])
 		}
 	}
 
@@ -347,9 +316,8 @@ func TestCloneIsDeep(t *testing.T) {
 
 	itemByID(c.PlaintextItems(), ItemNote)["name"] = "changed"
 	c.Attachments[0].Content[0] = 'X'
-	c.Reference.Items[0].Passkeys[0].Counter = 99
 
-	want := []string{"~ attachments", "~ plaintext/items[" + ItemNote + "]/name", "~ reference"}
+	want := []string{"~ attachments", "~ plaintext/items[" + ItemNote + "]/name"}
 	if got := Diff(t, f, c); strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("diff after changing the clone:\n got %v\nwant %v", got, want)
 	}
@@ -359,7 +327,6 @@ func TestCloneIsDeep(t *testing.T) {
 func TestFixturesDifferOnlyInKeys(t *testing.T) {
 	got := Diff(t, Intact(t), Intact(t))
 	want := append(passkeyChanges(0, "keyValue"), passkeyChanges(1, "keyValue")...)
-	want = append(want, "~ reference")
 	sort.Strings(want)
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("diff between two fresh fixtures:\n got %v\nwant %v", got, want)
@@ -424,13 +391,13 @@ func TestSentinelInEverySensitiveOrganizationField(t *testing.T) {
 
 // The intact organization fixture adds one organization to the intact
 // fixture: two items in its exports and in the default list, one attachment
-// and their reference.
+// and its content.
 func TestIntactOrganization(t *testing.T) {
 	base, f := Intact(t), IntactOrganization(t)
 	want := []string{
 		"+ list[" + ItemOrgLogin + "]", "+ list[" + ItemOrgNote + "]",
 		"+ organization[" + ChosenOrganization + "]",
-		"~ attachments", "~ reference",
+		"~ attachments",
 	}
 	want = append(want, passkeyChanges(0, "keyValue")...)
 	want = append(want, passkeyChanges(1, "keyValue")...)
@@ -478,10 +445,6 @@ func TestIntactOrganization(t *testing.T) {
 	listed := itemByID(f.ItemList, ItemOrgLogin)
 	if listed["organizationId"] != ChosenOrganization || len(listed["attachments"].([]any)) != 1 {
 		t.Errorf("listed organization login %v", listed)
-	}
-	last := f.Reference.Items[len(f.Reference.Items)-2:]
-	if last[0].ItemID != ItemOrgLogin || len(last[0].Passkeys) != 1 || len(last[0].Attachments) != 1 || last[1].ItemID != ItemOrgNote {
-		t.Errorf("reference of the organization items %+v", last)
 	}
 }
 

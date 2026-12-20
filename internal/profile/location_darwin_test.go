@@ -13,8 +13,4 @@ func TestDefaultLocationOnMacOS(t *testing.T) {
 	if want := filepath.Join(home, "Library", "Application Support", "bw-takeout", "profiles"); err != nil || got != want {
 		t.Errorf("got %s, %v, want %s", got, err, want)
 	}
-	former, err := FormerLocation()
-	if want := filepath.Join(home, "Library", "Caches", "bw-takeout", "profiles"); err != nil || former != want {
-		t.Errorf("former location %s, %v, want %s", former, err, want)
-	}
 }

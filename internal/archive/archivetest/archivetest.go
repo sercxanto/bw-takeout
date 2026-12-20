@@ -98,15 +98,10 @@ func Attachments(f *capturetest.Fixture) []archive.Attachment {
 	return out
 }
 
-// Verification returns the serialized verification result of the fixture,
-// compared with its reference inventory when withReference is true.
-func Verification(t testing.TB, f *capturetest.Fixture, withReference bool) ([]byte, verify.Verdict) {
+// Verification returns the serialized verification result of the fixture.
+func Verification(t testing.TB, f *capturetest.Fixture) ([]byte, verify.Verdict) {
 	t.Helper()
-	var ref *capturetest.Reference
-	if withReference {
-		ref = &f.Reference
-	}
-	r := verify.Verify(f.Capture(t), ref)
+	r := verify.Verify(f.Capture(t))
 	raw, err := r.JSON()
 	if err != nil {
 		t.Fatal(err)

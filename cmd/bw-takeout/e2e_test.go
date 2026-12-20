@@ -24,7 +24,7 @@ import (
 func backup(t *testing.T, target string, f *capturetest.Fixture, recipients []string) (*publish.Published, error) {
 	t.Helper()
 	in := f.Input(t)
-	result := verify.Verify(capture.Parse(in), &f.Reference)
+	result := verify.Verify(capture.Parse(in))
 	verification, err := result.JSON()
 	if err != nil {
 		return nil, err

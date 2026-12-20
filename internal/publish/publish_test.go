@@ -74,7 +74,7 @@ func captureWith(t *testing.T, want verify.Verdict) capture {
 	case verify.Failed:
 		f = capturetest.VariantByName(t, capturetest.MissingItem).Build(t)
 	}
-	v, got := archivetest.Verification(t, f, true)
+	v, got := archivetest.Verification(t, f)
 	if got != want {
 		t.Fatalf("precondition: fixture verdict is %s, want %s", got, want)
 	}

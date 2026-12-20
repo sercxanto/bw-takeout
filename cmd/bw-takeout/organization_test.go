@@ -41,14 +41,13 @@ func threeItemOrganization(t *testing.T) *capturetest.Fixture {
 			f.ItemList = append(f.ItemList, item)
 		}
 	}
-	f.Reference.Items = append(f.Reference.Items, capturetest.ReferenceItem{ItemID: third})
 	return f
 }
 
 // publishFixture publishes a generation of the fixture into a new target.
 func publishFixture(t *testing.T, f *capturetest.Fixture) generation {
 	t.Helper()
-	v, _ := archivetest.Verification(t, f, true)
+	v, _ := archivetest.Verification(t, f)
 	id := archivetest.NewKey(t)
 	target := t.TempDir()
 	pub, err := (&publish.Publisher{}).Publish(target, func(w io.Writer, _ time.Time) ([]byte, error) {

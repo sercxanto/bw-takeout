@@ -31,7 +31,7 @@ func TestRecoveryWithStandardTools(t *testing.T) {
 func TestRecoveryWithStandardToolsHybrid(t *testing.T) {
 	f := capturetest.IntactOrganization(t)
 	id := archivetest.NewHybridKey(t)
-	v, _ := archivetest.Verification(t, f, true)
+	v, _ := archivetest.Verification(t, f)
 	data := archivetest.Build(t, f, v, id.Recipient().String())
 	recoverWithStandardTools(t, f, id.String(), data)
 }

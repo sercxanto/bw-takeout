@@ -49,7 +49,7 @@ organizations = ["0c000000-0000-4000-8000-00000000000a"]
 
 ## Sections and Keys
 
-Each account is one section `[account.<name>]`. A name has 1 to 64 ASCII letters, digits, `-` and `_`, and upper and lower case matter: `bw-takeout backup Home` does not find `[account.home]`.
+Each account is one section `[account.<name>]`. A name has 1 to 64 ASCII letters, digits, `-` and `_`, starts with a letter or a digit, and upper and lower case matter: `bw-takeout backup Home` does not find `[account.home]`.
 
 The order of the sections is the order of a call without names. Move a section up to back up its account earlier. A section written partly with dotted keys, such as `account.home.email = ...`, takes the place of its first key.
 

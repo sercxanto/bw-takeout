@@ -11,7 +11,7 @@ A backup can take its inputs in two ways: from flags that describe exactly one a
 ## Decision
 
 - **Two commands.** `bw-takeout backup` takes its inputs from the configuration file only. `bw-takeout backup-standalone` takes them from flags only (`--server`, `--target`, `--recipients-file`, `--email`, `--bw`, `--ca`, `--organization`), reads no configuration file, takes no argument and backs up one account. An input flag given to `backup`, and an argument or `--config` given to `backup-standalone`, are usage errors that name the other command.
-- **Account names are arguments.** `bw-takeout backup home club` backs up `home` and then `club`, in the order given, each in a run of its own. A name given twice is a usage error. The former flag `--account` is a usage error that shows the new form.
+- **Account names are arguments.** `bw-takeout backup home club` backs up `home` and then `club`, in the order given, each in a run of its own. A name given twice is a usage error.
 - **No names means every account, in the order of the file.** `bw-takeout backup` without a name backs up every account of the file in the order in which its sections appear. A file without accounts is then a usage error.
 
 The details are in the design of the change multiple-accounts, decisions D1, D2 and D7.

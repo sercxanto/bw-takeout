@@ -86,7 +86,7 @@ func intactArchive(t *testing.T) (*capturetest.Fixture, *age.X25519Identity, []b
 	t.Helper()
 	f := capturetest.Intact(t)
 	id := archivetest.NewKey(t)
-	v, _ := archivetest.Verification(t, f, true)
+	v, _ := archivetest.Verification(t, f)
 	return f, id, v, archivetest.Build(t, f, v, id.Recipient().String())
 }
 
@@ -143,7 +143,7 @@ func TestRoundTripIntactFixture(t *testing.T) {
 func TestFinishReturnsTheEmbeddedResult(t *testing.T) {
 	f := capturetest.Intact(t)
 	id := archivetest.NewKey(t)
-	v, _ := archivetest.Verification(t, f, true)
+	v, _ := archivetest.Verification(t, f)
 	var b bytes.Buffer
 	embedded := archivetest.WriteTo(t, &b, f, v, id.Recipient().String())
 	m, err := archive.Read(bytes.NewReader(b.Bytes()), []age.Identity{id}, nil)
@@ -244,7 +244,7 @@ func TestIDValidation(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := capturetest.Intact(t)
 			id := archivetest.NewKey(t)
-			v, _ := archivetest.Verification(t, f, true)
+			v, _ := archivetest.Verification(t, f)
 			var b bytes.Buffer
 			w, err := archive.NewWriter(&b, []string{id.Recipient().String()}, archivetest.Created, archivetest.Documents(t, f))
 			if err != nil {
@@ -514,7 +514,7 @@ func multiChunkArchive(t *testing.T) (*age.X25519Identity, []byte) {
 	t.Helper()
 	f := capturetest.Intact(t)
 	id := archivetest.NewKey(t)
-	v, _ := archivetest.Verification(t, f, true)
+	v, _ := archivetest.Verification(t, f)
 	var b bytes.Buffer
 	w, err := archive.NewWriter(&b, []string{id.Recipient().String()}, archivetest.Created, archivetest.Documents(t, f))
 	if err != nil {
@@ -585,7 +585,7 @@ func TestAlteredByte(t *testing.T) {
 func TestTwoRecipients(t *testing.T) {
 	f := capturetest.Intact(t)
 	a, b := archivetest.NewKey(t), archivetest.NewKey(t)
-	v, _ := archivetest.Verification(t, f, true)
+	v, _ := archivetest.Verification(t, f)
 	data := archivetest.Build(t, f, v, a.Recipient().String(), b.Recipient().String())
 	for name, id := range map[string]*age.X25519Identity{"first": a, "second": b} {
 		if _, err := archive.Read(bytes.NewReader(data), []age.Identity{id}, nil); err != nil {
@@ -696,7 +696,7 @@ func TestTwoRecipientsWithAComment(t *testing.T) {
 		t.Fatalf("got %v, %v", recipients, err)
 	}
 	f := capturetest.Intact(t)
-	v, _ := archivetest.Verification(t, f, true)
+	v, _ := archivetest.Verification(t, f)
 	data := archivetest.Build(t, f, v, recipients...)
 	for name, id := range map[string]*age.X25519Identity{"first": a, "second": b} {
 		if _, err := archive.Read(bytes.NewReader(data), []age.Identity{id}, nil); err != nil {
@@ -787,7 +787,7 @@ func errorHoldsNoKey(t *testing.T, err error, values ...string) {
 func TestTwoHybridRecipientsOpenEach(t *testing.T) {
 	f := capturetest.Intact(t)
 	a, b := archivetest.NewHybridKey(t), archivetest.NewHybridKey(t)
-	v, _ := archivetest.Verification(t, f, true)
+	v, _ := archivetest.Verification(t, f)
 	data := archivetest.Build(t, f, v, a.Recipient().String(), b.Recipient().String())
 	for name, id := range map[string]*age.HybridIdentity{"first": a, "second": b} {
 		if _, err := archive.Read(bytes.NewReader(data), []age.Identity{id}, nil); err != nil {
@@ -883,7 +883,7 @@ func TestParseRecipientFileHybrid(t *testing.T) {
 			t.Fatalf("got %d recipients, %v", len(got), err)
 		}
 		f := capturetest.Intact(t)
-		v, _ := archivetest.Verification(t, f, true)
+		v, _ := archivetest.Verification(t, f)
 		data := archivetest.Build(t, f, v, got...)
 		for name, id := range map[string]*age.HybridIdentity{"first": a, "second": b} {
 			if _, err := archive.Read(bytes.NewReader(data), []age.Identity{id}, nil); err != nil {
@@ -943,7 +943,7 @@ func TestParseIdentityFileHybrid(t *testing.T) {
 			t.Fatalf("got %d identities, %v", len(ids), err)
 		}
 		f := capturetest.Intact(t)
-		v, _ := archivetest.Verification(t, f, true)
+		v, _ := archivetest.Verification(t, f)
 		data := archivetest.Build(t, f, v, hybrid.Recipient().String())
 		if _, err := archive.Read(bytes.NewReader(data), ids, nil); err != nil {
 			t.Errorf("mixed identities: %v", err)
@@ -973,7 +973,7 @@ func TestParseIdentityFileHybrid(t *testing.T) {
 // that does not match is reported as no match, as a native one is.
 func TestHybridIdentityOfAnotherKeyPair(t *testing.T) {
 	f := capturetest.Intact(t)
-	v, _ := archivetest.Verification(t, f, true)
+	v, _ := archivetest.Verification(t, f)
 	hybrid := archivetest.NewHybridKey(t)
 	for name, tc := range map[string]struct {
 		recipient string

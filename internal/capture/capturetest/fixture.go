@@ -77,8 +77,7 @@ const (
 const RevisionDate = "2026-02-03T04:05:06.000Z"
 
 // Fixture is one synthetic capture: the four documents, the bytes a
-// successful download of each attachment returns, and the reference
-// inventory the builder knows to be true.
+// successful download of each attachment returns.
 type Fixture struct {
 	PlaintextExport  map[string]any
 	EncryptedExport  map[string]any
@@ -90,7 +89,6 @@ type Fixture struct {
 	// an absent one.
 	ArchivedItemListBytes []byte
 	Attachments           []Attachment
-	Reference             Reference
 	// DecryptionErrors is the number of decryption error lines the CLI is
 	// taken to have written with each document. [Fixture.Input] passes it
 	// on unchanged.
@@ -110,16 +108,6 @@ type Attachment struct {
 	// taken to have written with the download.
 	DecryptionErrors int
 }
-
-// Reference is the inventory the fixture was built from. It is recorded
-// outside the documents, so a variant that changes a document leaves it
-// untouched. It holds fingerprints and never key material.
-type (
-	Reference           = capture.Reference
-	ReferenceItem       = capture.ReferenceItem
-	ReferencePasskey    = capture.ReferencePasskey
-	ReferenceAttachment = capture.ReferenceAttachment
-)
 
 // Input renders the four documents and records one successful download
 // result per attachment.
@@ -207,22 +195,11 @@ func Intact(t testing.TB) *Fixture {
 			f.ItemList = append(f.ItemList, listItem(s))
 		}
 
-		ref := ReferenceItem{ItemID: s.id}
-		for _, p := range s.passkeys {
-			ref.Passkeys = append(ref.Passkeys, p.reference(t))
-		}
 		for _, a := range s.attachments {
-			ref.Attachments = append(ref.Attachments, referenceAttachment(a))
 			f.Attachments = append(f.Attachments, Attachment{ItemID: s.id, AttachmentID: a.id, Content: a.content})
 		}
-		f.Reference.Items = append(f.Reference.Items, ref)
 	}
 	return f
-}
-
-func referenceAttachment(a attachmentSpec) ReferenceAttachment {
-	sum := sha256.Sum256(a.content)
-	return ReferenceAttachment{AttachmentID: a.id, SHA256: hex.EncodeToString(sum[:]), Size: int64(len(a.content))}
 }
 
 // PlaintextItems returns the items array of the plaintext export.
@@ -285,11 +262,6 @@ func (f *Fixture) Clone() *Fixture {
 	for _, a := range f.Attachments {
 		a.Content = append([]byte(nil), a.Content...)
 		c.Attachments = append(c.Attachments, a)
-	}
-	for _, item := range f.Reference.Items {
-		item.Passkeys = append([]ReferencePasskey(nil), item.Passkeys...)
-		item.Attachments = append([]ReferenceAttachment(nil), item.Attachments...)
-		c.Reference.Items = append(c.Reference.Items, item)
 	}
 	return c
 }
@@ -404,20 +376,6 @@ type passkeySpec struct {
 	keyCurve     string
 	keyValue     string
 	counter      string
-}
-
-func (p passkeySpec) reference(t testing.TB) ReferencePasskey {
-	t.Helper()
-	der, err := base64.RawURLEncoding.DecodeString(p.keyValue)
-	if err != nil {
-		t.Fatalf("decode key value of passkey %d: %v", p.n, err)
-	}
-	sum := sha256.Sum256(der)
-	var counter uint64
-	for _, c := range p.counter {
-		counter = counter*10 + uint64(c-'0')
-	}
-	return ReferencePasskey{CredentialID: p.credentialID, KeySHA256: hex.EncodeToString(sum[:]), Counter: counter}
 }
 
 // newP256Passkey generates a fresh P-256 key and returns a passkey that

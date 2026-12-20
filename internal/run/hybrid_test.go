@@ -49,10 +49,8 @@ func TestBothKindsInOneFile(t *testing.T) {
 			e.writeRecipients(tc.lines...)
 			r := e.runReported()
 			wantCheckFailure(t, e, r.o, archive.ErrRecipientFile)
-			for _, dir := range []string{e.location, e.former} {
-				if _, err := os.Stat(dir); !os.IsNotExist(err) {
-					t.Errorf("profile location %s exists: %v", dir, err)
-				}
+			if _, err := os.Stat(e.location); !os.IsNotExist(err) {
+				t.Errorf("profile location %s exists: %v", e.location, err)
 			}
 			if r.status != offline.ExitFailed || r.status != report.ExitStatus(r.o) {
 				t.Errorf("exit status %d, want %d", r.status, offline.ExitFailed)
@@ -108,7 +106,7 @@ func TestBackupToHybridRecipients(t *testing.T) {
 			}
 			f := ct.Intact(t)
 			for _, want := range []string{
-				fmt.Sprintf("Items:       %d\n", len(f.Reference.Items)),
+				fmt.Sprintf("Items:       %d\n", len(f.PlaintextItems())),
 				fmt.Sprintf("Attachments: %d\n", len(f.Attachments)),
 				"Verdict:     verified\n",
 			} {

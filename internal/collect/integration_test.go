@@ -197,7 +197,7 @@ func (h *harness) run() outcome {
 		if err != nil {
 			return nil, err
 		}
-		r := verify.Verify(capture.Parse(snap.Input(o.downloads)), nil)
+		r := verify.Verify(capture.Parse(snap.Input(o.downloads)))
 		o.verification, err = r.JSON()
 		if err != nil {
 			return nil, err

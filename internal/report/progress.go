@@ -149,7 +149,7 @@ func CrashDumps(p crashdump.Protection) string {
 	return strings.Join(parts, ", ")
 }
 
-// Leftovers writes one line per leftover profile and partial generation.
+// Leftovers writes one line per leftover partial generation.
 func (w *Writer) Leftovers(l run.Leftovers) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -157,17 +157,11 @@ func (w *Writer) Leftovers(l run.Leftovers) {
 }
 
 func (w *Writer) leftovers(l run.Leftovers) {
-	if l.ProfilesErr != nil {
-		w.line("Leftover profiles: not listed, the profile location cannot be read")
-	}
-	for _, p := range l.Profiles {
-		w.line("Leftover profile:  %s (age %s)", clean(p.Path), Age(p.Age))
-	}
 	for _, p := range l.Partials {
 		path := filepath.Join(l.Target, p.Name)
 		w.line("Leftover partial:  %s (age %s)", clean(path), Age(p.Age))
 	}
-	if l.ProfilesErr == nil && len(l.Profiles) == 0 && len(l.Partials) == 0 {
+	if len(l.Partials) == 0 {
 		w.line("Leftovers:   none")
 	}
 }

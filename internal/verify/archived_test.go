@@ -50,11 +50,9 @@ func noFindingFor(t *testing.T, r *verify.Result, itemID string) {
 // Requirement: Default and archived item lists form one listing.
 
 func TestArchivedItemWithAnAttachment(t *testing.T) {
-	for _, withReference := range []bool{false, true} {
-		r := run(t, ct.Intact(t), withReference)
-		wantVerdict(t, r, verify.Verified)
-		noFindingFor(t, r, ct.ItemArchivedLogin)
-	}
+	r := run(t, ct.Intact(t))
+	wantVerdict(t, r, verify.Verified)
+	noFindingFor(t, r, ct.ItemArchivedLogin)
 }
 
 func TestArchivedItemInNeitherList(t *testing.T) {
@@ -63,7 +61,7 @@ func TestArchivedItemInNeitherList(t *testing.T) {
 	in := f.Input(t)
 	i := downloadIndex(t, in, ct.AttachmentArchived)
 	in.Downloads = append(in.Downloads[:i], in.Downloads[i+1:]...)
-	r := runInput(t, f, in, false)
+	r := runInput(t, in)
 	wantVerdict(t, r, verify.Unverified)
 	got := only(t, r, verify.ExportedItemNotListed)
 	if got.ItemID != ct.ItemArchivedLogin || got.Severity != verify.SeverityUnverified || got.Document != "" {
@@ -76,7 +74,7 @@ func TestArchivedItemInNeitherList(t *testing.T) {
 }
 
 func TestDownloadMissingForAnArchivedItem(t *testing.T) {
-	r := run(t, variant(t, ct.ArchivedAttachmentDownloadMissing), false)
+	r := run(t, variant(t, ct.ArchivedAttachmentDownloadMissing))
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.AttachmentDownloadMissing)
 	if got.ItemID != ct.ItemArchivedLogin || got.AttachmentID != ct.AttachmentArchived {
@@ -86,7 +84,7 @@ func TestDownloadMissingForAnArchivedItem(t *testing.T) {
 }
 
 func TestDuplicateIDWithinTheArchivedItemList(t *testing.T) {
-	r := run(t, variant(t, ct.ArchivedListDuplicateID), false)
+	r := run(t, variant(t, ct.ArchivedListDuplicateID))
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.DuplicateItemID)
 	if got.ItemID != ct.ItemArchivedLogin || got.Document != string(capture.ArchivedItemListDocument) {
@@ -103,7 +101,7 @@ func TestDuplicateAttachmentWithinTheArchivedItemList(t *testing.T) {
 	item := f.ArchivedItemList[0].(map[string]any)
 	a := item["attachments"].([]any)
 	item["attachments"] = append(a, a[0])
-	r := run(t, f, false)
+	r := run(t, f)
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.DuplicateAttachmentID)
 	if got.AttachmentID != ct.AttachmentArchived || got.Document != string(capture.ArchivedItemListDocument) {
@@ -114,7 +112,7 @@ func TestDuplicateAttachmentWithinTheArchivedItemList(t *testing.T) {
 func TestArchivedItemListCannotBeParsed(t *testing.T) {
 	for _, name := range []string{ct.ArchivedListInvalidJSON, ct.ArchivedListAbsent} {
 		t.Run(name, func(t *testing.T) {
-			r := run(t, variant(t, name), false)
+			r := run(t, variant(t, name))
 			wantVerdict(t, r, verify.Failed)
 			got := only(t, r, verify.DocumentInvalidJSON)
 			if got.Document != string(capture.ArchivedItemListDocument) {
@@ -130,7 +128,7 @@ func TestArchivedItemListCannotBeParsed(t *testing.T) {
 func TestUnchosenOrganizationItemInBothLists(t *testing.T) {
 	f := variant(t, ct.OrganizationItems)
 	f.ArchivedItemList = append(f.ArchivedItemList, listEntry(t, f.ItemList, ct.ItemOrgFirstB))
-	r := run(t, f, false)
+	r := run(t, f)
 	wantVerdict(t, r, verify.Verified)
 	if intValue(t, only(t, r, verify.ArchiveFilterNotApplied).Count) != 1 || len(r.Warnings) != 1 {
 		t.Errorf("result: %s", dump(t, r))
@@ -144,7 +142,7 @@ func TestOrganizationItemOnlyInTheArchivedList(t *testing.T) {
 	f := ct.Intact(t)
 	f.ArchivedItemList[0].(map[string]any)["organizationId"] = ct.OrganizationFirst
 	in := f.Input(t)
-	r := runInput(t, f, in, false)
+	r := runInput(t, in)
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.ItemOrganizationMismatch)
 	if got.ItemID != ct.ItemArchivedLogin || got.Document != string(capture.ArchivedItemListDocument) {
@@ -160,7 +158,7 @@ func TestOrganizationItemOnlyInTheArchivedList(t *testing.T) {
 func TestSameItemWithTheSameAttachments(t *testing.T) {
 	f := ct.Intact(t)
 	f.ArchivedItemList = append(f.ArchivedItemList, listEntry(t, f.ItemList, ct.ItemPasskeyLogin))
-	r := run(t, f, false)
+	r := run(t, f)
 	wantVerdict(t, r, verify.Verified)
 	noFindingFor(t, r, ct.ItemPasskeyLogin)
 	if len(r.Findings) != 0 {
@@ -171,7 +169,7 @@ func TestSameItemWithTheSameAttachments(t *testing.T) {
 	in := f.Input(t)
 	i := downloadIndex(t, in, ct.AttachmentSecond)
 	in.Downloads = append(in.Downloads[:i], in.Downloads[i+1:]...)
-	r = runInput(t, f, in, false)
+	r = runInput(t, in)
 	wantVerdict(t, r, verify.Failed)
 	if got := only(t, r, verify.AttachmentDownloadMissing); got.AttachmentID != ct.AttachmentSecond {
 		t.Errorf("finding = %+v", got)
@@ -182,7 +180,7 @@ func TestSameItemWithTheSameAttachments(t *testing.T) {
 	// duplicates.
 	in = f.Input(t)
 	in.Downloads = append(in.Downloads, in.Downloads[downloadIndex(t, in, ct.AttachmentFirst)])
-	wantReasons(t, runInput(t, f, in, false), verify.DuplicateDownloadResult)
+	wantReasons(t, runInput(t, in), verify.DuplicateDownloadResult)
 }
 
 func TestSameAttachmentsInADifferentOrder(t *testing.T) {
@@ -191,7 +189,7 @@ func TestSameAttachmentsInADifferentOrder(t *testing.T) {
 	a := entry["attachments"].([]any)
 	entry["attachments"] = []any{a[1], a[0]}
 	f.ArchivedItemList = append(f.ArchivedItemList, entry)
-	r := run(t, f, true)
+	r := run(t, f)
 	wantVerdict(t, r, verify.Verified)
 	if len(find(r, verify.ListedItemDiffersBetweenLists)) != 0 || len(r.Findings) != 0 {
 		t.Errorf("result: %s", dump(t, r))
@@ -199,7 +197,7 @@ func TestSameAttachmentsInADifferentOrder(t *testing.T) {
 }
 
 func TestSameItemWithDifferentAttachments(t *testing.T) {
-	r := run(t, variant(t, ct.ListsDisagreeOnAttachments), false)
+	r := run(t, variant(t, ct.ListsDisagreeOnAttachments))
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.ListedItemDiffersBetweenLists)
 	if got.ItemID != ct.ItemPasskeyLogin || got.Severity != verify.SeverityFailed || got.Document != "" {
@@ -212,14 +210,14 @@ func TestSameItemWithDifferentAttachments(t *testing.T) {
 	entry := listEntry(t, f.ItemList, ct.ItemNote)
 	entry["attachments"] = []any{map[string]any{"id": "att-only-in-archived-entry"}}
 	f.ArchivedItemList = append(f.ArchivedItemList, entry)
-	r = run(t, f, false)
+	r = run(t, f)
 	if got := only(t, r, verify.ListedItemDiffersBetweenLists); got.ItemID != ct.ItemNote {
 		t.Errorf("finding = %+v", got)
 	}
 }
 
 func TestSameItemWithADifferentOrganization(t *testing.T) {
-	r := run(t, variant(t, ct.ListsDisagreeOnOrganization), false)
+	r := run(t, variant(t, ct.ListsDisagreeOnOrganization))
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.ListedItemDiffersBetweenLists)
 	if got.ItemID != ct.ItemNote || got.Severity != verify.SeverityFailed {
@@ -231,21 +229,19 @@ func TestSameItemWithADifferentOrganization(t *testing.T) {
 // Requirement: Archive filter that did not apply is reported.
 
 func TestArchivedListRepeatsTheDefaultList(t *testing.T) {
-	for _, withReference := range []bool{false, true} {
-		r := run(t, variant(t, ct.ArchiveFilterIgnoredNoArchivedItem), withReference)
-		wantVerdict(t, r, verify.Verified)
-		got := only(t, r, verify.ArchiveFilterNotApplied)
-		if got.Severity != verify.SeverityWarning || intValue(t, got.Count) != 3 || got.ItemID != "" {
-			t.Errorf("warning = %+v", got)
-		}
-		if len(r.Findings) != 0 || len(r.Warnings) != 1 {
-			t.Errorf("result: %s", dump(t, r))
-		}
+	r := run(t, variant(t, ct.ArchiveFilterIgnoredNoArchivedItem))
+	wantVerdict(t, r, verify.Verified)
+	got := only(t, r, verify.ArchiveFilterNotApplied)
+	if got.Severity != verify.SeverityWarning || intValue(t, got.Count) != 3 || got.ItemID != "" {
+		t.Errorf("warning = %+v", got)
+	}
+	if len(r.Findings) != 0 || len(r.Warnings) != 1 {
+		t.Errorf("result: %s", dump(t, r))
 	}
 }
 
 func TestDisjointLists(t *testing.T) {
-	r := run(t, ct.Intact(t), false)
+	r := run(t, ct.Intact(t))
 	if len(find(r, verify.ArchiveFilterNotApplied)) != 0 {
 		t.Errorf("result: %s", dump(t, r))
 	}
@@ -258,17 +254,14 @@ func TestBothListsEmpty(t *testing.T) {
 	f.ItemList = []any{}
 	f.ArchivedItemList = []any{}
 	f.Attachments = nil
-	f.Reference.Items = nil
 	in := f.Input(t)
 	if string(in.ItemList) != "[]" || string(in.ArchivedItemList) != "[]" {
 		t.Fatalf("lists render as %q and %q", in.ItemList, in.ArchivedItemList)
 	}
-	for _, withReference := range []bool{false, true} {
-		r := runInput(t, f, in, withReference)
-		wantVerdict(t, r, verify.Verified)
-		if len(r.Findings) != 0 || len(r.Warnings) != 0 {
-			t.Errorf("result: %s", dump(t, r))
-		}
+	r := runInput(t, in)
+	wantVerdict(t, r, verify.Verified)
+	if len(r.Findings) != 0 || len(r.Warnings) != 0 {
+		t.Errorf("result: %s", dump(t, r))
 	}
 }
 
@@ -282,14 +275,14 @@ func TestArchiveFilterWarningLeavesTheVerdict(t *testing.T) {
 		{[]string{ct.ArchiveFilterIgnored}, verify.Unverified},
 		{[]string{ct.ArchiveFilterIgnoredNoArchivedItem}, verify.Verified},
 	} {
-		r := run(t, variant(t, tc.names...), false)
+		r := run(t, variant(t, tc.names...))
 		wantVerdict(t, r, tc.want)
 		only(t, r, verify.ArchiveFilterNotApplied)
 	}
 
 	// The ignored filter with an archived item in the vault: the item is in
 	// neither list and stays unverified.
-	r := run(t, variant(t, ct.ArchiveFilterIgnored), false)
+	r := run(t, variant(t, ct.ArchiveFilterIgnored))
 	if got := only(t, r, verify.ExportedItemNotListed); got.ItemID != ct.ItemArchivedLogin {
 		t.Errorf("finding = %+v", got)
 	}
@@ -299,9 +292,8 @@ func TestArchiveFilterWarningLeavesTheVerdict(t *testing.T) {
 // An item that the default list shows as an organization item and the
 // archived list as a personal item with its attachments. The attachment
 // checks read every entry, as capture.ScopedAttachments does, so the
-// personal attachments count as listed for the reference and an attachment
-// of the organization entry stays out of scope (design D6 of
-// capture-collection).
+// personal attachments count as listed and an attachment of the
+// organization entry stays out of scope (design D6 of capture-collection).
 func TestItemListedAsOrganizationAndPersonalItem(t *testing.T) {
 	f := ct.Intact(t)
 	personal := listEntry(t, f.ItemList, ct.ItemPasskeyLogin)
@@ -317,13 +309,12 @@ func TestItemListedAsOrganizationAndPersonalItem(t *testing.T) {
 		ItemID: ct.ItemPasskeyLogin, AttachmentID: ct.AttachmentOrg, SHA256: hashOf([]byte("x")), Size: 1,
 	})
 
-	r := runInput(t, f, in, true)
+	r := runInput(t, in)
 	wantVerdict(t, r, verify.Failed)
 	if got := only(t, r, verify.ListedItemDiffersBetweenLists); got.ItemID != ct.ItemPasskeyLogin {
 		t.Errorf("finding = %+v", got)
 	}
 	for _, reason := range []verify.Reason{
-		verify.ReferenceAttachmentMissing, verify.ReferenceAttachmentNotExpected,
 		verify.AttachmentDownloadMissing, verify.AttachmentDownloadNotExpected,
 	} {
 		if got := find(r, reason); len(got) != 0 {
@@ -344,7 +335,7 @@ func TestUnchosenOrganizationItemThatDiffersBetweenTheLists(t *testing.T) {
 	item := listEntry(t, f.ItemList, ct.ItemOrgFirstA)
 	item["attachments"] = []any{}
 	f.ArchivedItemList = append(f.ArchivedItemList, item)
-	r := run(t, f, false)
+	r := run(t, f)
 	wantVerdict(t, r, verify.Failed)
 	if got := only(t, r, verify.ListedItemDiffersBetweenLists); got.ItemID != ct.ItemOrgFirstA {
 		t.Errorf("finding = %+v", got)
@@ -355,7 +346,7 @@ func TestUnchosenOrganizationItemThatDiffersBetweenTheLists(t *testing.T) {
 func TestUnchosenOrganizationItemTwiceInOneList(t *testing.T) {
 	f := variant(t, ct.OrganizationItems)
 	f.ItemList = append(f.ItemList, listEntry(t, f.ItemList, ct.ItemOrgFirstB))
-	r := run(t, f, false)
+	r := run(t, f)
 	wantVerdict(t, r, verify.Failed)
 	got := only(t, r, verify.DuplicateItemID)
 	if got.ItemID != ct.ItemOrgFirstB || got.Document != string(capture.ItemListDocument) {

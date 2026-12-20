@@ -188,32 +188,14 @@ func TestInputFlagGivenToBackup(t *testing.T) {
 	s.wantNoProfile(t)
 }
 
-// Scenario "Former account flag" (formerly "Account flag twice"): the
-// message shows the names as arguments, also of a repeated flag, and wins
-// over an input flag.
-func TestFormerAccountFlag(t *testing.T) {
+// The former flag --account is an unknown flag like any other: the usage
+// text answers it, and no bw process starts.
+func TestFormerAccountFlagIsUnknown(t *testing.T) {
 	s := newSandbox(t)
-	writeConfig(t, s.defaultConfig(), s.account("https://vault.example.org"))
-	for _, c := range []struct {
-		args []string
-		want string
-	}{
-		{[]string{"--account", "home"}, "bw-takeout backup home"},
-		{[]string{"--account", "home", "--account", "club"}, "bw-takeout backup home club"},
-		{[]string{"--account", "home", "--account", "home"}, "bw-takeout backup home"},
-		{[]string{"--account", "", "--account", "home"}, "bw-takeout backup <name> home"},
-		{[]string{"--account", "a.b\x1b[31m"}, "bw-takeout backup <name>"},
-		{[]string{"--account", "home", "--server", "https://vault.example.org"}, "bw-takeout backup home"},
-		{[]string{"--account", "home", "--config", s.defaultConfig()}, "bw-takeout backup home"},
-		// Review fix 8.5: names given as arguments are shown as well, and
-		// a name that starts with "-" needs "--".
-		{[]string{"--account", "home", "club"}, "bw-takeout backup home club"},
-		{[]string{"--account", "-x"}, "bw-takeout backup -- -x"},
-		{[]string{"--account", "home", "--", "-x"}, "bw-takeout backup -- home -x"},
-		// Review of 10 December 2026, C1: a flag after a name is no name.
-		{[]string{"--account", "home", "club", "--config", s.defaultConfig()}, "bw-takeout backup home club"},
-	} {
-		wantBackupUsage(t, runCommand(t, s.env, append([]string{"backup"}, c.args...)...), "account names are arguments now: "+c.want)
+	writeConfig(t, s.defaultConfig(), s.account("https://vault.example.org")+"bw = '"+fakeBW(t)+"'\n")
+	o := runCommand(t, s.env, "backup", "--account", "home")
+	if o.code != exitUsage || o.stdout != "" || o.stderr != backupUsage {
+		t.Errorf("want the usage text alone\n%s", o)
 	}
 	s.wantNoProfile(t)
 }
@@ -255,7 +237,9 @@ func TestNameGivenTwice(t *testing.T) {
 	s.wantNoProfile(t)
 }
 
-// Scenario "Flag after a name".
+// Scenario "Flag after a name": the flag arrives as an argument, which is
+// no account name, so the name check of the file fails without repeating
+// it.
 func TestFlagAfterAName(t *testing.T) {
 	s := newSandbox(t)
 	path := writeConfig(t, s.defaultConfig(), s.account("https://vault.example.org")+"bw = '"+fakeBW(t)+"'\n")
@@ -265,9 +249,23 @@ func TestFlagAfterAName(t *testing.T) {
 		{"home", "--server", "https://vault.example.org"},
 		{"home", "-"},
 	} {
-		wantBackupUsage(t, runCommand(t, s.env, append([]string{"backup"}, args...)...), "flags come before the account names")
+		o := runCommand(t, s.env, append([]string{"backup"}, args...)...)
+		wantFileError(t, o, path, "account name argument")
+		if len(args[1]) > 1 && strings.Contains(o.stderr, args[1]) {
+			t.Errorf("the message repeats %q: %s", args[1], o.stderr)
+		}
 	}
 	s.wantNoProfile(t)
+
+	// Without a file at the default location the name check still comes
+	// first, so the message does not suggest that --config was ignored.
+	other := newSandbox(t)
+	o := runCommand(t, other.env, "backup", "home", "--config", path)
+	wantFileError(t, o, other.defaultConfig(), "account name argument")
+	if strings.Contains(o.stderr, "does not exist") {
+		t.Errorf("the message is about the missing file: %s", o.stderr)
+	}
+	other.wantNoProfile(t)
 }
 
 // wantFileError checks an error of the configuration file: one line that
@@ -312,6 +310,9 @@ func TestErrorsOfTheFile(t *testing.T) {
 		// Scenario "Unknown account": no bw process, also not for home.
 		{"unknown account after a known one", valid, []string{"home", "work"}, []string{`"work"`}},
 		{"invalid account name", valid, []string{"a.b"}, []string{"account name argument"}},
+		// Scenario "Name that starts with a hyphen or an underscore".
+		{"section name that starts with a hyphen", valid + s.namedAccount("-x", "https://vault.example.org"), []string{"home"}, []string{"account.-x", "account name"}},
+		{"section name that starts with an underscore", valid + s.namedAccount("_x", "https://vault.example.org"), []string{"home"}, []string{"account._x", "account name"}},
 		{"server not HTTPS", strings.Replace(valid, "https://", "http://", 1), []string{"home"}, []string{"account.home.server"}},
 		{"organization twice", valid + "organizations = [\"" + flagOrgA + "\", \"" + flagOrgA + "\"]\n", []string{"home"}, []string{"account.home.organizations"}},
 		{"target in the defaults", valid + "[defaults]\ntarget = \"x\"\n", []string{"home"}, []string{"defaults.target"}},
@@ -423,24 +424,24 @@ func TestUserDirectoryWithoutAHome(t *testing.T) {
 	s.wantNoProfile(t)
 }
 
-// Review fix 8.1 (C2): a valid account name that starts with "-" can be
-// named after "--", and a flag-like argument before it still cannot.
-func TestNameAfterTheTerminator(t *testing.T) {
+// Scenario "Name argument that starts with a hyphen": before a literal
+// "--" it is an unknown flag, after it an argument that fails the name
+// check. Neither repeats the argument, and no bw process starts.
+func TestNameArgumentThatStartsWithAHyphen(t *testing.T) {
 	s := newSandbox(t)
-	path := writeConfig(t, s.defaultConfig(), s.namedAccount("-x", "https://vault.example.org")+"bw = '"+fakeBW(t)+"'\n"+
-		s.namedAccount("home", "https://vault.example.org")+"bw = '"+fakeBW(t)+"'\n")
-	cfgs, err := backupArgs([]string{"--config", path, "--", "-x", "home"})
-	if err != nil {
-		t.Fatal(err)
+	path := writeConfig(t, s.defaultConfig(), s.account("https://vault.example.org")+"bw = '"+fakeBW(t)+"'\n")
+	o := runCommand(t, s.env, "backup", "-x")
+	if o.code != exitUsage || o.stdout != "" || o.stderr != backupUsage {
+		t.Errorf("want the usage text alone\n%s", o)
 	}
-	if got := accountsOf(cfgs); !reflect.DeepEqual(got, []string{"-x", "home"}) {
-		t.Errorf("accounts %v", got)
+	for _, args := range [][]string{{"--", "-x"}, {"home", "--", "-x"}} {
+		o = runCommand(t, s.env, append([]string{"backup"}, args...)...)
+		wantFileError(t, o, path, "account name argument")
+		if strings.Contains(o.stderr, "-x") {
+			t.Errorf("the message repeats -x: %s", o.stderr)
+		}
 	}
-	o := runCommand(t, s.env, "backup", "--", "-x")
-	if o.code != exitFailed || !strings.Contains(o.stdout, "Account 1 of 1: -x, ") {
-		t.Errorf("the account -x was not backed up\n%s", o)
-	}
-	wantBackupUsage(t, runCommand(t, s.env, "backup", "home", "--", "-x"), "flags come before the account names")
+	s.wantNoProfile(t)
 }
 
 // Review fix 8.2 (C3): an invalid name given twice is not repeated in the

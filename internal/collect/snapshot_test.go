@@ -350,7 +350,7 @@ func TestUnparsableItemList(t *testing.T) {
 			wantCalls(t, v)
 
 			// The capture still goes to the verification, which fails it.
-			r := verify.Verify(capture.Parse(s.Input(downloads)), nil)
+			r := verify.Verify(capture.Parse(s.Input(downloads)))
 			if r.Verdict != verify.Failed {
 				t.Errorf("verdict %s, want failed", r.Verdict)
 			}

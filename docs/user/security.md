@@ -134,9 +134,3 @@ A release holds the archives, a file `SHA256SUMS` and, stored by GitHub, a build
 ## Leftovers
 
 An aborted run leaves a directory with the `.partial` marker that holds ciphertext only. It is never removed automatically, because it may belong to a run that is still in progress. Remove it by hand once you know that no run is active.
-
-Earlier versions of this program created one CLI profile per run, named `profile-<time>-<random>`, under the user cache directory: `$XDG_CACHE_HOME/bw-takeout/profiles` or `~/.cache/bw-takeout/profiles` on Linux, `~/Library/Caches/bw-takeout/profiles` on macOS and `%LocalAppData%\bw-takeout\profiles` on Windows. A run of such a version that was killed before its end could leave its profile behind, with access tokens and the encrypted vault cache. Each run lists every profile directory of this form, in that location and in the current one, with its path and age, and never removes it. The kept profiles of servers and their lock files are not listed. Once you know that no run of an earlier version is active, delete the listed directory with everything in it, for example on Linux or macOS:
-
-```sh
-rm -r -- "<listed path>"
-```
