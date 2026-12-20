@@ -10,6 +10,8 @@ rules:
     - Name affected requirements, documentation, existing ADRs and open evidence.
   design:
     - Justify lasting decisions. Check the ADR criteria from CONTRIBUTING.md.
+    - Name what the change makes unnecessary in code, specs, tests and documentation, and plan its removal.
+    - Handle a failure case only when it is observed or plausible (see the likelihood in .claude/agents/change-code-reviewer.md). Record a theoretical case as a limitation or leave it out.
   tasks:
     - Plan affected user and developer documentation as well as concrete failure-case tests.
     - Plan an ADR only if the ADR criteria are met.
@@ -30,15 +32,18 @@ operations:
       - >-
         Evaluate every finding yourself against the code, the spec delta and the design, and confirm it with a test where you can.
         Classify it as confirmed, rejected or needing a decision. A reviewer's claim is not proof, and a rejection needs a reason that holds in review.
+        Check the likelihood the reviewer gave as well. A finding that is only theoretical is rejected with that reason, or recorded in docs/user/limitations.md when a user should know it; it gets no code change and no test.
       - >-
-        Fix confirmed findings that stay within the specified behavior and scope without asking: add a section "Review fixes" to tasks.md with one task per finding, add a regression test that fails without the fix, implement the fix and mark the task done.
+        Fix confirmed findings that are observed or plausible and stay within the specified behavior and scope without asking: add a section "Review fixes" to tasks.md with one task per finding, add a regression test that fails without the fix, implement the fix and mark the task done.
+        Apply confirmed simplification findings the same way when they stay within the specified behavior and scope; a removal needs no new test.
         A finding whose fix would change specified behavior, the scope, a security assumption or an ADR needs a maintainer decision: present it with options and pause, as the apply instructions require for added scope.
       - >-
-        Record the review in design.md as earlier changes did: each fix under the affected decision with "(review of <date>)", and each rejected finding with its reason.
-        Update the documentation that the fixes affect.
+        Record the review in design.md in a section "Review" with one line per finding: its ID, the verdict and the fix or the reason.
+        Code comments state the reason for a fix itself and cite no review date or finding ID; they point to a design decision only when the reason is too long for the comment.
+        Update the documentation that the fixes affect. Test runs go into the PR description, not into docs/development/testing.md.
       - >-
-        After fixes, run the checks again and start one more round with fresh reviewers: always the code reviewer, and the security reviewer as well if a fix touched code or documentation relevant to security.
-        Tell them to check the section "Review fixes" in tasks.md first. Stop after this second round and report remaining findings to the user instead of starting a third.
+        After fixes, run the checks again. Start one more round with fresh reviewers only when a fix addressed a finding of severity high or touched code or documentation relevant to security: the code reviewer, and the security reviewer as well in the second case.
+        Tell them to check only the section "Review fixes" in tasks.md and the code it touches. Stop after this second round and report remaining findings to the user instead of starting a third.
       - >-
-        End with a review summary: every finding with its ID, verdict and fix or reason, the open decisions and the checks that ran.
+        End with a review summary: every finding with its ID, likelihood, verdict and fix or reason, the theoretical cases the reviewers listed, the open decisions and the checks that ran.
         Do not commit. The user decides when to commit.
