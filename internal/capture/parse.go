@@ -305,7 +305,7 @@ func parseItemList(doc Document, raw []byte) (*ItemList, error) {
 	return out, nil
 }
 
-// classify recognizes the format of an encrypted item (design D4) and, for
+// classify recognizes the format of an encrypted item from its form and, for
 // a legacy item, counts its passkeys.
 func classify(obj map[string]any, typ int) (Format, int) {
 	typeKey, knownType := typeObjectKeys[typ]
@@ -569,8 +569,8 @@ func dedupePerItem(items []ListedItem) []AttachmentRef {
 // chosen IDs are lowercase, as bw prints them.
 //
 // The collection plans its downloads with this function and the
-// verification builds its expected set with it, so the two always agree
-// (design D6 of capture-collection and of organization-export).
+// verification builds its expected set with it, so the two always agree,
+// also for the chosen organizations.
 func ScopedAttachments(chosen []string, lists ...*ItemList) []AttachmentRef {
 	inScope := map[string]bool{"": true}
 	for _, id := range chosen {

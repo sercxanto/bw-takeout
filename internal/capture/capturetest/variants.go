@@ -23,7 +23,7 @@ const (
 	ListedItemNotExported = "listed-item-not-exported"
 	ExportedItemNotListed = "exported-item-not-listed"
 
-	// Variants of the change archived-item-list (design D7).
+	// Variants of the archived item list.
 	ArchiveFilterIgnored               = "archive-filter-ignored"
 	ArchiveFilterIgnoredNoArchivedItem = "archive-filter-ignored-no-archived-item"
 	ListsDisagreeOnAttachments         = "lists-disagree-on-attachments"
@@ -33,10 +33,10 @@ const (
 	ArchivedListAbsent                 = "archived-list-absent"
 	ArchivedAttachmentDownloadMissing  = "archived-attachment-download-missing"
 
-	// Variant of the change capture-collection (design D9).
+	// Variant with decryption error lines.
 	DecryptionErrorLines = "decryption-error-lines"
 
-	// Variants of the change bw-version-2026-11-2 (design D5). Each one
+	// Variants with P-384 and P-521 passkeys. Each one
 	// changes the second passkey of the passkey login.
 	ValidP384Passkey        = "valid-p384-passkey"
 	P384UnparsableKey       = "p384-unparsable-key"

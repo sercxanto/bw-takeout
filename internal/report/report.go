@@ -13,20 +13,18 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
-// Exit statuses of a backup (design D7). 0, 1, 2 and 3 mean the same as
-// for verify.
+// Exit statuses of a backup. 0, 1, 2 and 3 mean the same as for verify.
 const (
 	ExitVerified   = 0
 	ExitFailed     = 1
 	ExitUsage      = 2
 	ExitUnverified = 3
-	// ExitIncompleteTeardown: a generation is published, but the profile
-	// had to be removed and could not be (design D3 of the change
-	// simple-logout-and-retry). A failed logout alone does not give it.
+	// ExitIncompleteTeardown: a generation is published, but the profile had to
+	// be removed and could not be. A failed logout alone does not give it.
 	ExitIncompleteTeardown = 4
 )
 
-// ExitStatus is the exit status of a run (design D7).
+// ExitStatus is the exit status of a run.
 func ExitStatus(o *run.Outcome) int {
 	switch {
 	case o.Published == nil:
@@ -44,7 +42,7 @@ func ExitStatus(o *run.Outcome) int {
 
 // Final writes the part of the report that follows the progress lines:
 // the verdict in full, the login attempts, the generation, a failure that
-// ended the run, the logout and the profile (design D8).
+// ended the run, the logout and the profile.
 func (w *Writer) Final(o *run.Outcome) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -67,8 +65,7 @@ var checkLabels = map[run.CheckInput]string{
 
 // failedCheck names the configuration file, the account and the path of the
 // input for a run from a file that failed a check. Such a run has no setup
-// lines, and the file may give a path only in a short form (design D8 of
-// named-accounts).
+// lines, and the file may give a path only in a short form.
 func (w *Writer) failedCheck(o *run.Outcome) {
 	if o.Setup.ConfigFile == "" || o.Failure == nil || o.Failure.Phase != run.PhaseChecks {
 		return
@@ -104,10 +101,9 @@ func (w *Writer) verdict(r *verify.Result) {
 }
 
 // Finding renders one finding or warning: severity, reason and each field
-// that is set. These are IDs, positions, counts and codes only (design D10
-// of capture-verification). A finding that an organization changed during
-// the capture ends with a hint to run again (design D10 of
-// organization-export).
+// that is set. These are IDs, positions, counts and codes only, never vault
+// content. A finding that an organization changed during the capture ends
+// with a hint to run again.
 func Finding(f verify.Finding) string {
 	parts := []string{clean(string(f.Severity)), clean(string(f.Reason))}
 	add := func(name, value string) {
@@ -137,8 +133,7 @@ func Finding(f verify.Finding) string {
 }
 
 // ending writes the number of login attempts of a run that made more than
-// one (design D5 of the change login-retry), the generation line and the
-// line of what ended the run.
+// one, the generation line and the line of what ended the run.
 func (w *Writer) ending(o *run.Outcome) {
 	if o.LoginAttempts > 1 {
 		w.line("Login:       %d attempts", o.LoginAttempts)
@@ -155,10 +150,9 @@ func (w *Writer) ending(o *run.Outcome) {
 		w.line("Generation:  none published")
 	}
 	// A failure after the first signal is replaced by the interrupt line,
-	// because the class of the last bw command says nothing about an
-	// interrupt the run recorded itself (design D6). A failure that ended
-	// the run before the signal is still named (review of 18 November
-	// 2026, second round).
+	// because the class of the last bw command says nothing about an interrupt
+	// the run recorded itself. A failure that ended the run before the signal is
+	// still named, also when an interrupt followed.
 	if f := o.Failure; f != nil && !(o.Interrupted && f.AfterInterrupt) {
 		w.line("Failed:      %s: %s", clean(string(f.Phase)), failureText(f.Err))
 	}
@@ -171,10 +165,9 @@ func (w *Writer) ending(o *run.Outcome) {
 }
 
 // failureText is the text of the failure that ended a run. A failed account
-// check names both addresses (design D8 of named-accounts). A refused
-// organization is named by its ID and the reason in words, and a failed
-// organization command by its operation, class and organization ID
-// (design D10 of organization-export). Every other failure is errText.
+// check names both addresses. A refused organization is named by its ID and
+// the reason in words, and a failed organization command by its operation,
+// class and organization ID. Every other failure is errText.
 func failureText(err error) string {
 	var ae *collect.AccountError
 	if errors.As(err, &ae) {

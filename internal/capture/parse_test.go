@@ -122,7 +122,7 @@ func TestModelHoldsNoOtherDecryptedField(t *testing.T) {
 		"ListedItem":    {"ID", "OrganizationID", "RevisionDate", "AttachmentIDs"},
 		"EncryptedItem": {"ID", "Type", "OrganizationID", "RevisionDate", "Format", "PasskeyCount"},
 		// FileNames is the one decrypted value kept outside the passkey
-		// checks, for the manifest only (design D5 of capture-collection).
+		// checks, for the manifest only.
 		"ItemList": {"Items", "DuplicateIDs", "DuplicateAttachments", "FileNames"},
 	}
 	for name, typ := range map[string]reflect.Type{
@@ -627,8 +627,7 @@ func TestDuplicateAttachmentPairs(t *testing.T) {
 }
 
 // The archived item list is parsed by the same rules as the default list,
-// and every rejection names the archived list (design D1 of
-// archived-item-list).
+// and every rejection names the archived list.
 func TestParseArchivedItemList(t *testing.T) {
 	t.Run("valid archived list", func(t *testing.T) {
 		c := mustParse(t, ct.Intact(t))
@@ -676,8 +675,7 @@ func TestParseArchivedItemList(t *testing.T) {
 	})
 }
 
-// The decryption error counts reach the capture unchanged (design D9 of
-// capture-collection).
+// The decryption error counts reach the capture unchanged.
 func TestParseCopiesDecryptionErrors(t *testing.T) {
 	t.Run("counts given", func(t *testing.T) {
 		in := ct.Intact(t).Input(t)
@@ -705,8 +703,7 @@ func TestParseCopiesDecryptionErrors(t *testing.T) {
 	})
 }
 
-// The item list keeps the file name of every attachment for the manifest
-// (design D5 of capture-collection).
+// The item list keeps the file name of every attachment for the manifest.
 func TestParseAttachmentFileNames(t *testing.T) {
 	first := capture.AttachmentRef{ItemID: ct.ItemPasskeyLogin, AttachmentID: ct.AttachmentFirst}
 	second := capture.AttachmentRef{ItemID: ct.ItemPasskeyLogin, AttachmentID: ct.AttachmentSecond}
@@ -759,8 +756,7 @@ func TestParseAttachmentFileNames(t *testing.T) {
 	})
 }
 
-// One function decides which attachments are expected (design D6 of
-// capture-collection and of organization-export).
+// One function decides which attachments are expected.
 func TestScopedAttachments(t *testing.T) {
 	ref := func(item, attachment string) capture.AttachmentRef {
 		return capture.AttachmentRef{ItemID: item, AttachmentID: attachment}
@@ -853,8 +849,7 @@ func TestScopedAttachments(t *testing.T) {
 	})
 }
 
-// The parsers keep revisionDate raw and never require it (design D4 of
-// organization-export).
+// The parsers keep revisionDate raw and never require it.
 func TestRevisionDateIsNotRequired(t *testing.T) {
 	for name, value := range map[string]any{"absent": nil, "number": json.Number("5"), "object": map[string]any{}} {
 		t.Run(name, func(t *testing.T) {

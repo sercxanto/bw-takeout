@@ -8,8 +8,8 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/config"
 )
 
-// The default location is below the user configuration directory (design
-// D5). The scenario "Default location on Linux".
+// The default location is below the user configuration directory. The
+// scenario "Default location on Linux".
 func TestDefaultPathOnLinux(t *testing.T) {
 	base := t.TempDir()
 	t.Setenv("HOME", base)

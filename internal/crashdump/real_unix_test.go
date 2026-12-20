@@ -16,7 +16,7 @@ const realHelperEnv = "BW_TAKEOUT_CRASHDUMP_HELPER"
 
 // TestRealLimitHelper is not a test of its own. TestRealLimit starts the
 // test binary with it, and it calls the real Limit and prints what it reads
-// afterwards (design D6), so that the test process keeps its own limits.
+// afterwards, so that the test process keeps its own limits.
 func TestRealLimitHelper(t *testing.T) {
 	if os.Getenv(realHelperEnv) == "" {
 		t.Skip("helper process for TestRealLimit, runs only when started by it")

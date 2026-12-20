@@ -9,9 +9,9 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/run"
 )
 
-// Scenario "Run with a configuration file" of the change named-accounts:
-// the file and the account come before bw, and the recipients file is named
-// with its resolved path (design D8).
+// Scenario "Run with a configuration file" of the spec backup-run: the file
+// and the account come before bw, and the recipients file is named with its
+// resolved path.
 func TestReportOfARunWithAConfigurationFile(t *testing.T) {
 	o := exampleOutcome()
 	o.Setup.ConfigFile = "/home/alice/.config/bw-takeout/config.toml"
@@ -77,8 +77,8 @@ func TestAccountFailureLines(t *testing.T) {
 	}
 }
 
-// Review fix 7.12 (C8): the lines of a failed check. A run from flags keeps
-// its two lines.
+// A failed check of a run with a configuration file names the file, the
+// account and the path. A run from flags keeps its two lines.
 func TestFailedCheckLines(t *testing.T) {
 	failed := func(configFile, path string) string {
 		o := &run.Outcome{Failure: &run.Failure{Phase: run.PhaseChecks, Err: &run.CheckError{Input: run.CheckBW, Path: path, Err: run.ErrBWNotFound}}}
@@ -101,8 +101,8 @@ func TestFailedCheckLines(t *testing.T) {
 	}
 }
 
-// Review fix 7.13 (S2): the certificate authority line, only for a run from
-// a configuration file.
+// The certificate authority line, only for a run from a configuration file:
+// the certificate authority file decides which server bw trusts.
 func TestCertificateAuthorityLine(t *testing.T) {
 	o := exampleOutcome()
 	o.Setup.CAFile = "/home/alice/ca.pem"

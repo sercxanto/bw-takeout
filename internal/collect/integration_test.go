@@ -28,9 +28,8 @@ import (
 )
 
 // The integration tests start the real bwcli.Client against the fake bw of
-// package bwclitest (design D11). The fake answers each command with one
-// fixed behavior, so a retry with a later success is tested at unit level
-// only.
+// package bwclitest. The fake answers each command with one fixed behavior,
+// so a retry with a later success is tested at unit level only.
 
 // fakePath is the fake bw, built once per package run.
 var fakePath string

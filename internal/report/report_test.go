@@ -31,8 +31,8 @@ const (
 // keptPath is the kept profile of the examples.
 const keptPath = "/home/u/.local/state/bw-takeout/profiles/vault.example.org-0123456789abcdef"
 
-// exampleOutcome is the example of design D8 as an outcome, with the
-// profile lines of design D9 of the change reuse-cli-profile.
+// exampleOutcome is the example report as an outcome, with the profile lines
+// of a kept profile.
 func exampleOutcome() *run.Outcome {
 	source := manifest.Source{ServerURL: "https://vault.example.org", AccountEmail: "user@example.org", AccountID: "8c1e0000-0000-4000-8000-000000000001"}
 	return &run.Outcome{
@@ -129,7 +129,7 @@ Profile:     kept
 
 // A run with one chosen organization: the setup line follows the
 // recipients, the scope and the limit name the organization, and a finding
-// names it (design D10 of organization-export).
+// names it.
 func TestReportWithOneOrganization(t *testing.T) {
 	o := exampleOutcome()
 	o.Setup.Organizations = []string{exampleOrganization}
@@ -239,8 +239,8 @@ func TestFindingLineOfAChangedOrganization(t *testing.T) {
 }
 
 // Exit status 4 means only that the profile had to be removed and could not
-// be (design D3 of the change simple-logout-and-retry): a failed logout
-// whose profile was removed leaves the status of the verdict.
+// be: a failed logout whose profile was removed leaves the status of the
+// verdict.
 func TestExitStatusTable(t *testing.T) {
 	published := func(verdict string) *publish.Published {
 		return &publish.Published{Name: "g", Path: "/t/g", Verdict: verdict}
@@ -302,7 +302,7 @@ func TestEndingLines(t *testing.T) {
 	interrupted.Published, interrupted.Verification = nil, nil
 	interrupted.Interrupted, interrupted.InterruptedIn = true, run.PhaseAttachments
 	interrupted.Failure = &run.Failure{Phase: run.PhaseAttachments, Err: &bwcli.Error{Op: bwcli.OpAttachment, Class: bwcli.ClassExit, ExitCode: 1}, AfterInterrupt: true}
-	// Review fix 9.9: a refused login, then a signal during the logout.
+	// A refused login, then a signal during the logout.
 	loginThenInterrupt := exampleOutcome()
 	loginThenInterrupt.Source, loginThenInterrupt.Downloads, loginThenInterrupt.Verification, loginThenInterrupt.Published = nil, nil, nil, nil
 	loginThenInterrupt.Failure = &run.Failure{Phase: run.PhaseLogin, Err: &bwcli.Error{Op: bwcli.OpLogin, Class: bwcli.ClassOutput, ExitCode: 0}}
@@ -373,8 +373,7 @@ func TestEndingLines(t *testing.T) {
 }
 
 // Scenario "Logout lines": every logout result has its own line, compared
-// exactly (design D4 of the change simple-logout-and-retry). The line of a
-// run that started no login has no duration.
+// exactly. The line of a run that started no login has no duration.
 func TestLogoutLines(t *testing.T) {
 	for _, c := range []struct {
 		attempts int
@@ -406,8 +405,7 @@ func TestLogoutLines(t *testing.T) {
 }
 
 // A run with more than one login attempt names their number before the
-// generation. A run with one attempt keeps its lines (design D5 of the
-// change login-retry).
+// generation. A run with one attempt keeps its lines.
 func TestLoginAttemptsLine(t *testing.T) {
 	for _, c := range []struct {
 		attempts int

@@ -13,7 +13,7 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
-// The tests of this file belong to the change multiple-accounts.
+// The tests of this file belong to the spec backup-run.
 
 func published(verdict, path string, logout run.LogoutResult) *run.Outcome {
 	l := run.Logout{Result: logout}
@@ -147,7 +147,7 @@ Profile:     kept
 	}
 }
 
-// An interrupt between two runs names no logout (design D4).
+// An interrupt between two runs names no logout.
 func TestInterruptBetweenRuns(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	report.NewCall(&stdout, &stderr, true).Interrupted()

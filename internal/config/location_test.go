@@ -20,3 +20,14 @@ func TestMissingOrUnreadableFile(t *testing.T) {
 	_, err = config.Load(unreadable, "home", testDirs(t))
 	wantError(t, unreadable, err, "cannot read", "bw-takeout backup-standalone")
 }
+
+// Without a home directory the user directories are unknown. adrg/xdg falls
+// back to / as the home directory, which would make xdg:documents silently
+// mean /Documents.
+func TestSystemDirsWithoutAHome(t *testing.T) {
+	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
+	if got := config.SystemDirs(); got != (config.Dirs{}) {
+		t.Errorf("directories without a home: %+v", got)
+	}
+}

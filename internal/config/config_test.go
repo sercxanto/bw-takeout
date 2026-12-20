@@ -238,7 +238,7 @@ func TestNameThatStartsWithAHyphenOrAnUnderscore(t *testing.T) {
 	}
 }
 
-// Dotted keys under [account] decode like a section (design D3).
+// Dotted keys under [account] decode like a section.
 func TestDottedKeysAreASection(t *testing.T) {
 	a, _ := mustLoad(t, `
 [account]

@@ -11,8 +11,7 @@ import (
 )
 
 // hashDigits is the number of hexadecimal digits of the SHA-256 of the
-// normalized server address in a profile name (design D2 of the change
-// reuse-cli-profile).
+// normalized server address in a profile name.
 const hashDigits = 16
 
 // maxHostLength bounds the host part of a profile name, so that the name
@@ -68,13 +67,13 @@ func SameServer(a, b string) bool {
 }
 
 // Name returns the name of the kept profile of a server: the host in
-// lowercase, a hyphen and the first 16 hexadecimal digits of the SHA-256
-// of the normalized address (design D2). A character of the host other
-// than a lowercase letter, a digit, a dot or a hyphen becomes an
-// underscore, and a host whose first label is a reserved device name of
-// Windows, such as con or com1, gets a leading underscore, so that the
-// name is valid as a file name on Linux, macOS and Windows (second review
-// of 6 December 2026, finding C3).
+// lowercase, a hyphen and the first 16 hexadecimal digits of the SHA-256 of
+// the normalized address. A character of the host other than a lowercase
+// letter, a digit, a dot or a hyphen becomes an underscore, and a host whose
+// first label is a reserved device name of Windows, such as con or com1, gets
+// a leading underscore, so that the name is valid as a file name on Linux,
+// macOS and Windows. Older versions of Windows treat con.<anything> as the
+// device.
 func Name(server string) (string, error) {
 	norm, err := NormalizeServer(server)
 	if err != nil {

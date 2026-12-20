@@ -352,7 +352,7 @@ func TestCloneKeepsArchivedListBytes(t *testing.T) {
 }
 
 // The organization exports carry sentinels in every sensitive field, and
-// Sensitive returns them (task 4.4 of the change organization-export).
+// Sensitive returns them.
 func TestSentinelInEverySensitiveOrganizationField(t *testing.T) {
 	f := IntactOrganization(t)
 	checkSentinels(t, f)

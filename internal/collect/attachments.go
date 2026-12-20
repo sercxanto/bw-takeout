@@ -14,7 +14,7 @@ import (
 )
 
 // MaxAttempts is the number of attempts of one download that failed in a
-// way a retry can survive (design D8).
+// way a retry can survive.
 const MaxAttempts = 3
 
 // retryWaits are the waits before the second and the third attempt.
@@ -27,8 +27,8 @@ type Receiver func(archive.Attachment) error
 
 // Attachments downloads the planned attachments of the snapshot in order,
 // one at a time, and hands each successful download to receive before it
-// requests the next one (designs D2, D7, D8 and D10). It returns exactly one
-// download result per planned attachment.
+// requests the next one. It returns exactly one download result per planned
+// attachment.
 //
 // A failure of the receiver, a cancelled context and a failure of a
 // download that concerns the run as a whole end the collection: no download
@@ -67,7 +67,7 @@ func (c *Collector) Attachments(ctx context.Context, v Vault, s *Snapshot, recei
 	return downloads, nil
 }
 
-// download requests one attachment with the retries of design D8. It
+// download requests one attachment with the retries of MaxAttempts. It
 // returns the content on success, a download error class for a failed
 // download, or an error that ends the collection.
 func (c *Collector) download(ctx context.Context, v Vault, p PlannedAttachment) (bwcli.Output, capture.ErrorClass, error) {
@@ -97,7 +97,7 @@ func (c *Collector) download(ctx context.Context, v Vault, p PlannedAttachment) 
 	}
 }
 
-// classify maps the class of a failed download to the table of design D7.
+// classify maps the class of a failed download to its consequence.
 // failed is false for a failure that ends the collection. Any class the
 // table does not name ends the collection, so that an unknown case is never
 // treated more leniently than a known one.

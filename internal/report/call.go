@@ -12,10 +12,10 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
-// Call writes the report of a call over several accounts (design D5 and D6
-// of the change multiple-accounts): the skipped accounts, then for each run
-// a header and the report of one Writer, each block separated by an empty
-// line. It implements run.Calls and is safe for concurrent use.
+// Call writes the report of a call over several accounts: the skipped
+// accounts, then for each run a header and the report of one Writer, each
+// block separated by an empty line. It implements run.Calls and is safe for
+// concurrent use.
 type Call struct {
 	mu             sync.Mutex
 	stdout, stderr io.Writer
@@ -61,7 +61,7 @@ func (c *Call) Skipped(position, total int, o *run.Outcome) {
 	New(c.stdout, c.stderr).Final(o)
 }
 
-// Header is the line that names an account before its login (design D5).
+// Header is the line that names an account before its login.
 func Header(position, total int, cfg run.Config) string {
 	return fmt.Sprintf("Account %d of %d: %s, %s on %s", position, total, clean(cfg.Account), clean(cfg.Email), clean(cfg.Server))
 }
@@ -93,7 +93,7 @@ func (c *Call) Finish(position, total int, o *run.Outcome) {
 }
 
 // BetweenRunsMessage is written for an interrupt between two runs. No
-// logout is pending then (design D4).
+// logout is pending then.
 const BetweenRunsMessage = "Interrupted."
 
 // Interrupted writes the message of an interrupt between two runs to
@@ -104,7 +104,7 @@ func (c *Call) Interrupted() {
 	fmt.Fprintln(c.stderr, BetweenRunsMessage)
 }
 
-// The result words of the summary (design D6).
+// The result words of the summary.
 const (
 	ResultVerified   = "verified"
 	ResultUnverified = "unverified"
@@ -113,11 +113,11 @@ const (
 	ResultNotStarted = "not started"
 )
 
-// Summary writes the summary of a call over more than one account (design
-// D6): one line per account in the order of the call, with its result and
-// its generation or the reason it has none, and the exit status of the
-// call. names are the account names, outcomes the result of run.RunAll. A
-// call over one account has no summary.
+// Summary writes the summary of a call over more than one account: one line
+// per account in the order of the call, with its result and its generation or
+// the reason it has none, and the exit status of the call. names are the
+// account names, outcomes the result of run.RunAll. A call over one account
+// has no summary.
 func Summary(w io.Writer, names []string, outcomes []*run.Outcome) {
 	if len(outcomes) <= 1 {
 		return
@@ -187,13 +187,12 @@ func failedText(o *run.Outcome) string {
 }
 
 // rank orders the exit statuses of the runs of a call: 1 before 4 before 3
-// before 0 (design D7).
+// before 0.
 var rank = map[int]int{ExitVerified: 0, ExitUnverified: 1, ExitIncompleteTeardown: 2, ExitFailed: 3}
 
-// CallExitStatus is the exit status of a call over one or more accounts:
-// the highest ranked status of its runs (design D7). A skipped account and
-// an account not started count as 1. A call over one account has the
-// status of that account.
+// CallExitStatus is the exit status of a call over one or more accounts: the
+// highest ranked status of its runs. A skipped account and an account not
+// started count as 1. A call over one account has the status of that account.
 func CallExitStatus(outcomes []*run.Outcome) int {
 	if len(outcomes) == 0 {
 		return ExitFailed

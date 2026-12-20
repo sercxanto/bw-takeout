@@ -45,10 +45,9 @@ func TestVariantsDifferOnlyInTheIntendedPlace(t *testing.T) {
 	}
 }
 
-// The variants cover every failure case that task 2.3 of the change
-// capture-verification, design D7 of the change archived-item-list, design
-// D9 of the change capture-collection, design D13 of the change
-// organization-export and design D5 of the change bw-version-2026-11-2 name.
+// The variants cover every failure case of the verification: the personal
+// exports, the archived list, the decryption error lines, the organization
+// exports and the P-384 and P-521 passkeys.
 func TestVariantsCoverTheNamedCases(t *testing.T) {
 	want := []string{
 		MissingItem, DuplicateID, OnePasskeyMissing, AllPasskeysDropped,
@@ -59,14 +58,14 @@ func TestVariantsCoverTheNamedCases(t *testing.T) {
 		ListsDisagreeOnAttachments, ListsDisagreeOnOrganization,
 		ArchivedListDuplicateID, ArchivedListInvalidJSON, ArchivedListAbsent,
 		ArchivedAttachmentDownloadMissing, DecryptionErrorLines,
-		// Design D13 of the change organization-export.
+		// Organization exports.
 		OrgItemMissingFromPlaintextExport, OrgExportHoldsOtherOrganization,
 		OrgItemListedAsPersonal, OrgRevisionDiffersBetweenExports,
 		OrgRevisionDiffersFromList, OrgListedItemNotExported,
 		OrgExportedItemNotListed, OrgBlobLoginItem, OrgEmptyPasskeyKey,
 		OrgPasswordProtectedExport, OrgDocumentAbsent, OrgDecryptionErrorLines,
 		OrgAttachmentDownloadMissing, OrgNotChosenItems,
-		// Design D5 of the change bw-version-2026-11-2.
+		// P-384 and P-521 passkeys.
 		ValidP384Passkey, P384UnparsableKey, P256DeclaredWithP384Key,
 		P384DeclaredWithP256Key, P521Passkey, OrgP384Passkey,
 	}
@@ -181,8 +180,8 @@ func TestVariantContent(t *testing.T) {
 		}
 	})
 
-	// The variants of design D5 of the change bw-version-2026-11-2: the
-	// declared curve, and the curve of the key value.
+	// The variants with P-384 passkeys: the declared curve, and the curve of
+	// the key value.
 	curveOf := func(t *testing.T, p map[string]any) string {
 		t.Helper()
 		key, err := parse(p)
@@ -295,7 +294,7 @@ func TestVariantContent(t *testing.T) {
 	})
 }
 
-// The variants of the change archived-item-list hold what they claim.
+// The variants of the archived list hold what they claim.
 func TestArchivedVariantContent(t *testing.T) {
 	build := func(name string) *Fixture { return VariantByName(t, name).Build(t) }
 	ids := func(items []any) []string {

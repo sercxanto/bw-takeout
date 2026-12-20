@@ -9,8 +9,8 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/collect"
 )
 
-// Requirement "The account is confirmed after the status" of the change
-// named-accounts.
+// Requirement "The account is confirmed after the status" of the spec
+// capture-collection.
 
 func TestAccountAccepted(t *testing.T) {
 	for _, c := range []struct {

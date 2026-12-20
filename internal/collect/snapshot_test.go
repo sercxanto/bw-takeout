@@ -36,7 +36,7 @@ func statusAt(last time.Time) bwcli.Status {
 }
 
 // docsOf returns the four rendered documents of a fixture, in the order of
-// design D4.
+// the collection.
 func docsOf(t *testing.T, f *ct.Fixture) [4][]byte {
 	t.Helper()
 	in := f.Input(t)
@@ -168,9 +168,9 @@ func TestVaultNotUnlocked(t *testing.T) {
 	}
 }
 
-// The comparison is "at or after" at millisecond precision (design D3). t0
-// has a sub-millisecond part, so a last sync time in the same millisecond
-// is accepted although it lies before t0 in nanoseconds.
+// The comparison is "at or after" at millisecond precision. t0 has
+// a sub-millisecond part, so a last sync time in the same millisecond is
+// accepted although it lies before t0 in nanoseconds.
 func TestFreshnessAtMillisecondPrecision(t *testing.T) {
 	ms := t0.Truncate(time.Millisecond)
 	for _, tc := range []struct {
@@ -366,8 +366,7 @@ func TestUnparsableItemList(t *testing.T) {
 	})
 }
 
-// The plan carries the file names, from the default list first (design
-// D5).
+// The plan carries the file names, from the default list first.
 func TestPlanFileNames(t *testing.T) {
 	s := mustSnapshot(t, snapshotVault(t, ct.Intact(t), freshStatus()))
 	want := []collect.PlannedAttachment{

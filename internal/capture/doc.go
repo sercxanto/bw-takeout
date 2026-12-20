@@ -1,9 +1,11 @@
 // Package capture holds the data model of one capture of a personal vault
 // and of the chosen organizations, and the parsers that turn the documents
 // the official bw CLI emitted into that model. It starts no process and
-// reads no file. See the design of the change capture-verification,
-// decisions D1, D3 and D4, and of the change organization-export, decision
-// D4.
+// reads no file. Parsing is separate from judging, so that a changed CLI
+// output shape touches only the parsers. The encrypted export is the second
+// inventory, and an encrypted item is classified by its form. Each chosen
+// organization has its own input, and the raw revision dates are kept so
+// that the verification can compare them.
 //
 // # Evidence level
 //
@@ -216,11 +218,11 @@
 // caller can write it into the encrypted manifest, and for no other use: no
 // check reads it, and it never identifies an attachment. The first
 // occurrence of an ID pair wins, and a name that is absent or not a string
-// is empty without rejecting the list (design D5 of capture-collection).
+// is empty without rejecting the list, because no check relies on it.
 // [ScopedAttachments] decides which attachments are expected, for the
 // download plan and for the verification alike: those of personal items and
-// of items of the chosen organizations (design D6 of capture-collection and
-// of organization-export).
+// of items of the chosen organizations, so that the verification expects
+// exactly the downloads the collection requested.
 //
 // Filters ([listCiphers]): the list reads the same decrypted views as the
 // plaintext export, so partial items are missing from it
@@ -236,9 +238,9 @@
 // Produced by "bw list items --archived". It has the same form as the item
 // list and is parsed by the same rules. It is a document of its own, named
 // archived_item_list, and is never merged with the default list, so that a
-// rejection or a duplicate names the list it occurred in (design D1 of the
-// change archived-item-list). An absent archived list is a zero-length input
-// and is rejected as invalid JSON. An empty list is the two bytes "[]".
+// rejection or a duplicate names the list it occurred in. An absent archived
+// list is a zero-length input and is rejected as invalid JSON. An empty list
+// is the two bytes "[]".
 //
 // Observed live (report above, added case "archived item"): the default list
 // left one archived login out, both exports kept it, and the --archived list
@@ -326,10 +328,10 @@
 // their number for each document in [Input.DecryptionErrors] and for each
 // successful download in [Download.DecryptionErrors]. [Parse] copies the
 // document counts into [Capture.DecryptionErrors] unchanged. The zero value
-// means no lines, so an input without counts parses as before (design D9 of
-// capture-collection). The live probe observed such lines on the plaintext
-// export, the item list and attachment downloads, and none on the encrypted
-// export (docs/research/vaultwarden-live-probe-2026-11-14.md, result 6).
+// means no lines, so an input without counts parses as before. The live
+// probe observed such lines on the plaintext export, the item list and
+// attachment downloads, and none on the encrypted export
+// (docs/research/vaultwarden-live-probe-2026-11-14.md, result 6).
 //
 // [types]: https://github.com/bitwarden/clients/blob/91214c3b978edb5496a32a946451960fe7d44531/libs/tools/export-vault-core/src/types/bitwarden-json-export-types.ts#L14-L55
 // [buildJsonExport]: https://github.com/bitwarden/clients/blob/91214c3b978edb5496a32a946451960fe7d44531/libs/tools/export-vault-core/src/services/individual-vault-export.service.ts#L333-L361

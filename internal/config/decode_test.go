@@ -1,25 +1,10 @@
 package config_test
 
-import (
-	"testing"
+import "testing"
 
-	"github.com/sercxanto/bw-takeout/internal/config"
-)
-
-// Review fix 7.1 (S4, C4): without a home directory the user directories are
-// unknown. adrg/xdg falls back to / as the home directory, which would make
-// xdg:documents silently mean /Documents.
-func TestSystemDirsWithoutAHome(t *testing.T) {
-	t.Setenv("HOME", "")
-	t.Setenv("USERPROFILE", "")
-	if got := config.SystemDirs(); got != (config.Dirs{}) {
-		t.Errorf("directories without a home: %+v", got)
-	}
-}
-
-// Review fix 7.10 (found while checking C3): the library lets keys be added
-// below a key that holds an array and drops the array without an error, so
-// that a value could replace another one unnoticed.
+// The library lets keys be added below a key that holds an array and drops
+// the array without an error, so that a value could replace another one
+// unnoticed. The reader refuses such a section.
 func TestASectionIsNeverBuiltFromAnArray(t *testing.T) {
 	const rest = `
 [account.z]
@@ -63,8 +48,9 @@ account.z.recipients-file = "recipients.txt"
 	}
 }
 
-// Review fix 7.10 (C3): a section that dotted keys or an inline table have
-// made may be extended again without an error, but no key can be given a
+// A section that dotted keys or an inline table have made may be extended
+// again without an error, because the library accepts these two spellings
+// that TOML forbids and the documentation names them. No key can be given a
 // second value that way.
 func TestAKeyIsNeverGivenTwice(t *testing.T) {
 	for name, content := range map[string]string{
@@ -80,8 +66,9 @@ func TestAKeyIsNeverGivenTwice(t *testing.T) {
 	}
 }
 
-// Review fix 8.3 (second round, C3): a table written below a value was
-// dropped by a later list for that value, and an empty one by any list.
+// A table written below a value was dropped by a later list for that value,
+// and an empty one by any list. The reader refuses anything written below a
+// value.
 func TestNothingIsWrittenBelowAValue(t *testing.T) {
 	const list = `organizations = ["` + orgA + `"]` + "\n"
 	for name, c := range map[string]struct{ content, key string }{

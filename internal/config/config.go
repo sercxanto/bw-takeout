@@ -1,9 +1,9 @@
 // Package config reads the configuration file of the backup command: TOML
 // with a section [defaults] and one section [account.<name>] per account.
 // The whole file is read strictly and checked before the first bw process,
-// also the accounts a run does not use (design D2 to D5 of the change
-// named-accounts, ADR 0010). Without account names, every account is used
-// in the order of the file (design D2 of the change multiple-accounts).
+// also the accounts a run does not use, so that a mistake in another account
+// shows at once and not on the day that account is backed up (ADR 0010).
+// Without account names, every account is used in the order of the file.
 package config
 
 import (
@@ -80,7 +80,7 @@ type document struct {
 	Account  map[string]section `toml:"account"`
 }
 
-// The keys of an account section and of [defaults] (design D3).
+// The keys of an account section and of [defaults].
 var (
 	accountKeys = []string{"email", "server", "target", "recipients-file", "bw", "ca", "organizations"}
 	defaultKeys = []string{"server", "recipients-file", "bw", "ca"}
@@ -112,9 +112,8 @@ func Load(path, name string, dirs Dirs) (*Account, error) {
 
 // LoadAll reads the file at path and returns the accounts names in the order
 // given, or, without names, every account of the file in the order in which
-// its sections appear (design D2 of the change multiple-accounts). The whole
-// file is checked either way. Every error is an *Error. dirs are the user
-// directories that ~ and xdg: stand for.
+// its sections appear. The whole file is checked either way. Every error is
+// an *Error. dirs are the user directories that ~ and xdg: stand for.
 func LoadAll(path string, names []string, dirs Dirs) ([]*Account, error) {
 	// The file is read as given, so that the system decides what it names.
 	data, err := os.ReadFile(path)
@@ -181,10 +180,10 @@ func fileOrder(md toml.MetaData) []string {
 }
 
 // nameOf returns the absolute name of the file that path names, without
-// resolving symbolic links (design D4). filepath.Abs removes ".." from the
-// text, which names another directory where ".." follows a symbolic link,
-// also one through which the working directory was entered. Only then are
-// the links of the directory resolved. The last element stays as given.
+// resolving symbolic links. filepath.Abs removes ".." from the text, which
+// names another directory where ".." follows a symbolic link, also one
+// through which the working directory was entered. Only then are the links of
+// the directory resolved. The last element stays as given.
 func nameOf(path string) string {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -222,8 +221,8 @@ func nameOf(path string) string {
 // struct without regard to case, so that TARGET would silently replace
 // target, and takes an array of tables for an empty map. The first pass
 // therefore checks every key by its exact name; the second decodes into the
-// fixed structs, which rejects a value of the wrong type (design D2). No
-// message of the library is passed on, because they quote values.
+// fixed structs, which rejects a value of the wrong type. No message of the
+// library is passed on, because they quote values.
 func decode(text string) (*document, toml.MetaData, *Error) {
 	var raw map[string]any
 	md, err := toml.Decode(text, &raw)
