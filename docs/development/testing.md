@@ -358,6 +358,6 @@ Rule for a new entry: it needs a reason that holds in review, for example a plat
 
 ## Race Tests
 
-The step with the race detector in `ci.yml` runs on `ubuntu-24.04` only; vet and the tests with the skip report run on all three runners. A passing `test` job on macOS or Windows therefore includes no race tests. `TestWorkflowStructure` checks the condition.
+The step with the race detector in `ci.yml` runs on `ubuntu-24.04` only; vet and the tests with the skip report run on all three runners. A passing `test` job on macOS or Windows therefore includes no race tests.
 
 Reason: the platform-specific code holds no concurrency of its own. It is the process group and the interrupt signals in `internal/bwcli`, the directory flush and the rename retry in `internal/publish`, and the name comparison of environment variables in the fake `bw`. All of it runs sequentially. The goroutines and the shared state are in code that is the same on every platform, and the race detector judges happens-before relations, not the memory model of the hardware. Running it on macOS and Windows as well would repeat the Linux check at a higher cost. The remaining gap: a race that only a platform-specific timing makes visible is not looked for there. Before a review, `go test -race ./...` in the dev container stays the rule, see [getting started](getting-started.md).
