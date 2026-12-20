@@ -147,6 +147,13 @@ Standard output of a `bw` process SHALL be held in memory only and SHALL NOT be 
 - **WHEN** a command leaves a file in the working directory
 - **THEN** the command is reported as failed
 
+#### Scenario: bw leaves a core file
+- **WHEN** a `bw` command during the snapshot leaves a file named `core` in its working directory
+- **THEN** the command fails with the class stray file
+- **AND** the run ends with the status for no generation
+- **AND** the target holds exactly the entries it held before the run
+- **AND** the profile directory, with the file, no longer exists after the run
+
 #### Scenario: Output exceeds the limit
 - **WHEN** a command writes more to standard output than the limit allows
 - **THEN** the process is stopped

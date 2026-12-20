@@ -330,15 +330,6 @@ With the setup lines, the report SHALL name the crash dump protection of the run
 - **WHEN** a run on macOS has passed the checks
 - **THEN** the setup lines state that the core limit is zero
 
-### Requirement: A core file left by bw ends the run
-A file that a `bw` process leaves in its working directory, such as a core file that the system writes there after a crash, SHALL end the run with no generation, and teardown SHALL remove the profile together with that file.
-
-#### Scenario: bw leaves a core file
-- **WHEN** a `bw` command during the snapshot leaves a file named `core` in its working directory
-- **THEN** the run ends with the status for no generation
-- **AND** the target holds exactly the entries it held before the run
-- **AND** the profile directory, with the file, no longer exists after the run
-
 ### Requirement: Organizations are chosen by flag
 The standalone backup command SHALL accept the organization flag any number of times, each naming one organization ID to back up. The run of an account of the configuration file SHALL choose the organizations of the list of the account. An ID that does not have the UUID form, or an ID given twice, SHALL be a usage error, reported before any `bw` process starts. A run without a chosen organization SHALL back up the personal vault only.
 
@@ -375,26 +366,8 @@ When another run holds the lock of the profile of the same server, the run SHALL
 - **AND** its report names the server and states that another run is using the profile
 - **AND** the first run goes on unchanged
 
-### Requirement: A profile left logged in is logged out before the login
-Before its own login, a run with a kept profile SHALL query the status. When the status is not unauthenticated, the run SHALL report this and call the logout with the limit and the classes of the logout in teardown. When the profile is still not unauthenticated afterwards, the run SHALL replace the profile. The session key of the earlier run is not known and SHALL NOT be needed.
-
-#### Scenario: Profile left locked by a killed run
-- **WHEN** the kept profile reports locked before the login
-- **THEN** the report states that the profile was found logged in
-- **AND** the logout is called before the login
-- **AND** the run logs in with the same profile when the status afterwards reports unauthenticated
-
-#### Scenario: Logout before the login fails
-- **WHEN** the kept profile reports locked before the login and still reports locked after the logout
-- **THEN** the profile is replaced before the login
-- **AND** the report states that a new profile is used and that the server will list a new device
-
-#### Scenario: Profile logged out
-- **WHEN** the kept profile reports unauthenticated before the login
-- **THEN** no logout is called before the login
-
 ### Requirement: Report names the state of the profile
-Before the login, the report SHALL name the profile path and state whether the profile is new, reused, reused after a logout of a login left behind, or replaced, and for a replacement its reason and that the server will list a new device. At the end, it SHALL state whether the profile was kept or removed.
+Before the login, the report SHALL name the profile path and state whether the profile is new, reused or replaced, and for a replaced profile that the kept profile could not be used and that the server will list a new device. At the end, it SHALL state whether the profile was kept or removed.
 
 #### Scenario: Reused profile
 - **WHEN** a run uses the kept, logged-out profile of its server
@@ -405,8 +378,8 @@ Before the login, the report SHALL name the profile path and state whether the p
 - **THEN** the setup lines name the profile path and state that it is new
 
 #### Scenario: Replaced profile
-- **WHEN** a run replaces the kept profile because its working directory was not empty
-- **THEN** the setup lines state the replacement, its reason and that the server will list a new device
+- **WHEN** a run replaces the kept profile because its status query reported locked
+- **THEN** the setup lines state `replaced, the kept profile could not be used, the server will list a new device`
 
 #### Scenario: Profile kept
 - **WHEN** the logout succeeds

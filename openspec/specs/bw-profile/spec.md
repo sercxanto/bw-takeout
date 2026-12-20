@@ -6,8 +6,8 @@ Defines the CLI profile of a server: a kept, logged-out directory that is separa
 
 ## Requirements
 
-### Requirement: Profile is readable by the owner only
-On systems with POSIX permissions, the profile directory and the directories inside it SHALL be created so that only the owner can read or enter them. A run that reuses a kept profile SHALL require that every entry in it is owned by the user and is a directory or a regular file with one hard link, and SHALL set the directories back to this mode, before its first `bw` process. A run that finds another entry or cannot set the mode SHALL end before any `bw` process and name the path.
+### Requirement: Profile directories are readable by the owner only
+On systems with POSIX permissions, the profile directory and the directories inside it SHALL be created so that only the owner can read or enter them. A run that reuses a kept profile SHALL set these directories back to this mode before its first `bw` process. A run that cannot set the mode SHALL end before any `bw` process and name the path.
 
 #### Scenario: Permissions on Linux and macOS
 - **WHEN** a profile is created on Linux or macOS
@@ -16,12 +16,6 @@ On systems with POSIX permissions, the profile directory and the directories ins
 #### Scenario: Reused profile with a wider mode
 - **WHEN** a run on Linux or macOS reuses a kept profile whose data directory has mode 0777
 - **THEN** the profile directory and its subdirectories have mode 0700 before the first `bw` process
-
-#### Scenario: Reused profile with a file of a second hard link
-- **WHEN** a run on Linux or macOS reuses a kept profile whose `data.json` has a second hard link
-- **THEN** the run ends before any `bw` process
-- **AND** the failure names the path of `data.json`
-- **AND** the profile is unchanged
 
 ### Requirement: Separate data and working directories
 A profile SHALL provide one directory for the CLI data and a different, empty directory as the working directory of `bw` processes.
@@ -32,7 +26,7 @@ A profile SHALL provide one directory for the CLI data and a different, empty di
 - **AND** both are empty
 
 ### Requirement: Teardown keeps a logged-out profile
-Teardown SHALL attempt the logout once a login was started. It SHALL keep the profile directory when the logout succeeded or counted as not needed, and SHALL remove it with everything in it otherwise. The directory SHALL be removed also when the logout fails, ends at its limit or is skipped. A failed logout and a failed removal SHALL each be reported, and a failed removal SHALL name the directory.
+Teardown SHALL attempt the logout once a login was started. It SHALL keep the profile directory when the logout succeeded or counted as not needed and the working directory is empty, and SHALL remove it with everything in it otherwise. The directory SHALL be removed also when the logout fails, ends at its limit or is skipped. A failed logout and a failed removal SHALL each be reported, and a failed removal SHALL name the directory.
 
 #### Scenario: Teardown after a successful run
 - **WHEN** teardown runs after a login and the logout succeeds
@@ -44,6 +38,10 @@ Teardown SHALL attempt the logout once a login was started. It SHALL keep the pr
 - **WHEN** the logout fails during teardown
 - **THEN** the profile directory no longer exists
 - **AND** the failed logout is reported
+
+#### Scenario: File in the working directory at teardown
+- **WHEN** teardown runs after a logout that succeeded and the working directory holds a file
+- **THEN** the profile directory, with the file, no longer exists
 
 #### Scenario: Removal fails
 - **WHEN** the profile directory must be removed and cannot be
@@ -103,7 +101,7 @@ A run SHALL hold an exclusive lock on its profile from before its first `bw` pro
 - **THEN** both get the lock of their own profile
 
 ### Requirement: A kept profile that cannot be used is replaced
-A run SHALL replace a kept profile when its working directory is not empty, when the version or status query fails with it, or when it is still logged in after the logout before the login. Replacing SHALL remove the profile directory and create a new, empty one for the same server while the lock is held. A profile SHALL be replaced at most once per run.
+A run SHALL use a kept profile only when both of its directories exist, its working directory is empty, the version query succeeds with it and the status query reports unauthenticated for the server of the run. In every other case the run SHALL remove the profile directory and create a new, empty one for the same server while the lock is held, once per run and before the login. An interrupt SHALL end the run instead.
 
 #### Scenario: File left in the working directory
 - **WHEN** a run finds a file in the working directory of the kept profile
@@ -114,6 +112,17 @@ A run SHALL replace a kept profile when its working directory is not empty, when
 - **WHEN** the version query fails with the kept profile and succeeds with a new one
 - **THEN** the run continues with the new profile
 
+#### Scenario: Profile left logged in by a killed run
+- **WHEN** the status query of the kept profile reports locked
+- **THEN** the profile is replaced before the login
+- **AND** no logout is started before the login
+- **AND** the run logs in with the new profile
+
+#### Scenario: Kept profile names another server
+- **WHEN** the status query of the kept profile reports a server address other than that of the run
+- **THEN** the profile is replaced before the login
+- **AND** the run continues with the new profile
+
 #### Scenario: The new profile fails as well
 - **WHEN** the version query fails with the kept profile and with the new profile
 - **THEN** the run ends without a third profile
@@ -123,3 +132,8 @@ A run SHALL replace a kept profile when its working directory is not empty, when
 - **WHEN** the kept profile must be replaced and cannot be removed
 - **THEN** the failure is reported with the path of the directory
 - **AND** no login is started
+
+#### Scenario: Interrupt during the status query of the kept profile
+- **WHEN** an interrupt arrives while the status query of the kept profile runs
+- **THEN** the run ends as interrupted
+- **AND** the profile is not replaced
