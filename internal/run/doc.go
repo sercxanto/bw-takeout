@@ -24,10 +24,10 @@
 //  2. The lock and the profile of the server, the leftovers, and the
 //     version (D4, and D4 and D5 of the change reuse-cli-profile). A lock
 //     held by another run ends the run before any bw process. A kept
-//     profile then has its status queried, which must name the server of
-//     the run; a login an earlier run left behind is logged out first. A
-//     kept profile that bw cannot use or that stays logged in is replaced
-//     once by a new one.
+//     profile is used only when the version query succeeds with it and
+//     its status reports unauthenticated for the server of the run; any
+//     other kept profile is replaced once by a new one, without a logout.
+//     An interrupt ends the run instead of a replacement.
 //  3. Server and login. After a login that bw refused with an exit code,
 //     the user is asked whether to try again, up to three attempts in all,
 //     with a logout before each further one (design D1 to D4 of the change

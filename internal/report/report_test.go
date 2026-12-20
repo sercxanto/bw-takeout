@@ -482,8 +482,7 @@ func TestCrashDumpLine(t *testing.T) {
 	}
 }
 
-// Requirement "Report names the state of the profile" (design D9 of the
-// change reuse-cli-profile): the setup line of each state and the last line
+// Requirement "Report names the state of the profile": the setup line of each state and the last line
 // of each end, compared exactly.
 func TestProfileLines(t *testing.T) {
 	newDevice := ", the server will list a new device)\n"
@@ -493,14 +492,8 @@ func TestProfileLines(t *testing.T) {
 	}{
 		"Reused profile": {run.ProfileSetup{Path: keptPath, State: profile.StateReused}, "Profile:     " + keptPath + " (reused)\n"},
 		"New profile":    {run.ProfileSetup{Path: keptPath, State: profile.StateNew}, "Profile:     " + keptPath + " (new" + newDevice},
-		"Replaced profile": {run.ProfileSetup{Path: keptPath, State: profile.StateReplaced, Reason: profile.ReasonWorkDir},
-			"Profile:     " + keptPath + " (replaced, the working directory was not empty" + newDevice},
-		"Replaced after the logout": {run.ProfileSetup{Path: keptPath, State: profile.StateReplaced, Reason: profile.ReasonStillLoggedIn, FoundLoggedIn: true},
-			"Profile:     " + keptPath + " (replaced, it stayed logged in after the logout" + newDevice},
-		"Logged out first": {run.ProfileSetup{Path: keptPath, State: profile.StateReused, FoundLoggedIn: true, LoggedOutFirst: true},
-			"Profile:     " + keptPath + " (reused, found logged in and logged out first)\n"},
-		"Found logged in": {run.ProfileSetup{Path: keptPath, State: profile.StateReused, FoundLoggedIn: true},
-			"Profile:     " + keptPath + " (reused, found logged in)\n"},
+		"Replaced profile": {run.ProfileSetup{Path: keptPath, State: profile.StateReplaced},
+			"Profile:     " + keptPath + " (replaced, the kept profile could not be used" + newDevice},
 		"Control character": {run.ProfileSetup{Path: "/home/u/pro\x1b[2Jfiles/v-0123456789abcdef", State: profile.StateReused},
 			"Profile:     /home/u/pro?[2Jfiles/v-0123456789abcdef (reused)\n"},
 	} {

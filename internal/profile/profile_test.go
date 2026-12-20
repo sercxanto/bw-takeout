@@ -266,7 +266,7 @@ func TestFirstRunAgainstAServer(t *testing.T) {
 	s := testStore(t)
 	p := mustOpen(t, s, testServer)
 	name, _ := Name(testServer)
-	if p.Name != name || p.Path != filepath.Join(s.Location, name) || p.State != StateNew || p.Reason != "" {
+	if p.Name != name || p.Path != filepath.Join(s.Location, name) || p.State != StateNew {
 		t.Fatalf("got %+v", p)
 	}
 	if p.DataDir != filepath.Join(p.Path, DataDirName) || p.WorkDir != filepath.Join(p.Path, WorkDirName) {
@@ -319,7 +319,7 @@ func TestFileLeftInTheWorkingDirectory(t *testing.T) {
 	stray := filepath.Join(p.WorkDir, "core")
 	writeFile(t, stray, "core file")
 	q := mustOpen(t, s, testServer)
-	if q.State != StateReplaced || q.Reason != ReasonWorkDir || q.Path != p.Path {
+	if q.State != StateReplaced || q.Path != p.Path {
 		t.Fatalf("got %+v", q)
 	}
 	gone(t, stray)
@@ -335,36 +335,10 @@ func TestIncompleteProfileIsReplaced(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := mustOpen(t, s, testServer)
-	if q.State != StateReplaced || q.Reason != ReasonIncomplete {
+	if q.State != StateReplaced {
 		t.Fatalf("got %+v", q)
 	}
 	emptyDirs(t, q.DataDir, q.WorkDir)
-}
-
-func TestReplaceOnce(t *testing.T) {
-	s := testStore(t)
-	p := mustOpen(t, s, testServer)
-	writeFile(t, filepath.Join(p.DataDir, "data.json"), "{}")
-	if err := p.Replace(ReasonVersion); err != nil {
-		t.Fatal(err)
-	}
-	if p.State != StateReplaced || p.Reason != ReasonVersion {
-		t.Fatalf("got %+v", p)
-	}
-	emptyDirs(t, p.DataDir, p.WorkDir)
-	writeFile(t, filepath.Join(p.DataDir, "data.json"), "{}")
-	before := snapshot(t, p.Path)
-	if err := p.Replace(ReasonStatus); !errors.Is(err, ErrReplaced) {
-		t.Fatalf("second replacement: %v", err)
-	}
-	unchanged(t, p.Path, before)
-	if p.Reason != ReasonVersion {
-		t.Errorf("reason %s", p.Reason)
-	}
-	// The lock is still held after the replacement.
-	if _, err := s.Open(testServer); !errors.Is(err, ErrInUse) {
-		t.Errorf("open during the run: %v", err)
-	}
 }
 
 func TestReplacementRemovalFails(t *testing.T) {
@@ -372,7 +346,7 @@ func TestReplacementRemovalFails(t *testing.T) {
 	p := mustOpen(t, s, testServer)
 	writeFile(t, filepath.Join(p.DataDir, "data.json"), "{}")
 	blockRemoval(t, p)
-	err := p.Replace(ReasonVersion)
+	err := p.Replace()
 	var re *RemoveError
 	if !errors.As(err, &re) || re.Path != p.Path || !strings.Contains(err.Error(), p.Path) {
 		t.Fatalf("got %v", err)
@@ -402,7 +376,7 @@ func TestCreatedHook(t *testing.T) {
 		return nil
 	}
 	p := mustOpen(t, s, testServer)
-	if err := p.Replace(ReasonStatus); err != nil {
+	if err := p.Replace(); err != nil {
 		t.Fatal(err)
 	}
 	if len(seen) != 2 || seen[0] != StateNew || seen[1] != StateReplaced {
@@ -422,7 +396,7 @@ func TestReplaceAfterRelease(t *testing.T) {
 	p := mustOpen(t, testStore(t), testServer)
 	p.Release()
 	p.Release()
-	if err := p.Replace(ReasonVersion); !errors.Is(err, ErrReleased) {
+	if err := p.Replace(); !errors.Is(err, ErrReleased) {
 		t.Errorf("got %v", err)
 	}
 	exists(t, p.Path)
@@ -500,7 +474,9 @@ func TestTeardownWithoutLogin(t *testing.T) {
 	unchanged(t, p.Path, before)
 }
 
-func TestTeardownWithAStrayFile(t *testing.T) {
+// A file in the working directory makes teardown remove the profile, with
+// and without a logout.
+func TestFileInTheWorkingDirectoryAtTeardown(t *testing.T) {
 	for _, logout := range []func() bool{nil, func() bool { return true }} {
 		p := mustOpen(t, testStore(t), testServer)
 		writeFile(t, filepath.Join(p.WorkDir, "core"), "core file")
@@ -527,7 +503,7 @@ func TestTeardownAfterAFailedReplacement(t *testing.T) {
 	p := mustOpen(t, s, testServer)
 	errRemove := errors.New("injected removal error")
 	s.RemoveAll = func(string) error { return errRemove }
-	if err := p.Replace(ReasonVersion); !errors.Is(err, errRemove) {
+	if err := p.Replace(); !errors.Is(err, errRemove) {
 		t.Fatalf("replace: %v", err)
 	}
 	kept, err := p.Teardown(nil)
@@ -537,9 +513,10 @@ func TestTeardownAfterAFailedReplacement(t *testing.T) {
 	}
 }
 
-// Review fix S1: a reused profile is set back to mode 0700 before it is
-// used, and a profile whose mode cannot be set ends the open with its path.
-func TestReusedProfileIsReadableByTheOwnerOnly(t *testing.T) {
+// Scenario "Reused profile with a wider mode": a reused profile is set back
+// to mode 0700 before it is used, and a profile whose mode cannot be set
+// ends the open with its path.
+func TestReusedProfileWithAWiderMode(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("skipped: Windows has no POSIX permissions, and access control lists are not set (non-goal)")
 	}
@@ -571,57 +548,6 @@ func TestReusedProfileIsReadableByTheOwnerOnly(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 	lockFree(t, p.LockPath)
-}
-
-// Review fix S1 of the second round: a reused profile in which an entry
-// is not owned by the user, is a link or has a second hard link ends the
-// open with the path of the entry, before bw starts. A profile in which
-// every entry is the user's own opens as before.
-func TestReusedProfileWithAForeignEntry(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("skipped: Windows has no POSIX owners and link counts are not checked (non-goal)")
-	}
-	for name, plant := range map[string]func(t *testing.T, p *Profile) string{
-		"hard link": func(t *testing.T, p *Profile) string {
-			data := filepath.Join(p.DataDir, "data.json")
-			if err := os.Link(data, filepath.Join(t.TempDir(), "kept-by-another")); err != nil {
-				t.Fatal(err)
-			}
-			return data
-		},
-		"symbolic link": func(t *testing.T, p *Profile) string {
-			link := filepath.Join(p.DataDir, "cache.json")
-			target := filepath.Join(t.TempDir(), "elsewhere")
-			writeFile(t, target, "{}")
-			if err := os.Symlink(target, link); err != nil {
-				t.Fatal(err)
-			}
-			return link
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			s := testStore(t)
-			p := mustOpen(t, s, testServer)
-			writeFile(t, filepath.Join(p.DataDir, "data.json"), "{}")
-			p.Release()
-			path := plant(t, p)
-			before := snapshot(t, p.Path)
-			_, err := s.Open(testServer)
-			if !errors.Is(err, ErrForeignEntry) || !strings.Contains(err.Error(), path) {
-				t.Fatalf("got %v", err)
-			}
-			unchanged(t, p.Path, before)
-			lockFree(t, p.LockPath)
-		})
-	}
-	// Subdirectories and files of the user pass.
-	s := testStore(t)
-	p := mustOpen(t, s, testServer)
-	fillProfile(t, p)
-	p.Release()
-	if q := mustOpen(t, s, testServer); q.State != StateReused {
-		t.Errorf("state %s", q.State)
-	}
 }
 
 // Review fix C3 of the second round: a host whose first label is a

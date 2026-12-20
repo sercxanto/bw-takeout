@@ -17,8 +17,8 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/run"
 )
 
-// The tests of the kept profile of the change reuse-cli-profile (design
-// D5 to D9). Several runs share one env and so one profile location. The
+// The tests of the kept profile: requirement "A kept profile that cannot be
+// used is replaced" of bw-profile and its neighbors. Several runs share one env and so one profile location. The
 // fake keeps its login state in the data directory, so a later run finds
 // the profile as the earlier one left it.
 
@@ -74,6 +74,26 @@ func (e *env) firstRun() reported {
 	return r
 }
 
+// replacedLine is the setup line of a replaced profile.
+func replacedLine(path string) string {
+	return "Profile:     " + path + " (replaced, the kept profile could not be used, the server will list a new device)\n"
+}
+
+// wantNoLogoutBeforeLogin fails when cmds hold a logout before the first
+// login.
+func wantNoLogoutBeforeLogin(t *testing.T, cmds []string) {
+	t.Helper()
+	for _, c := range cmds {
+		switch c {
+		case cmdLogin:
+			return
+		case cmdLogout:
+			t.Errorf("logout before the login: %v", cmds)
+			return
+		}
+	}
+}
+
 func wantOrder(t *testing.T, cmds []string, want ...string) {
 	t.Helper()
 	i := 0
@@ -125,43 +145,25 @@ func TestTwoRunsReuseTheProfile(t *testing.T) {
 	if third.status != report.ExitVerified || third.o.Setup.Profile.Path != path {
 		t.Fatalf("third run: status %d, profile %+v\n%s", third.status, third.o.Setup.Profile, third.stdout)
 	}
-	third.want(t, "Profile:     "+path+" (reused, found logged in and logged out first)\n", "Profile:     kept\n")
+	third.want(t, replacedLine(path), "Profile:     kept\n")
 	cmds = e.since(n)
-	wantOrder(t, cmds, cmdVersion, cmdStatus, cmdLogout, cmdStatus, cmdServer, cmdLogin, cmdLogout)
-	if countOf(cmds, cmdLogout) != 2 {
+	wantOrder(t, cmds, cmdVersion, cmdStatus, cmdVersion, cmdServer, cmdLogin, cmdLogout)
+	if countOf(cmds, cmdLogout) != 1 {
 		t.Errorf("commands %v", cmds)
 	}
 	e.wantProfileKept()
 	e.mu.Lock()
 	n = len(e.archived)
 	e.mu.Unlock()
-	if n != 0 {
-		t.Errorf("a profile was removed %d times", n)
+	if n != 1 {
+		t.Errorf("a profile was removed %d times, want 1", n)
 	}
 }
 
-// Scenario "Profile logged out".
-func TestProfileLoggedOut(t *testing.T) {
-	e := newEnv(t, keptScenarioOf(t, ct.Intact(t)))
-	e.firstRun()
-	n := len(e.commands())
-	r := e.runReported()
-	if r.status != report.ExitVerified {
-		t.Fatalf("status %d", r.status)
-	}
-	cmds := e.since(n)
-	for i, c := range cmds {
-		if c == cmdLogin {
-			if countOf(cmds[:i], cmdLogout) != 0 {
-				t.Errorf("logout before the login: %v", cmds)
-			}
-			break
-		}
-	}
-}
-
-// Scenario "Profile left locked by a killed run".
-func TestProfileLeftLockedByAKilledRun(t *testing.T) {
+// Scenario "Profile left logged in by a killed run": the kept profile
+// reports locked, and the run replaces it without a logout and logs in
+// with the new profile.
+func TestProfileLeftLoggedInByAKilledRun(t *testing.T) {
 	e := newEnv(t, keptScenarioOf(t, ct.Intact(t)))
 	e.firstRun()
 	e.leaveLoggedIn()
@@ -171,92 +173,34 @@ func TestProfileLeftLockedByAKilledRun(t *testing.T) {
 	if r.status != report.ExitVerified {
 		t.Fatalf("status %d\n%s", r.status, r.stdout)
 	}
-	p := r.o.Setup.Profile
-	if !p.FoundLoggedIn || !p.LoggedOutFirst || p.State != profile.StateReused || p.Path != path {
+	if p := r.o.Setup.Profile; p.State != profile.StateReplaced || p.Path != path {
 		t.Errorf("profile %+v", p)
 	}
-	r.want(t, "found logged in and logged out first")
-	wantOrder(t, e.since(n), cmdStatus, cmdLogout, cmdStatus, cmdLogin)
-	// The logout before the login carries no session key.
-	for _, rec := range e.records()[n:] {
-		cmd := strings.Join(rec.Args, " ")
-		if cmd == cmdLogin {
-			break
-		}
-		if _, ok := rec.Lookup("BW_SESSION"); ok {
-			t.Errorf("%s before the login got a session key", cmd)
-		}
-	}
-	e.wantProfileKept()
-}
-
-// Scenario "Logout before the login fails".
-func TestLogoutBeforeTheLoginFails(t *testing.T) {
-	good := keptScenarioOf(t, ct.Intact(t))
-	e := newEnv(t, good)
-	e.firstRun()
-	e.leaveLoggedIn()
-	failing := keptScenarioOf(t, ct.Intact(t))
-	failing.Commands[cmdLogout] = bwclitest.Behavior{Exit: 1, Stderr: stderrSentinel}
-	e.scenario, e.replacement = failing, &good
-	n := len(e.commands())
-	r := e.runReported()
-	if r.status != report.ExitVerified {
-		t.Fatalf("status %d\n%s", r.status, r.stdout)
-	}
-	p := r.o.Setup.Profile
-	if p.State != profile.StateReplaced || p.Reason != profile.ReasonStillLoggedIn || !p.FoundLoggedIn {
-		t.Errorf("profile %+v", p)
-	}
-	r.want(t, "Profile:     "+p.Path+" (replaced, "+string(profile.ReasonStillLoggedIn)+", the server will list a new device)\n")
+	r.want(t, replacedLine(path), "Profile:     kept\n")
 	cmds := e.since(n)
-	wantOrder(t, cmds, cmdVersion, cmdStatus, cmdLogout, cmdStatus, cmdVersion, cmdServer, cmdLogin, cmdLogout)
-	// The new profile is used without a status query before its login.
-	for i := len(cmds) - 1; i >= 0; i-- {
-		if cmds[i] == cmdVersion {
-			if cmds[i+1] != cmdServer {
-				t.Errorf("after the second version query: %v", cmds[i+1:])
-			}
-			break
-		}
-	}
+	wantOrder(t, cmds, cmdVersion, cmdStatus, cmdVersion, cmdServer, cmdLogin)
+	wantNoLogoutBeforeLogin(t, cmds)
 	e.wantProfileKept()
 }
 
-// The logout before the login stops at the limit, and the profile is
-// replaced.
-func TestLogoutBeforeTheLoginHangs(t *testing.T) {
-	good := keptScenarioOf(t, ct.Intact(t))
-	e := newEnv(t, good)
-	e.firstRun()
-	e.leaveLoggedIn()
-	hanging := keptScenarioOf(t, ct.Intact(t))
-	hanging.Commands[cmdLogout] = bwclitest.Behavior{Hang: true}
-	e.scenario, e.replacement = hanging, &good
-	e.deps.LogoutLimit = 200 * time.Millisecond
-	r := e.runReported()
-	if r.status != report.ExitVerified || r.o.Setup.Profile.State != profile.StateReplaced {
-		t.Fatalf("status %d, profile %+v\n%s", r.status, r.o.Setup.Profile, r.stdout)
-	}
-}
-
-// An interrupt during the logout before the login ends the run, and
-// teardown removes the profile, which may still hold the login.
-func TestInterruptDuringTheLogoutBeforeTheLogin(t *testing.T) {
+// Scenario "Interrupt during the status query of the kept profile": the
+// run ends as interrupted, and the kept profile is neither replaced nor
+// removed.
+func TestInterruptDuringTheStatusQueryOfTheKeptProfile(t *testing.T) {
 	e := newEnv(t, keptScenarioOf(t, ct.Intact(t)))
 	e.firstRun()
-	e.leaveLoggedIn()
 	hanging := keptScenarioOf(t, ct.Intact(t))
-	hanging.Commands[cmdLogout] = bwclitest.Behavior{Hang: true}
+	st := hanging.Commands[cmdStatus]
+	st.LoggedOut = &bwclitest.Behavior{Hang: true}
+	hanging.Commands[cmdStatus] = st
 	e.scenario = hanging
-	e.deps.LogoutLimit = 20 * time.Second
 	n := len(e.commands())
 	done := make(chan reported)
 	go func() { done <- e.runReported() }()
 	// The records of the first run are still in the kept profile.
-	for deadline := time.Now().Add(20 * time.Second); countOf(e.since(n), cmdLogout) == 0; {
+	for deadline := time.Now().Add(20 * time.Second); countOf(e.since(n), cmdStatus) == 0; {
 		if time.Now().After(deadline) {
-			t.Fatal("no logout before the login")
+			t.Fatal("no status query of the kept profile")
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
@@ -267,18 +211,23 @@ func TestInterruptDuringTheLogoutBeforeTheLogin(t *testing.T) {
 	case <-time.After(15 * time.Second):
 		t.Fatal("the run did not end")
 	}
-	if r.o.Failure == nil || r.o.Failure.Phase != run.PhaseProfileStatus || !r.o.Interrupted || r.status != report.ExitFailed {
+	if r.o.Failure == nil || r.o.Failure.Phase != run.PhaseProfileStatus || !errors.Is(r.o.Failure.Err, run.ErrInterrupted) ||
+		!r.o.Interrupted || r.status != report.ExitFailed {
 		t.Fatalf("failure %v, interrupted %v, status %d", r.o.Failure, r.o.Interrupted, r.status)
+	}
+	if p := r.o.Setup.Profile; p.State != profile.StateReused {
+		t.Errorf("profile %+v", p)
 	}
 	if countOf(e.since(n), cmdLogin) != 0 {
 		t.Errorf("login started: %v", e.since(n))
 	}
-	if r.o.ProfileKept || r.o.RemoveErr != nil {
-		t.Errorf("kept %v, remove error %v", r.o.ProfileKept, r.o.RemoveErr)
+	e.mu.Lock()
+	removals := len(e.archived)
+	e.mu.Unlock()
+	if removals != 0 {
+		t.Errorf("the profile was removed %d times", removals)
 	}
-	r.want(t, "Profile:     removed\n")
-	e.wantProfileRemoved()
-	e.wantUnlocked()
+	e.wantProfileKept()
 }
 
 // Scenario "Two runs against one server": a second run while the first
@@ -380,11 +329,10 @@ func TestVersionQueryFailsWithTheKeptProfile(t *testing.T) {
 	if r.status != report.ExitVerified {
 		t.Fatalf("status %d\n%s", r.status, r.stdout)
 	}
-	p := r.o.Setup.Profile
-	if p.State != profile.StateReplaced || p.Reason != profile.ReasonVersion || p.Path != path {
+	if p := r.o.Setup.Profile; p.State != profile.StateReplaced || p.Path != path {
 		t.Errorf("profile %+v", p)
 	}
-	r.want(t, "(replaced, "+string(profile.ReasonVersion)+", the server will list a new device)")
+	r.want(t, replacedLine(path))
 	if cmds := e.since(n); countOf(cmds, cmdVersion) != 2 || countOf(cmds, cmdStatus) == 0 || cmds[2] != cmdServer {
 		t.Errorf("commands %v", cmds)
 	}
@@ -394,7 +342,7 @@ func TestVersionQueryFailsWithTheKeptProfile(t *testing.T) {
 // Scenario "The new profile fails as well" of bw-profile.
 func TestTheNewProfileFailsAsWell(t *testing.T) {
 	e := newEnv(t, keptScenarioOf(t, ct.Intact(t)))
-	keptProfileTree(t, e)
+	path, _ := keptProfileTree(t, e)
 	failing := keptScenarioOf(t, ct.Intact(t))
 	failing.Commands[cmdVersion] = bwclitest.Behavior{Exit: 1, Stderr: stderrSentinel}
 	e.scenario = failing
@@ -416,15 +364,14 @@ func TestTheNewProfileFailsAsWell(t *testing.T) {
 	if removals != 1 {
 		t.Errorf("%d profiles replaced, want 1", removals)
 	}
-	r.want(t, "(replaced, "+string(profile.ReasonVersion)+", the server will list a new device)")
+	r.want(t, replacedLine(path))
 }
 
-// A kept profile whose status names no server is replaced (decision of 6
-// December 2026 on design D6).
+// A kept profile whose status names no server is replaced.
 func TestKeptProfileWithoutServerIsReplaced(t *testing.T) {
 	good := keptScenarioOf(t, ct.Intact(t))
 	e := newEnv(t, good)
-	keptProfileTree(t, e)
+	path, _ := keptProfileTree(t, e)
 	noServer := keptScenarioOf(t, ct.Intact(t))
 	st := noServer.Commands[cmdStatus]
 	st.LoggedOut = &bwclitest.Behavior{Stdout: bwclitest.StatusUnauthenticated}
@@ -435,43 +382,38 @@ func TestKeptProfileWithoutServerIsReplaced(t *testing.T) {
 	if r.status != report.ExitVerified {
 		t.Fatalf("status %d\n%s", r.status, r.stdout)
 	}
-	if p := r.o.Setup.Profile; p.State != profile.StateReplaced || p.Reason != profile.ReasonStatus {
+	if p := r.o.Setup.Profile; p.State != profile.StateReplaced {
 		t.Errorf("profile %+v", p)
 	}
+	r.want(t, replacedLine(path))
 	wantOrder(t, e.since(n), cmdVersion, cmdStatus, cmdVersion, cmdServer, cmdLogin)
 }
 
-// A kept profile whose status names another server ends the run before
-// the login with the class profile not used, and stays as it was.
-func TestKeptProfileReportsAnotherServerInTheRun(t *testing.T) {
-	e := newEnv(t, keptScenarioOf(t, ct.Intact(t)))
-	_, before := keptProfileTree(t, e)
+// Scenario "Kept profile names another server": the profile is replaced,
+// and the run continues with the new one and publishes.
+func TestKeptProfileNamesAnotherServer(t *testing.T) {
+	good := keptScenarioOf(t, ct.Intact(t))
+	e := newEnv(t, good)
+	path, _ := keptProfileTree(t, e)
 	other := keptScenarioOf(t, ct.Intact(t))
 	st := other.Commands[cmdStatus]
 	st.LoggedOut = &bwclitest.Behavior{Stdout: `{"serverUrl":"https://other.example.test","status":"unauthenticated"}`}
 	other.Commands[cmdStatus] = st
-	e.scenario = other
-	// The scenario file is rewritten, so the tree is compared without it.
+	e.scenario, e.replacement = other, &good
 	n := len(e.commands())
 	r := e.runReported()
-	if r.o.Failure == nil || r.o.Failure.Phase != run.PhaseProfileStatus || bwcli.ClassOf(r.o.Failure.Err) != bwcli.ClassProfileNotUsed {
-		t.Fatalf("failure %v", r.o.Failure)
+	if r.status != report.ExitVerified || r.o.Failure != nil {
+		t.Fatalf("status %d, failure %v\n%s", r.status, r.o.Failure, r.stdout)
 	}
-	if cmds := e.since(n); countOf(cmds, cmdLogin) != 0 || countOf(cmds, cmdLogout) != 0 {
-		t.Errorf("commands %v", cmds)
+	if p := r.o.Setup.Profile; p.State != profile.StateReplaced || p.Path != path {
+		t.Errorf("profile %+v", p)
 	}
-	if !r.o.ProfileKept || r.status != report.ExitFailed {
-		t.Errorf("kept %v, status %d", r.o.ProfileKept, r.status)
+	r.want(t, replacedLine(path), "Profile:     kept\n")
+	wantOrder(t, e.since(n), cmdVersion, cmdStatus, cmdVersion, cmdServer, cmdLogin, cmdLogout)
+	if r.o.Published == nil {
+		t.Error("nothing published")
 	}
-	after := hashTree(t, e.location)
-	for path, sum := range before {
-		if strings.HasSuffix(path, bwclitest.ScenarioFile) || strings.HasSuffix(path, bwclitest.RecordFile) {
-			continue
-		}
-		if after[path] != sum {
-			t.Errorf("%s changed", path)
-		}
-	}
+	e.wantProfileKept()
 }
 
 // Scenario "Removal fails" of "A kept profile that cannot be used is
@@ -497,11 +439,13 @@ func TestReplacementRemovalFailsInTheRun(t *testing.T) {
 	e.wantUnlocked()
 }
 
-// Review fix C3: a bw that cannot start never read the profile, so the
-// kept profile is not replaced.
-func TestBWThatCannotStartKeepsTheProfile(t *testing.T) {
+// A bw that cannot start fails with the kept profile, so the profile is
+// replaced once; the version query of the new profile fails the same way
+// and ends the run before the login, and teardown keeps the new profile.
+func TestBWThatCannotStartReplacesTheProfile(t *testing.T) {
 	e := newEnv(t, keptScenarioOf(t, ct.Intact(t)))
 	path, _ := keptProfileTree(t, e)
+	n := len(e.commands())
 	notBW := filepath.Join(e.root, "not-bw.txt")
 	if err := os.WriteFile(notBW, []byte("not a program\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -511,16 +455,25 @@ func TestBWThatCannotStartKeepsTheProfile(t *testing.T) {
 	if r.o.Failure == nil || r.o.Failure.Phase != run.PhaseVersion || bwcli.ClassOf(r.o.Failure.Err) != bwcli.ClassStart {
 		t.Fatalf("failure %v", r.o.Failure)
 	}
-	if p := r.o.Setup.Profile; p.State != profile.StateReused || p.Path != path {
+	if p := r.o.Setup.Profile; p.State != profile.StateReplaced || p.Path != path {
 		t.Errorf("profile %+v", p)
 	}
 	e.mu.Lock()
 	removals := len(e.archived)
 	e.mu.Unlock()
-	if removals != 0 {
-		t.Errorf("the profile was removed %d times", removals)
+	if removals != 1 {
+		t.Errorf("the profile was removed %d times, want 1", removals)
 	}
-	e.wantProfileKept()
+	if cmds := e.since(n); countOf(cmds, cmdLogin) != 0 {
+		t.Errorf("login started: %v", cmds)
+	}
+	if !r.o.ProfileKept {
+		t.Error("the new profile was not kept")
+	}
+	if _, err := os.Stat(filepath.Join(path, profile.DataDirName)); err != nil {
+		t.Errorf("new profile: %v", err)
+	}
+	e.wantUnlocked()
 }
 
 // Review fix of the security review: a replacement whose removal failed

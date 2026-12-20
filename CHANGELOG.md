@@ -14,6 +14,7 @@ Each change that users can see adds its line under `Unreleased`, below one of th
 ### Changed
 
 - An account name, in the configuration file and on the command line, now starts with a letter or a digit. Rename a section such as `[account.-x]` or `[account._x]` that worked with `v0.1.0-rc.1`; the program refuses the file and names the section until you do. `--account` no longer shows a hint for the new form and is an unknown flag like any other.
+- A kept CLI profile that a killed run left logged in, that names another server, or with which `bw --version` or `bw status` fails is now replaced by a new one, instead of being logged out first or ending the run. The report says `replaced, the kept profile could not be used, the server will list a new device`, and the server lists one new device.
 
 ### Removed
 

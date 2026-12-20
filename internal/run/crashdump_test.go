@@ -78,6 +78,8 @@ func TestCrashDumpsLimitedBeforeTargetCheck(t *testing.T) {
 	}
 }
 
+// Scenario "bw leaves a core file" of "Output stays in memory" in
+// bw-invocation.
 func TestBWLeavesACoreFile(t *testing.T) {
 	s := scenarioOf(t, ct.Intact(t))
 	b := s.Commands["export --format json --raw"]
