@@ -15,6 +15,10 @@ Each change that users can see adds its line under `Unreleased`, below one of th
 
 - An account name, in the configuration file and on the command line, now starts with a letter or a digit. Rename a section such as `[account.-x]` or `[account._x]` that worked with `v0.1.0-rc.1`; the program refuses the file and names the section until you do. `--account` no longer shows a hint for the new form and is an unknown flag like any other.
 - A kept CLI profile that a killed run left logged in, that names another server, or with which `bw --version` or `bw status` fails is now replaced by a new one, instead of being logged out first or ending the run. The report says `replaced, the kept profile could not be used, the server will list a new device`, and the server lists one new device.
+- Exit status 4 now means only that a backup was published but its CLI profile had to be removed and could not be. A published backup whose logout failed and whose profile was removed ends with the status of its verdict, 0 or 3, and the summary of a call no longer adds `, logout failed`.
+- The `Logout:` line of the report reads `ok`, `not needed`, or `failed (<reason>)`, where the reason is `bw is still logged in`, `the status query failed`, `stopped at the limit` or `stopped by the second interrupt`. The lines `not needed, bw reported no login`, `stopped at the limit` and `skipped by the interrupt` are gone.
+- A second Ctrl-C stops the logout as its limit of 10 seconds does, and prints `Interrupted again. Stopping the logout.`; the first prints `Press Ctrl-C again to stop the logout.`. A first Ctrl-C that arrives while the run already logs out no longer skips the logout.
+- In a call over several accounts, a login failure other than a login that `bw` refused with an exit code ends the call after the teardown of that account, for example Ctrl-C at a prompt of `bw`, a login without a terminal or one without a session key. Later accounts are not started, and no `Interrupted.` is printed for it.
 
 ### Removed
 

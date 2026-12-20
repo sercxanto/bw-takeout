@@ -1,12 +1,12 @@
 package run_test
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/sercxanto/bw-takeout/internal/bwcli"
 	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
@@ -158,55 +158,58 @@ func TestPanicKeepsTeardown(t *testing.T) {
 	}
 }
 
-// Review fix 9.4 (C5): the cause of the teardown context decides, also
-// when bw ended on its own with a non-zero exit code.
-func TestLogoutResultByCause(t *testing.T) {
-	exit := &bwcli.Error{Op: bwcli.OpLogout, Class: bwcli.ClassExit, ExitCode: 1}
-	cancelled := &bwcli.Error{Op: bwcli.OpLogout, Class: bwcli.ClassCancelled, ExitCode: bwcli.NoExitCode}
-	for _, c := range []struct {
-		err   error
-		ended string
-		want  run.LogoutResult
-		class bwcli.Class
+// The one question after a logout (design D1 of the change
+// simple-logout-and-retry): the cause of the end of the context decides
+// first, also when bw ended on its own with a non-zero exit code; then the
+// status query without the session key.
+func TestLogOutReasons(t *testing.T) {
+	exit1 := bwclitest.Behavior{Exit: 1, Stderr: stderrSentinel}
+	unauthenticated := bwclitest.Behavior{Stdout: `{"serverUrl":null,"lastSync":null,"status":"unauthenticated"}`}
+	for name, c := range map[string]struct {
+		logout, status bwclitest.Behavior
+		cause          error
+		want           run.LogoutResult
+		reason         run.LogoutReason
+		processes      int
 	}{
-		{nil, "", run.LogoutOK, ""},
-		{exit, "", run.LogoutFailed, bwcli.ClassExit},
-		{exit, "skipped", run.LogoutSkipped, ""},
-		{exit, "limit", run.LogoutLimit, ""},
-		{cancelled, "skipped", run.LogoutSkipped, ""},
-		{cancelled, "limit", run.LogoutLimit, ""},
+		"logout succeeds":        {bwclitest.Behavior{Stdout: "You have logged out.\n"}, unauthenticated, nil, run.LogoutOK, "", 1},
+		"bw holds no login":      {exit1, unauthenticated, nil, run.LogoutNotNeeded, "", 2},
+		"bw is still logged in":  {exit1, bwclitest.Behavior{Stdout: statusLocked}, nil, run.LogoutFailed, run.ReasonStillLoggedIn, 2},
+		"the status query fails": {exit1, exit1, nil, run.LogoutFailed, run.ReasonStatusFailed, 2},
+		"stopped at the limit":   {exit1, unauthenticated, run.ErrLogoutLimit, run.LogoutFailed, run.ReasonLimit, 0},
+		"stopped by the second":  {exit1, unauthenticated, run.ErrSecondInterrupt, run.LogoutFailed, run.ReasonSecondInterrupt, 0},
+		"ended by the first":     {exit1, unauthenticated, context.Canceled, run.LogoutFailed, run.ReasonStillLoggedIn, 0},
 	} {
-		got, class := run.LogoutResultOf(c.err, c.ended)
-		if got != c.want || class != c.class {
-			t.Errorf("%v with %q: %s %q, want %s %q", c.err, c.ended, got, class, c.want, c.class)
-		}
-	}
-}
-
-// The class not_logged_in of a failed logout counts as not needed, unless
-// the limit or an interrupt ended the logout first (design D4 of the change
-// logout-when-logged-out). Every other class stays failed.
-func TestLogoutResultOfNotLoggedIn(t *testing.T) {
-	failure := func(class bwcli.Class) error {
-		return &bwcli.Error{Op: bwcli.OpLogout, Class: class, ExitCode: 1}
-	}
-	for _, c := range []struct {
-		err   error
-		ended string
-		want  run.LogoutResult
-		class bwcli.Class
-	}{
-		{failure(bwcli.ClassNotLoggedIn), "", run.LogoutNotLoggedIn, ""},
-		{failure(bwcli.ClassNotLoggedIn), "skipped", run.LogoutSkipped, ""},
-		{failure(bwcli.ClassNotLoggedIn), "limit", run.LogoutLimit, ""},
-		{failure(bwcli.ClassLocked), "", run.LogoutFailed, bwcli.ClassLocked},
-		{failure(bwcli.ClassPremiumRequired), "", run.LogoutFailed, bwcli.ClassPremiumRequired},
-		{failure(bwcli.ClassCancelled), "", run.LogoutFailed, bwcli.ClassCancelled},
-	} {
-		got, class := run.LogoutResultOf(c.err, c.ended)
-		if got != c.want || class != c.class {
-			t.Errorf("%v with %q: %s %q, want %s %q", c.err, c.ended, got, class, c.want, c.class)
-		}
+		t.Run(name, func(t *testing.T) {
+			dataDir, workDir := t.TempDir(), t.TempDir()
+			s := bwclitest.Scenario{Commands: map[string]bwclitest.Behavior{cmdLogout: c.logout, cmdStatus: c.status}}
+			if err := bwclitest.WriteScenario(dataDir, s); err != nil {
+				t.Fatal(err)
+			}
+			client, err := bwcli.New(bwcli.Config{Executable: fakePath, DataDir: dataDir, WorkDir: workDir})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancelCause(context.Background())
+			defer cancel(nil)
+			if c.cause != nil {
+				cancel(c.cause)
+			}
+			got := run.LogOut(ctx, client)
+			if got.Result != c.want || got.Reason != c.reason {
+				t.Errorf("got %s %q, want %s %q", got.Result, got.Reason, c.want, c.reason)
+			}
+			if got.LoggedOut() != (c.want != run.LogoutFailed) {
+				t.Errorf("logged out %v", got.LoggedOut())
+			}
+			recs, err := bwclitest.ReadRecords(dataDir)
+			if err != nil && c.processes > 0 {
+				t.Fatal(err)
+			}
+			if len(recs) != c.processes {
+				t.Errorf("%d processes, want %d", len(recs), c.processes)
+			}
+		})
 	}
 }
 
@@ -215,7 +218,7 @@ func TestLogoutResultOfNotLoggedIn(t *testing.T) {
 func TestFailureBeforeAnInterruptDuringTheLogout(t *testing.T) {
 	s := scenarioOf(t, ct.Intact(t))
 	s.Commands["login"] = bwclitest.Behavior{Stdout: "not a session key\n"}
-	s.Commands[cmdLogout] = bwclitest.Behavior{Hang: true}
+	s.Commands[cmdLogout] = bwclitest.Behavior{Stdout: "You have logged out.\n", DelayMillis: 1000}
 	e := newEnv(t, s)
 	go func() {
 		e.waitForCommand(cmdLogout)
@@ -225,36 +228,5 @@ func TestFailureBeforeAnInterruptDuringTheLogout(t *testing.T) {
 	if r.o.Failure == nil || r.o.Failure.Phase != run.PhaseLogin || r.o.Failure.AfterInterrupt || r.o.InterruptedIn != run.PhaseTeardown {
 		t.Fatalf("failure %+v, interrupted in %s", r.o.Failure, r.o.InterruptedIn)
 	}
-	r.want(t, "Failed:      login: bw login failed: output, exit code 0\n", "Interrupted during teardown.\n", "Logout:      skipped by the interrupt")
-}
-
-// Review fix 9.10 (R2-C2): a signal after the logout has ended changes
-// neither its result nor announces that it is skipped.
-func TestSignalAfterTheLogoutReturned(t *testing.T) {
-	s := scenarioOf(t, ct.Intact(t))
-	s.Commands[cmdLogout] = bwclitest.Behavior{Exit: 1, Stderr: stderrSentinel}
-	e := newEnv(t, s)
-	t.Cleanup(run.SetLogoutReturnedHook(func(interrupted func() bool) {
-		e.signals <- os.Interrupt
-		deadline := time.Now().Add(10 * time.Second)
-		for !interrupted() && time.Now().Before(deadline) {
-			time.Sleep(time.Millisecond)
-		}
-	}))
-	r := e.runReported()
-	if !r.o.Interrupted || r.o.InterruptedIn != run.PhaseTeardown {
-		t.Fatalf("interrupted %v in %s", r.o.Interrupted, r.o.InterruptedIn)
-	}
-	if r.o.Logout.Result != run.LogoutFailed || r.o.Logout.Class != bwcli.ClassExit {
-		t.Errorf("logout %+v", r.o.Logout)
-	}
-	for _, c := range e.progress.all("interrupted") {
-		if c.interrupt.LogoutSkipped {
-			t.Errorf("a skip of the ended logout was announced")
-		}
-	}
-	if strings.Contains(r.stderr, "Skipping the logout") {
-		t.Errorf("standard error %q", r.stderr)
-	}
-	e.wantProfileRemoved()
+	r.want(t, "Failed:      login: bw login failed: output, exit code 0\n", "Interrupted during teardown.\n", "Logout:      ok (")
 }

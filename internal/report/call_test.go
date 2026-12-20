@@ -16,11 +16,16 @@ import (
 // The tests of this file belong to the change multiple-accounts.
 
 func published(verdict, path string, logout run.LogoutResult) *run.Outcome {
+	l := run.Logout{Result: logout}
+	if logout == run.LogoutFailed {
+		l.Reason = run.ReasonStillLoggedIn
+	}
 	return &run.Outcome{
 		Published:     &publish.Published{Path: path, Verdict: verdict},
 		ProfileOpened: true,
-		ProfileKept:   logout == run.LogoutOK,
-		Logout:        run.Logout{Result: logout},
+		LoginAttempts: 1,
+		ProfileKept:   logout != run.LogoutFailed,
+		Logout:        l,
 	}
 }
 
@@ -202,7 +207,7 @@ Exit status: 1
 			},
 			want: `
 Summary:
-  a   verified, logout failed          /t/g1
+  a   verified                         /t/g1
   bb  unverified, profile not removed  /t/g2.unverified
   c   failed                           login: bw login failed: exit, exit code 1
   d   failed                           the verdict is failed
@@ -216,6 +221,15 @@ Exit status: 1
 				t.Errorf("summary\n%s\nwant\n%s", got, c.want)
 			}
 		})
+	}
+}
+
+// Scenario "Verified with a failed logout": a failed logout whose profile
+// was removed adds no note to the summary line.
+func TestVerifiedWithAFailedLogout(t *testing.T) {
+	got := summary([]string{"a", "b"}, published(publish.VerdictVerified, "/t/g", run.LogoutFailed), verified("/t/h"))
+	if !strings.Contains(got, "\n  a  verified  /t/g\n") {
+		t.Errorf("summary\n%s", got)
 	}
 }
 
@@ -240,6 +254,8 @@ func TestSummaryValuesAreCleaned(t *testing.T) {
 // Requirement "Exit status of a call over several accounts".
 func TestCallExitStatus(t *testing.T) {
 	failedLogout := published(publish.VerdictVerified, "/t/g", run.LogoutFailed)
+	notRemoved := published(publish.VerdictVerified, "/t/g", run.LogoutFailed)
+	notRemoved.RemoveErr = &profile.RemoveError{Path: "/p"}
 	noGeneration := &run.Outcome{Failure: &run.Failure{Phase: run.PhaseLogin, Err: run.ErrInterrupted}}
 	for _, c := range []struct {
 		name     string
@@ -248,14 +264,16 @@ func TestCallExitStatus(t *testing.T) {
 	}{
 		{"Verified and unverified", []*run.Outcome{verified("/t/a"), unverified("/t/b")}, report.ExitUnverified},
 		{"Verified and failed", []*run.Outcome{verified("/t/a"), noGeneration}, report.ExitFailed},
-		{"Unverified and a failed logout", []*run.Outcome{unverified("/t/a"), failedLogout}, report.ExitIncompleteTeardown},
+		{"Unverified and a failed logout", []*run.Outcome{unverified("/t/a"), failedLogout}, report.ExitUnverified},
+		{"Unverified and a profile not removed", []*run.Outcome{unverified("/t/a"), notRemoved}, report.ExitIncompleteTeardown},
 		{"Every account verified", []*run.Outcome{verified("/t/a"), verified("/t/b")}, report.ExitVerified},
 		{"Skipped account", []*run.Outcome{verified("/t/a"), skippedTarget("/t/x")}, report.ExitFailed},
 		{"Account not started", []*run.Outcome{verified("/t/a"), nil}, report.ExitFailed},
-		{"Failed before a failed logout", []*run.Outcome{noGeneration, failedLogout}, report.ExitFailed},
+		{"Failed before a profile not removed", []*run.Outcome{noGeneration, notRemoved}, report.ExitFailed},
 		{"One account, verified", []*run.Outcome{verified("/t/a")}, report.ExitVerified},
 		{"One account, unverified", []*run.Outcome{unverified("/t/a")}, report.ExitUnverified},
-		{"One account, failed logout", []*run.Outcome{failedLogout}, report.ExitIncompleteTeardown},
+		{"One account, failed logout", []*run.Outcome{failedLogout}, report.ExitVerified},
+		{"One account, profile not removed", []*run.Outcome{notRemoved}, report.ExitIncompleteTeardown},
 		{"One account, failed", []*run.Outcome{noGeneration}, report.ExitFailed},
 	} {
 		t.Run(c.name, func(t *testing.T) {

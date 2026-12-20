@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"strings"
-	"time"
 )
 
 // The question after a refused login (design D3 of the change login-retry).
@@ -13,9 +12,6 @@ const (
 	retryQuestion = "Login failed. Try again? [Y/n] "
 	// answerLimit is the longest line read as an answer.
 	answerLimit = 64
-	// endOfInputGrace is how long the question waits for an interrupt
-	// after its input ended.
-	endOfInputGrace = 200 * time.Millisecond
 )
 
 type answer int
@@ -57,18 +53,8 @@ func askRetry(ctx context.Context, stdin io.Reader, stderr io.Writer) bool {
 			return false
 		case r := <-got:
 			if r.atEnd {
-				// The input can end before the signal that goes with it
-				// is recorded: a closed terminal gives both, and the
-				// console of Windows ends the read at Ctrl-C. Taken as a
-				// plain no, that signal would arrive in teardown and skip
-				// the logout (review of 7 December 2026).
-				select {
-				case <-ctx.Done():
-					return false
-				case <-time.After(endOfInputGrace):
-				}
 				// No line ending was typed, so the question ends its
-				// line itself.
+				// line itself. The end of input is a no at once.
 				fmt.Fprintln(stderr)
 			}
 			if r.answer != answerUnknown {

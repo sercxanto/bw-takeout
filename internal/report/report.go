@@ -20,8 +20,9 @@ const (
 	ExitFailed     = 1
 	ExitUsage      = 2
 	ExitUnverified = 3
-	// ExitIncompleteTeardown: a generation is published, but the logout
-	// did not succeed or the profile could not be removed.
+	// ExitIncompleteTeardown: a generation is published, but the profile
+	// had to be removed and could not be (design D3 of the change
+	// simple-logout-and-retry). A failed logout alone does not give it.
 	ExitIncompleteTeardown = 4
 )
 
@@ -30,7 +31,7 @@ func ExitStatus(o *run.Outcome) int {
 	switch {
 	case o.Published == nil:
 		return ExitFailed
-	case !o.TeardownComplete():
+	case o.RemoveErr != nil:
 		return ExitIncompleteTeardown
 	case o.Published.Verdict == publish.VerdictVerified:
 		return ExitVerified
@@ -220,19 +221,15 @@ func (w *Writer) teardown(o *run.Outcome) {
 		return
 	}
 	l := o.Logout
-	switch l.Result {
-	case run.LogoutNotNeeded:
-		w.line("Logout:      not needed, no login was started")
-	case run.LogoutOK:
+	switch {
+	case l.Result == run.LogoutNotNeeded && o.LoginAttempts == 0:
+		w.line("Logout:      not needed")
+	case l.Result == run.LogoutNotNeeded:
+		w.line("Logout:      not needed (%s)", Seconds(l.Duration))
+	case l.Result == run.LogoutOK:
 		w.line("Logout:      ok (%s)", Seconds(l.Duration))
-	case run.LogoutNotLoggedIn:
-		w.line("Logout:      not needed, bw reported no login (%s)", Seconds(l.Duration))
-	case run.LogoutFailed:
-		w.line("Logout:      failed (%s) (%s)", clean(string(l.Class)), Seconds(l.Duration))
-	case run.LogoutLimit:
-		w.line("Logout:      stopped at the limit (%s)", Seconds(l.Duration))
-	case run.LogoutSkipped:
-		w.line("Logout:      skipped by the interrupt (%s)", Seconds(l.Duration))
+	case l.Result == run.LogoutFailed:
+		w.line("Logout:      failed (%s) (%s)", clean(string(l.Reason)), Seconds(l.Duration))
 	}
 	switch {
 	case o.ProfileKept:

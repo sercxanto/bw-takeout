@@ -156,11 +156,8 @@ func result(o *run.Outcome) (word, detail string) {
 		if o.Published.Verdict == publish.VerdictVerified {
 			word = ResultVerified
 		}
-		switch {
-		case o.RemoveErr != nil:
+		if o.RemoveErr != nil {
 			word += ", profile not removed"
-		case !o.TeardownComplete():
-			word += ", logout failed"
 		}
 		return word, clean(o.Published.Path)
 	}

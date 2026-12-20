@@ -1,10 +1,10 @@
 package run
 
 import (
+	"context"
 	"time"
 
 	"github.com/sercxanto/bw-takeout/internal/bwcli"
-
 	"github.com/sercxanto/bw-takeout/internal/collect"
 )
 
@@ -16,35 +16,17 @@ func SetSnapshotHook(f func(*collect.Snapshot)) (restore func()) {
 	return func() { snapshotTaken = func(*collect.Snapshot) {} }
 }
 
+// The causes of a logout that its context ended.
+var (
+	ErrLogoutLimit     = errLogoutLimit
+	ErrSecondInterrupt = errSecondInterrupt
+)
+
+// LogOut runs the logout of a run with client under ctx.
+func LogOut(ctx context.Context, client *bwcli.Client) Logout { return logOut(ctx, client) }
+
 // LogoutLimitOf returns the logout limit a run uses with d.
 func LogoutLimitOf(d Deps) time.Duration { return d.withDefaults().LogoutLimit }
-
-// LogoutResultOf classifies a logout error with a teardown context that the
-// limit, an interrupt or nothing ended.
-func LogoutResultOf(err error, ended string) (LogoutResult, bwcli.Class) {
-	var cause error
-	switch ended {
-	case "skipped":
-		cause = errLogoutSkipped
-	case "limit":
-		cause = errLogoutLimit
-	}
-	return logoutResult(err, cause)
-}
-
-// SetLogoutReturnedHook lets the tests act between the end of the logout
-// and the removal of the profile. f can ask whether a signal was handled.
-// The returned function restores the default.
-func SetLogoutReturnedHook(f func(interrupted func() bool)) (restore func()) {
-	logoutReturned = func(r *runner) {
-		f(func() bool {
-			r.mu.Lock()
-			defer r.mu.Unlock()
-			return r.interrupted
-		})
-	}
-	return func() { logoutReturned = func(*runner) {} }
-}
 
 // SetSystem lets the tests run the checks as on another operating system.
 // The returned function restores the default.

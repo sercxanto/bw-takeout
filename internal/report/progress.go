@@ -197,10 +197,10 @@ func (w *Writer) Interrupted(i run.Interrupt) {
 
 // InterruptMessage is the message of design D6.
 func InterruptMessage(i run.Interrupt) string {
-	if i.LogoutSkipped {
-		return "Interrupted. Skipping the logout."
+	if i.Again {
+		return "Interrupted again. Stopping the logout."
 	}
-	return "Interrupted. Logging out, at most " + Seconds(i.LogoutLimit) + ". Press Ctrl-C again to skip the logout."
+	return "Interrupted. Logging out, at most " + Seconds(i.LogoutLimit) + ". Press Ctrl-C again to stop the logout."
 }
 
 // Seconds formats a duration in seconds with at most one decimal, such as

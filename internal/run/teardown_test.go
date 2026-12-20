@@ -46,7 +46,7 @@ func TestFailureBeforeTheLogin(t *testing.T) {
 	if countOf(cmds, cmdLogin) != 0 || countOf(cmds, cmdLogout) != 0 {
 		t.Errorf("commands %v", cmds)
 	}
-	if o.Logout.Result != run.LogoutNotNeeded || !o.TeardownComplete() {
+	if o.Logout.Result != run.LogoutNotNeeded {
 		t.Errorf("logout %+v", o.Logout)
 	}
 	// No login was started, so the new profile stays as the run left it.
@@ -63,11 +63,8 @@ func TestLogoutHangs(t *testing.T) {
 	e.deps.LogoutLimit = 200 * time.Millisecond
 	start := time.Now()
 	o := e.run()
-	if o.Logout.Result != run.LogoutLimit || o.TeardownComplete() {
+	if o.Logout.Result != run.LogoutFailed || o.Logout.Reason != run.ReasonLimit {
 		t.Fatalf("logout %+v", o.Logout)
-	}
-	if !o.Logout.SessionForgotten {
-		t.Error("session key kept")
 	}
 	if o.Logout.Duration < 200*time.Millisecond || time.Since(start) > 10*time.Second {
 		t.Errorf("logout took %v, run %v", o.Logout.Duration, time.Since(start))
@@ -95,7 +92,7 @@ func TestLogoutFails(t *testing.T) {
 	s.Commands[cmdLogout] = bwclitest.Behavior{Exit: 1, Stderr: stderrSentinel}
 	e := newEnv(t, s)
 	o := e.run()
-	if o.Logout.Result != run.LogoutFailed || o.Logout.Class != bwcli.ClassExit || o.TeardownComplete() {
+	if o.Logout.Result != run.LogoutFailed || o.Logout.Reason != run.ReasonStillLoggedIn {
 		t.Fatalf("logout %+v", o.Logout)
 	}
 	e.wantProfileRemoved()
@@ -152,7 +149,7 @@ func TestRemovalFailureInOutcome(t *testing.T) {
 	if !errors.As(o.RemoveErr, &re) || re.Path != e.profile().Path {
 		t.Fatalf("remove error %v", o.RemoveErr)
 	}
-	if o.TeardownComplete() || o.Published == nil || o.Published.Verdict != publish.VerdictVerified {
-		t.Errorf("teardown complete %v, published %v", o.TeardownComplete(), o.Published)
+	if o.Logout.Result != run.LogoutFailed || o.Published == nil || o.Published.Verdict != publish.VerdictVerified {
+		t.Errorf("logout %+v, published %v", o.Logout, o.Published)
 	}
 }

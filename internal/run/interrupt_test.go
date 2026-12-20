@@ -61,16 +61,24 @@ func (e *env) wait(done <-chan *run.Outcome) *run.Outcome {
 
 var secondAttachment = attachmentCommand(ct.ItemPasskeyLogin, ct.AttachmentSecond)
 
-func wantNotices(t *testing.T, r *recorder, skipped ...bool) {
+func wantNotices(t *testing.T, r *recorder, again ...bool) {
 	t.Helper()
 	got := r.all("interrupted")
-	if len(got) != len(skipped) {
-		t.Fatalf("%d interrupt notices, want %d: %+v", len(got), len(skipped), got)
+	if len(got) != len(again) {
+		t.Fatalf("%d interrupt notices, want %d: %+v", len(got), len(again), got)
 	}
 	for i, c := range got {
-		if c.interrupt.LogoutSkipped != skipped[i] || c.interrupt.LogoutLimit != 5*time.Second {
-			t.Errorf("notice %d is %+v, want skipped %v", i, c.interrupt, skipped[i])
+		if c.interrupt.Again != again[i] || c.interrupt.LogoutLimit != 5*time.Second {
+			t.Errorf("notice %d is %+v, want again %v", i, c.interrupt, again[i])
 		}
+	}
+}
+
+// wantSecondInterrupt checks the logout that the second interrupt stopped.
+func wantSecondInterrupt(t *testing.T, o *run.Outcome) {
+	t.Helper()
+	if o.Logout.Result != run.LogoutFailed || o.Logout.Reason != run.ReasonSecondInterrupt {
+		t.Fatalf("logout %+v", o.Logout)
 	}
 }
 
@@ -126,9 +134,7 @@ func TestSecondInterruptDuringTheLogout(t *testing.T) {
 	start := time.Now()
 	e.signals <- os.Interrupt
 	o := e.wait(done)
-	if o.Logout.Result != run.LogoutSkipped || o.TeardownComplete() || !o.Logout.SessionForgotten {
-		t.Fatalf("logout %+v", o.Logout)
-	}
+	wantSecondInterrupt(t, o)
 	if time.Since(start) > 4*time.Second {
 		t.Errorf("the logout was not stopped at once: %v", time.Since(start))
 	}
@@ -136,19 +142,21 @@ func TestSecondInterruptDuringTheLogout(t *testing.T) {
 	e.wantProfileRemoved()
 }
 
+// Scenario "First interrupt during the logout": the first signal ends only
+// the run, so the logout goes on and succeeds.
 func TestFirstInterruptDuringTheLogout(t *testing.T) {
 	s := scenarioOf(t, ct.Intact(t))
-	s.Commands[cmdLogout] = bwclitest.Behavior{Hang: true}
+	s.Commands[cmdLogout] = bwclitest.Behavior{Stdout: "You have logged out.\n", DelayMillis: 1000}
 	e := newEnv(t, s)
 	done := e.start()
 	e.waitForCommand(cmdLogout)
 	e.signals <- os.Interrupt
 	o := e.wait(done)
-	if !o.Interrupted || o.InterruptedIn != run.PhaseTeardown || o.Logout.Result != run.LogoutSkipped || o.Published == nil {
+	if !o.Interrupted || o.InterruptedIn != run.PhaseTeardown || o.Logout.Result != run.LogoutOK || o.Published == nil {
 		t.Fatalf("interrupted %v, logout %+v, published %v", o.Interrupted, o.Logout, o.Published)
 	}
-	wantNotices(t, e.progress, true)
-	e.wantProfileRemoved()
+	wantNotices(t, e.progress, false)
+	e.wantProfileKept()
 }
 
 // The signal is handled only after the version query has ended with a
@@ -192,7 +200,7 @@ func TestTerminateSignal(t *testing.T) {
 }
 
 // A second signal that arrives before the logout starts lets the logout
-// end without starting bw, and the session key is still forgotten.
+// end without starting bw.
 func TestSecondInterruptBeforeTheLogout(t *testing.T) {
 	s := scenarioOf(t, ct.Intact(t))
 	s.Commands[secondAttachment] = bwclitest.Behavior{Hang: true}
@@ -209,9 +217,7 @@ func TestSecondInterruptBeforeTheLogout(t *testing.T) {
 	if n := countOf(e.commands(), cmdLogout); n != 0 {
 		t.Errorf("%d logout processes, want none", n)
 	}
-	if o.Logout.Result != run.LogoutSkipped || !o.Logout.SessionForgotten {
-		t.Errorf("logout %+v", o.Logout)
-	}
+	wantSecondInterrupt(t, o)
 	wantNotices(t, e.progress, false, true)
 	e.wantProfileRemoved()
 }
@@ -296,11 +302,9 @@ func TestInterruptMessagesOnStandardError(t *testing.T) {
 	e.waitForCommand(cmdLogout)
 	e.signals <- os.Interrupt
 	o := e.wait(done)
-	if o.Logout.Result != run.LogoutSkipped {
-		t.Fatalf("logout %+v", o.Logout)
-	}
-	want := "Interrupted. Logging out, at most 10 s. Press Ctrl-C again to skip the logout.\n" +
-		"Interrupted. Skipping the logout.\n"
+	wantSecondInterrupt(t, o)
+	want := "Interrupted. Logging out, at most 10 s. Press Ctrl-C again to stop the logout.\n" +
+		"Interrupted again. Stopping the logout.\n"
 	if stderr.String() != want {
 		t.Errorf("standard error is %q, want %q", stderr.String(), want)
 	}

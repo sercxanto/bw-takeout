@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sercxanto/bw-takeout/internal/bwcli"
 	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
 	ct "github.com/sercxanto/bw-takeout/internal/capture/capturetest"
 	"github.com/sercxanto/bw-takeout/internal/crashdump"
@@ -498,7 +499,7 @@ func TestSignalBetweenTwoAccounts(t *testing.T) {
 	}
 }
 
-// A second interrupt during the logout of the first account skips that
+// A second interrupt during the logout of the first account stops that
 // logout as in a run of one account, and starts no second account.
 func TestSecondInterruptDuringTheLogoutOfTheFirstAccount(t *testing.T) {
 	s := keptScenarioOf(t, ct.Intact(t))
@@ -513,7 +514,7 @@ func TestSecondInterruptDuringTheLogoutOfTheFirstAccount(t *testing.T) {
 	e.waitForCommand(cmdLogout)
 	e.signals <- os.Interrupt
 	r := finish()
-	if o := r.outcomes[0]; o.Logout.Result != run.LogoutSkipped || !o.Interrupted {
+	if o := r.outcomes[0]; o.Logout.Reason != run.ReasonSecondInterrupt || !o.Interrupted {
 		t.Fatalf("first account %+v", o)
 	}
 	if r.outcomes[1] != nil {
@@ -570,9 +571,9 @@ func TestSentinelsInTheVaultsOfTwoAccounts(t *testing.T) {
 	}
 }
 
-// Review fix 8.8 (maintainer decision of 10 December 2026): bw 2026.10.1
-// ends its login at Ctrl-C at a prompt with exit code 0 and no session
-// key. Such a login ends the call as one that bw ended by a signal does.
+// Scenario "Login without a session key": a login that exits with code 0
+// without a session key is not a refusal by bw, so it ends the call
+// without a message of an interrupt.
 func TestLoginWithoutASessionKeyEndsTheCall(t *testing.T) {
 	e := newEnv(t, keptScenarioOf(t, ct.Intact(t)))
 	cfgs := e.accounts("home", "club")
@@ -591,7 +592,56 @@ func TestLoginWithoutASessionKeyEndsTheCall(t *testing.T) {
 	if n := e.questions(); n != 0 {
 		t.Errorf("%d questions", n)
 	}
-	wantEvents(t, c, "start 1/2 home", "finish 1/2", "interrupted")
+	wantEvents(t, c, "start 1/2 home", "finish 1/2")
 	c.wantNoProcessAfter(t, 1)
 	r.want(t, "  home  failed       login: bw login failed: output, exit code 0\n  club  not started\n")
+}
+
+// noTerminal is a standard input that is not a terminal.
+type noTerminal struct{ fakeTerminal }
+
+func (noTerminal) IsTerminal() bool { return false }
+
+// Scenario "Login without a terminal".
+func TestLoginWithoutATerminal(t *testing.T) {
+	e := newEnv(t, keptScenarioOf(t, ct.Intact(t)))
+	e.deps.Terminal = noTerminal{}
+	cfgs := e.accounts("home", "club")
+	c := e.newCalls()
+	r := e.runAll(cfgs, c)
+	o := r.outcomes[0]
+	if o.Failure == nil || o.Failure.Phase != run.PhaseLogin || bwcli.ClassOf(o.Failure.Err) != bwcli.ClassNoTerminal {
+		t.Fatalf("first account %+v", o)
+	}
+	if r.outcomes[1] != nil {
+		t.Errorf("second account %+v", r.outcomes[1])
+	}
+	wantEvents(t, c, "start 1/2 home", "finish 1/2")
+	c.wantNoProcessAfter(t, 1)
+	if strings.Contains(r.stderr, "Interrupted") {
+		t.Errorf("standard error %q holds a message of an interrupt", r.stderr)
+	}
+	r.want(t, "  club  not started\n")
+}
+
+// Scenario "Three refused logins of the first account": a refusal by bw
+// lets the call go on after the last attempt.
+func TestThreeRefusedLoginsOfTheFirstAccount(t *testing.T) {
+	e := newEnv(t, keptScenarioOf(t, ct.Intact(t)))
+	cfgs := e.accounts("home", "club")
+	c := e.newCalls()
+	declined := keptScenarioOf(t, ct.Intact(t))
+	declined.Commands["login"] = refused
+	c.scenarios[1] = declined
+	c.scenarios[2] = keptScenarioOf(t, ct.Intact(t))
+	e.answers("y\ny\n")
+	r := e.runAll(cfgs, c)
+	if o := r.outcomes[0]; o.Failure == nil || o.Failure.Phase != run.PhaseLogin || o.LoginAttempts != 3 {
+		t.Fatalf("first account %+v", o)
+	}
+	wantPublished(t, r.outcomes[1], "verified")
+	wantEvents(t, c, "start 1/2 home", "finish 1/2", "start 2/2 club", "finish 2/2")
+	if n := countOf(e.commands(), cmdLogin); n != 4 {
+		t.Errorf("%d logins, want 4", n)
+	}
 }

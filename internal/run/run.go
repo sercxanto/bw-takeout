@@ -25,11 +25,11 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/version"
 )
 
-// The causes that tell the two ends of a cancelled logout apart (design
-// D5). The class of the bwcli failure is cancelled in both cases.
+// The causes of a logout that its context ended. They give only the reason
+// of the failed logout (design D1 of the change simple-logout-and-retry).
 var (
-	errLogoutLimit   = errors.New("logout limit reached")
-	errLogoutSkipped = errors.New("logout skipped by an interrupt")
+	errLogoutLimit     = errors.New("logout limit reached")
+	errSecondInterrupt = errors.New("second interrupt")
 )
 
 // loginAttempts is the largest number of login attempts of a run (design D4
@@ -43,10 +43,6 @@ var system = runtime.GOOS
 // snapshotTaken lets the tests of this package see the snapshot, to check
 // that its documents were wiped.
 var snapshotTaken = func(*collect.Snapshot) {}
-
-// logoutReturned lets the tests of this package act between the end of the
-// logout and the removal of the profile.
-var logoutReturned = func(*runner) {}
 
 // Run makes one backup and returns its outcome. It never panics on a
 // failure of a step and always tears down what it created.
@@ -111,9 +107,7 @@ type runner struct {
 	phase         Phase
 	interrupted   bool
 	interruptedIn Phase
-	inTeardown    bool
-	logoutDone    bool
-	logoutSkipped bool
+	signals       int
 
 	recipients []string
 	bwPath     string
@@ -148,25 +142,21 @@ func (r *runner) watchSignals() (stop func()) {
 	}
 }
 
-// signal handles one signal (design D6).
+// signal handles one signal (design D6, and D2 of the change
+// simple-logout-and-retry): the first ends the run, the second ends the
+// logout, whether it runs or has yet to start. Later ones change nothing.
 func (r *runner) signal() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	first := !r.interrupted
-	if first {
-		r.interruptedIn = r.phase
-	}
-	r.interrupted = true
-	r.cancelRun()
-	if first && !r.inTeardown {
+	r.signals++
+	switch r.signals {
+	case 1:
+		r.interrupted, r.interruptedIn = true, r.phase
+		r.cancelRun()
 		r.d.Progress.Interrupted(Interrupt{LogoutLimit: r.d.LogoutLimit})
-		return
-	}
-	// A logout that has ended, or none at all, cannot be skipped.
-	if !r.logoutSkipped && !r.logoutDone {
-		r.logoutSkipped = true
-		r.cancelTeardown(errLogoutSkipped)
-		r.d.Progress.Interrupted(Interrupt{LogoutSkipped: true, LogoutLimit: r.d.LogoutLimit})
+	case 2:
+		r.cancelTeardown(errSecondInterrupt)
+		r.d.Progress.Interrupted(Interrupt{Again: true, LogoutLimit: r.d.LogoutLimit})
 	}
 }
 
@@ -512,8 +502,7 @@ func (r *runner) login(client *bwcli.Client) error {
 
 // refusedByBW reports whether bw ended the login with an error of its own,
 // the only failure that is tried again. A bw that a signal ended has the
-// class exit but no exit code: bw 2026.11.1 ends itself with an interrupt
-// signal at Ctrl-C at one of its prompts, where the user wants to stop.
+// class exit but no exit code, and the user then wants to stop.
 func refusedByBW(err error) bool {
 	var e *bwcli.Error
 	return errors.As(err, &e) && e.Class == bwcli.ClassExit && e.ExitCode > 0
@@ -521,14 +510,12 @@ func refusedByBW(err error) bool {
 
 // logoutRefused logs out after a refused attempt, before the next one,
 // bounded by the logout limit and ended by an interrupt. It reports whether
-// the logout left bw logged out; the next login needs that (design D2 of
-// the change login-retry).
+// bw is logged out; the next login needs that (design D2 of the change
+// login-retry).
 func (r *runner) logoutRefused(client *bwcli.Client) bool {
 	ctx, cancel := context.WithTimeoutCause(r.ctx, r.d.LogoutLimit, errLogoutLimit)
 	defer cancel()
-	err := client.Logout(ctx)
-	result, _ := logoutResult(err, context.Cause(ctx))
-	return result.loggedOut()
+	return logOut(ctx, client).LoggedOut()
 }
 
 // write is the write function of the publishing step.
@@ -575,63 +562,62 @@ func (r *runner) write(w io.Writer, created time.Time, collector *collect.Collec
 }
 
 // teardown logs out after every login attempt, within the logout limit,
-// and keeps the profile after a logout that left bw logged out or removes
-// it otherwise (design D5, and D7 of the change reuse-cli-profile).
+// and keeps the profile when bw is logged out afterwards or removes it
+// otherwise (design D5, and D7 of the change reuse-cli-profile). Only the
+// second signal ends the logout (design D2 of the change
+// simple-logout-and-retry).
 func (r *runner) teardown(p *profile.Profile, client *bwcli.Client, loginStarted bool) {
-	r.mu.Lock()
-	r.inTeardown = true
-	r.logoutDone = !loginStarted
-	r.phase = PhaseTeardown
-	r.mu.Unlock()
-
-	var logout func() bool
+	r.at(PhaseTeardown)
 	ctx, cancel := context.WithTimeoutCause(r.teardownBase, r.d.LogoutLimit, errLogoutLimit)
 	defer cancel()
+	var logout func() bool
+	r.o.Logout = Logout{Result: LogoutNotNeeded}
 	if loginStarted {
 		logout = func() bool {
-			start := time.Now()
-			err := client.Logout(ctx)
-			r.o.Logout.Duration = time.Since(start)
-			// The cause as it stood when the logout returned. A signal
-			// or the deadline during the removal of the profile does not
-			// change the result of a logout that has ended.
-			r.o.Logout.Result, r.o.Logout.Class = logoutResult(err, context.Cause(ctx))
-			r.mu.Lock()
-			r.logoutDone = true
-			r.mu.Unlock()
-			logoutReturned(r)
-			return r.o.Logout.Result.loggedOut()
+			r.o.Logout = logOut(ctx, client)
+			return r.o.Logout.LoggedOut()
 		}
 	}
 	r.o.ProfileKept, r.o.RemoveErr = p.Teardown(logout)
-	if !loginStarted {
-		r.o.Logout.Result = LogoutNotNeeded
-	}
-	if client != nil {
-		r.o.Logout.SessionForgotten = !client.LoggedIn()
-	}
 }
 
-// logoutResult classifies the logout by the cause of the end of its
-// context first (design D6): on Windows the console also sends the
-// interrupt to bw, which can end on its own before the context ends. Only
-// then the class counts, and only the class not logged in changes the
-// result: bw reported that no login was left (design D3 and D4 of the change
-// logout-when-logged-out).
-func logoutResult(err, cause error) (LogoutResult, bwcli.Class) {
+// logOut runs the logout and decides whether bw is logged out (design D1 of
+// the change simple-logout-and-retry): yes when the logout succeeded, or
+// when a status query afterwards, which no longer receives the session key,
+// reports unauthenticated. The status query runs under ctx, so the limit
+// covers both. The reason of a failed logout is taken from the cause of the
+// end of ctx first: on Windows the console also sends the interrupt to bw,
+// which can end on its own before the context ends.
+func logOut(ctx context.Context, client *bwcli.Client) Logout {
+	start := time.Now()
+	l := Logout{Result: LogoutOK}
+	if err := client.Logout(ctx); err != nil {
+		l = afterFailedLogout(ctx, client)
+	}
+	l.Duration = time.Since(start)
+	return l
+}
+
+func afterFailedLogout(ctx context.Context, client *bwcli.Client) Logout {
+	var st bwcli.Status
+	var statusErr error
+	queried := ctx.Err() == nil
+	if queried {
+		st, statusErr = client.Status(ctx)
+	}
+	failed := func(reason LogoutReason) Logout { return Logout{Result: LogoutFailed, Reason: reason} }
+	cause := context.Cause(ctx)
 	switch {
-	case err == nil:
-		return LogoutOK, ""
-	case errors.Is(cause, errLogoutSkipped):
-		return LogoutSkipped, ""
+	case errors.Is(cause, errSecondInterrupt):
+		return failed(ReasonSecondInterrupt)
 	case errors.Is(cause, errLogoutLimit):
-		return LogoutLimit, ""
+		return failed(ReasonLimit)
+	case queried && statusErr != nil:
+		return failed(ReasonStatusFailed)
+	case queried && st.State == bwcli.StateUnauthenticated:
+		return Logout{Result: LogoutNotNeeded}
 	}
-	class := bwcli.ClassOf(err)
-	if class == bwcli.ClassNotLoggedIn {
-		return LogoutNotLoggedIn, ""
-	}
-	return LogoutFailed, class
+	return failed(ReasonStillLoggedIn)
 }
 
 type discard struct{}
