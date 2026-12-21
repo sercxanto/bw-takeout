@@ -37,8 +37,8 @@ import (
 )
 
 // Exit statuses. The values 0 to 3 are those of verify. Status 4 means that
-// a generation is in place but a profile with tokens may be left or the
-// local logout did not finish, so a script does not book it as a plain
+// a generation is in place but the profile, which may hold tokens, had to
+// be removed and could not be, so a script does not book it as a plain
 // success.
 const (
 	exitVerified           = offline.ExitVerified

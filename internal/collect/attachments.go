@@ -98,8 +98,8 @@ func (c *Collector) download(ctx context.Context, v Vault, p PlannedAttachment) 
 }
 
 // classify maps the class of a failed download to its consequence.
-// failed is false for a failure that ends the collection. Any class the
-// table does not name ends the collection, so that an unknown case is never
+// failed is false for a failure that ends the collection. Any class not
+// named below ends the collection, so that an unknown case is never
 // treated more leniently than a known one.
 func classify(class bwcli.Class) (retry bool, result capture.ErrorClass, failed bool) {
 	switch class {

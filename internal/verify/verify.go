@@ -144,8 +144,7 @@ type verifier struct {
 	shared []string
 	// scoped holds, per item ID, the attachment IDs of every entry in scope
 	// of the item in both lists, in the order of capture.ScopedAttachments.
-	// Every per-item view of attachments reads it, so that a planned
-	// download is never reported as unexpected.
+	// No check reads it at present.
 	scoped    map[string][]string
 	downloads map[capture.AttachmentRef]capture.Download
 
@@ -334,9 +333,9 @@ func (v *verifier) formats(p *exportPair) {
 	}
 }
 
-// The passkey forms the verification knows: the
-// key type public-key with the algorithm ECDSA on one of the curves of
-// knownKeyCurves. bw 2026.11.2 creates passkeys on P-256 and P-384
+// The passkey forms the verification knows: the key type public-key with
+// the algorithm ECDSA on one of the curves of knownKeyCurves. bw 2026.11.2
+// creates passkeys on P-256 and P-384
 // (docs/research/bw-cli-code-notes-2026-12-19.md, "Passkeys").
 const (
 	knownKeyType      = "public-key"

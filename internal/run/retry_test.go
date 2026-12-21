@@ -174,8 +174,9 @@ func TestThreeRefusedLogins(t *testing.T) {
 }
 
 // Scenario "No session key", and a stray file: classes other than exit are
-// not retried, because a second attempt does not fix them or the user chose
-// to stop. The end by a signal is in retry_unix_test.go.
+// not retried, because a second attempt does not fix them, the user chose
+// to stop, or bw's output broke the contract. The end by a signal is in
+// retry_unix_test.go.
 func TestOtherLoginFailuresAreNotRetried(t *testing.T) {
 	for name, c := range map[string]struct {
 		login bwclitest.Behavior
