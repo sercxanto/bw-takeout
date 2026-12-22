@@ -72,10 +72,7 @@ Each change names in its design what it removes, and a decision that turns out n
 
 ## Left open
 
-All eight sessions are done. Session 8 ([PR #38](https://github.com/sercxanto/bw-takeout/pull/38)) left two points open. Each is a code change, which its plan did not allow:
-
-- The field `scoped` of the verifier in `internal/verify/verify.go` is filled but read nowhere. Its last reader, `referenceAttachments`, went in session 2. Remove the field and the loop that fills it.
-- The exit status constant `ExitIncompleteTeardown` (`internal/report/report.go`, `exitIncompleteTeardown` in `cmd/bw-takeout/main.go`) has kept its old name. Since session 5 it stands only for a profile that could not be removed, not for an unfinished logout. The design of `simple-logout-and-retry` (D3) left the rename to session 8, but that plan renamed no identifiers.
+Nothing. Session 8 ([PR #38](https://github.com/sercxanto/bw-takeout/pull/38)) left two code changes that its plan did not allow. A follow-up PR removed the unread field `scoped` of the verifier and renamed the exit status constant `ExitIncompleteTeardown` to `ExitProfileNotRemoved`, which names what status 4 means since session 5.
 
 ## How to start a session
 
