@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// The tests of this file belong to the change multiple-accounts. The fake
+// The tests of this file belong to the spec backup-run. The fake
 // bw has no scenario in the profile, so each run ends at the version query
 // after its setup lines.
 

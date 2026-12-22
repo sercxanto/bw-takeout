@@ -12,7 +12,7 @@ var (
 
 // Limit sets the soft and the hard core file size limit to zero and reads
 // them back, then marks the process as not dumpable where the platform
-// allows it (design D1, D4).
+// allows it.
 func Limit() (Protection, error) {
 	if err := setRlimit(unix.RLIMIT_CORE, &unix.Rlimit{Cur: 0, Max: 0}); err != nil {
 		return Protection{}, ErrCoreLimit

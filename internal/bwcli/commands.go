@@ -2,7 +2,7 @@ package bwcli
 
 import "time"
 
-// command is one non-interactive bw call (design D5).
+// command is one non-interactive bw call.
 type command struct {
 	op      Op
 	args    []string
@@ -10,7 +10,8 @@ type command struct {
 	// session gives the process the session key, if the client holds one.
 	session bool
 	// vault marks a command on the vault. A non-zero exit code of such a
-	// command is followed by a status query (design D7).
+	// command is followed by a status query, because bw has no error codes
+	// and the class comes from the status document.
 	vault bool
 	// itemID and attachmentID are set for a download and name it in a
 	// failure. They are validated before the command is built.

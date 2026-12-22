@@ -30,8 +30,8 @@ func (a *account) clock() time.Time {
 	return time.Now()
 }
 
-// nextCode returns the code that the account types at the code prompt
-// (design D3): the code of the step max(current step, last used step + 1),
+// nextCode returns the code that the account types at the code prompt:
+// the code of the step max(current step, last used step + 1),
 // after which that step is the last used step. A code is accepted by the
 // server only for a step later than the last used one, and the server
 // allows one step of drift, so the code of the next step is typed when the
@@ -47,10 +47,10 @@ func (a *account) nextCode() (string, error) {
 }
 
 // enableTwoStep enables the authenticator method of the account in two
-// calls (design D2): get-authenticator returns a key, and authenticator
+// calls: get-authenticator returns a key, and authenticator
 // activates the method with a code for the current step. The account then
 // keeps the secret and that step as its last used step. The secret is
-// recorded for the log check (design D6).
+// recorded for the log check.
 func (s *apiSession) enableTwoStep(a *account) error {
 	body := map[string]string{"masterPasswordHash": a.keys.PasswordHash}
 	var got struct {
@@ -137,7 +137,7 @@ func (a *account) passwordGrantWithoutCode(client *http.Client, base string) (de
 
 // enableTwoStepChecked logs in over the API, enables two-step login and
 // checks that a grant without a code is refused with the authenticator as
-// the only provider (design D2). A single provider means that bw shows no
+// the only provider. A single provider means that bw shows no
 // method chooser before the code prompt.
 func enableTwoStepChecked(t *testing.T, s *vaultServer, a *account) {
 	t.Helper()
@@ -181,7 +181,7 @@ func twoStepAnswers(t *testing.T, a *account) map[string]answerFunc {
 
 // TestTwoStepEnrollment enables two-step login on a started server and
 // checks that a password grant without a code is refused with the
-// authenticator as the only provider (design D2).
+// authenticator as the only provider.
 func TestTwoStepEnrollment(t *testing.T) {
 	s := startServer(t)
 	a := newAccount(t)

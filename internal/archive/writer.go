@@ -27,7 +27,7 @@ type Documents struct {
 	ItemList         []byte
 	ArchivedItemList []byte
 	// Organizations holds the two exports of each chosen organization, in
-	// the order they were chosen (design D7 of organization-export).
+	// the order they were chosen.
 	Organizations []OrganizationDocuments
 }
 
@@ -64,8 +64,8 @@ type Meta struct {
 	Verification json.RawMessage
 	// OrganizationNames maps each chosen organization ID to the name the
 	// organization list gave. A missing name is stored as empty. The names
-	// go into the encrypted manifest only (design D8 of
-	// organization-export).
+	// go into the encrypted manifest only, like attachment file names, because
+	// they are vault-adjacent data.
 	OrganizationNames map[string]string
 }
 
@@ -172,8 +172,8 @@ func NewWriter(dst io.Writer, recipients []string, created time.Time, docs Docum
 }
 
 // AddAttachment writes one attachment under its item ID and attachment ID.
-// IDs outside the forms of design D3 and a second attachment with the same
-// IDs are refused, and the writer then fails for good.
+// IDs outside the forms of ValidItemID and ValidAttachmentID and a second
+// attachment with the same IDs are refused, and the writer then fails for good.
 func (w *Writer) AddAttachment(a Attachment) error {
 	if err := w.usable(); err != nil {
 		return err
@@ -198,7 +198,7 @@ func (w *Writer) AddAttachment(a Attachment) error {
 //
 // It returns the verification result exactly as the manifest embeds it, and
 // only when the archive is finished. Publishing takes the verdict from these
-// bytes (design D9), so they are what a publish.WriteFunc returns.
+// bytes, so they are what a publish.WriteFunc returns.
 func (w *Writer) Finish(meta Meta) ([]byte, error) {
 	if err := w.finish(meta); err != nil {
 		return nil, err
@@ -283,8 +283,9 @@ func (w *Writer) entry(e manifest.Entry, content []byte) error {
 	return nil
 }
 
-// header writes a tar header with the attributes of design D2: a regular
-// file, mode 0600, owner and group 0 without names, and the creation time.
+// header writes a tar header that names no local user, path or host: a
+// regular file, mode 0600, owner and group 0 without names, and the creation
+// time.
 func (w *Writer) header(name string, size int64) error {
 	err := w.tw.WriteHeader(&tar.Header{
 		Typeflag: tar.TypeReg,

@@ -1,61 +1,63 @@
 // Package collect collects one capture of a personal vault and of the
-// chosen organizations from a logged-in official CLI. It works in two phases (design D2 of the change
-// capture-collection, openspec/changes/archive/2026-11-18-capture-collection/design.md):
+// chosen organizations from a logged-in official CLI. It works in two
+// phases:
 //
 //   - [Collector.Snapshot] forces one sync, checks that the snapshot is
 //     fresh, confirms the expected account, checks the role in each chosen
-//     organization and collects the
-//     four documents, the two documents of each chosen organization, their
-//     decryption error counts, the manifest source and the plan of
-//     attachment downloads.
+//     organization and collects the four documents, the two documents of
+//     each chosen organization, their decryption error counts, the manifest
+//     source and the plan of attachment downloads.
 //   - [Collector.Attachments] downloads the planned attachments one at a
 //     time, hands each to a receiver and records one download result per
 //     planned ID pair.
 //
-// The caller orders the phases around the target directory. It calls
+// The caller orders the phases around the target directory, so that the
+// order stays visible at the call site and testable on its own. It calls
 // Snapshot before it touches the target, Attachments inside the write
 // function of the publishing step, and [Snapshot.Wipe] once the documents
 // were handed to the archive writer and parsed.
 //
 // The package works against the interface [Vault], which *bwcli.Client
 // satisfies. It starts no process itself: only package bwcli knows how bw
-// is started (design D1).
+// is started. Retries, abort rules and the download plan are judgments about
+// a capture, so they live here and not in bwcli, which reports outcomes
+// without judging them.
 //
 // # Rules
 //
-//   - Freshness (D3): the moment the sync starts, truncated to
+//   - Freshness: the moment the sync starts, truncated to
 //     milliseconds, must not lie after the last sync time of the status
 //     that follows the sync, and the state must be unlocked.
-//   - Account (D7 of named-accounts): with an expected address, the accepted
+//   - Account: with an expected address, the accepted
 //     status must report it, compared without regard to case, otherwise the
 //     collection ends with an [AccountError] before the organization list
 //     and any document.
-//   - Organizations (D2 of organization-export): with a chosen organization,
+//   - Organizations: with a chosen organization,
 //     the organization list is read after the account check and before
 //     the first document. Each chosen organization must be listed with a
 //     confirmed membership and the role owner or admin, otherwise the
 //     collection ends with an [OrganizationError] before any document. On
 //     Vaultwarden an export without that role got 401 and logged bw out, so
 //     letting the export fail would report a lost session instead.
-//   - Documents (D4, and D3 of organization-export): plaintext export,
+//   - Documents: plaintext export,
 //     encrypted export, default item list and archived item list, then for
 //     each chosen organization in order its plaintext and its encrypted
 //     organization export. A failure of any of them ends the collection.
 //     The organization exports are server reads after the snapshot.
-//   - Plan (D5, D6): the attachments of personal items and of items of the
+//   - Plan: the attachments of personal items and of items of the
 //     chosen organizations, chosen by capture.ScopedAttachments, with file
 //     names from the default list first. When either list is rejected, the
 //     plan is empty.
-//   - Downloads (D7, D8): a timeout or a non-zero exit code is tried up to
+//   - Downloads: a timeout or a non-zero exit code is tried up to
 //     three times, with waits of 2 and 5 seconds. A premium failure, an
 //     invalid ID and output that passes the output limit are failed
 //     downloads without a retry. Every other failure ends the collection.
-//   - Plaintext lifetime (D10): no step writes a file. See below for what
+//   - Plaintext lifetime: no step writes a file. See below for what
 //     is cleared and what is not.
 //
 // # Plaintext lifetime
 //
-// Cleared (design D10 and D13):
+// Cleared:
 //
 //   - the four raw documents and the organization documents, by
 //     [Snapshot.Wipe], and the documents collected before a failed document

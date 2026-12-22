@@ -9,7 +9,7 @@ import (
 
 // ownProcessGroup starts the process in a process group of its own and lets
 // a cancel kill the whole group, so that a child of bw, such as Node under
-// a start script, is stopped too (design D4).
+// a start script, is stopped too.
 func ownProcessGroup(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error {

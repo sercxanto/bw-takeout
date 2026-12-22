@@ -7,9 +7,8 @@ import (
 )
 
 // DefaultPath returns the file that is read without the flag --config:
-// bw-takeout/config.toml in the user configuration directory of the
-// platform (design D5). On Windows that is %AppData%. An error is an
-// *Error.
+// bw-takeout/config.toml in the user configuration directory of the platform.
+// On Windows that is %AppData%. An error is an *Error.
 func DefaultPath() (string, error) {
 	name := filepath.Join("bw-takeout", "config.toml")
 	dir, err := os.UserConfigDir()

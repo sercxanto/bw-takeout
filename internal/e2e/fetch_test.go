@@ -23,7 +23,7 @@ import (
 	"time"
 )
 
-// The pinned Vaultwarden 1.37.4 image (design D2). The index digest fixes
+// The pinned Vaultwarden 1.37.4 image. The index digest fixes
 // both manifests and every blob. The table repeats what the index implies,
 // so that a reader sees which binary runs and a mismatch is named.
 const (

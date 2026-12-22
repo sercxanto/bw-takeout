@@ -1,8 +1,7 @@
-// Package report renders the outcome of a backup run as line-oriented
-// English text and computes its exit status (designs D7 and D8 of the change
-// interactive-backup-run). It is the only package that writes run output,
-// apart from the question after a refused login, which package run asks on
-// standard error.
+// Package report renders the outcome of a backup run as line-oriented English
+// text and computes its exit status. It is the only package that writes run
+// output, apart from the question after a refused login, which package run
+// asks on standard error.
 //
 // The progress lines and the final report go to standard output. The
 // interrupt messages go to standard error, where the login prompts of bw
@@ -71,16 +70,16 @@ func (w *Writer) Setup(s run.Setup) {
 func (w *Writer) setup(s run.Setup) {
 	w.server = s.Server
 	// Only a run from a configuration file has these lines, and names the
-	// recipients file and the certificate authority file, so that the
-	// report shows what the paths of the file became (design D8 of named-accounts).
+	// recipients file and the certificate authority file, so that the report
+	// shows what the paths of the file became.
 	recipients := strconv.Itoa(s.Recipients)
 	if s.ConfigFile != "" {
 		w.line("Config:      %s", clean(s.ConfigFile))
 		w.line("Account:     %s", clean(s.Account))
 		recipients += " from " + clean(s.RecipientsFile)
 	}
-	// The version of the program, and the note for one that is not a
-	// release version (design D3 of first-release-candidate).
+	// The version of the program, and the note for one that is not a release
+	// version, so that a test backup is not taken for a release.
 	w.line("Version:     %s", clean(s.Version))
 	if !version.IsRelease(s.Version) {
 		w.line("Note:        %s", PreReleaseNote)
@@ -98,7 +97,7 @@ func (w *Writer) setup(s run.Setup) {
 	w.line("Target:      %s", clean(s.Target))
 	w.line("Recipients:  %s", recipients)
 	// Omitted without a chosen organization, so that such a report keeps
-	// its lines (design D10 of organization-export).
+	// its lines.
 	if len(s.Organizations) > 0 {
 		ids := make([]string, len(s.Organizations))
 		for i, id := range s.Organizations {
@@ -127,8 +126,7 @@ func ProfileState(p run.ProfileSetup) string {
 	return clean(string(p.State))
 }
 
-// CrashDumps names the crash dump protection of a run (design D5 of the
-// change memory-hardening).
+// CrashDumps names the crash dump protection of a run.
 func CrashDumps(p crashdump.Protection) string {
 	var parts []string
 	if p.CoreLimit {
@@ -166,8 +164,8 @@ func (w *Writer) Snapshot(source manifest.Source, planned int) {
 	defer w.mu.Unlock()
 	server := source.ServerURL
 	if server == "" {
-		// The status named no server, so the report names the one the
-		// run was given (design D8).
+		// The status named no server, so the report names the one the run was
+		// given.
 		server = w.server
 	}
 	w.line("Sync:        fresh")
@@ -188,14 +186,14 @@ func (w *Writer) Attachment(position, total int, d capture.Download) {
 	w.line("  %d/%d failed (%s), item %s, attachment %s", position, total, clean(string(d.Error)), clean(d.ItemID), clean(d.AttachmentID))
 }
 
-// Interrupted writes a message of design D6 to standard error.
+// Interrupted writes the interrupt message to standard error.
 func (w *Writer) Interrupted(i run.Interrupt) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	fmt.Fprintln(w.stderr, InterruptMessage(i))
 }
 
-// InterruptMessage is the message of design D6.
+// InterruptMessage is the message written for an interrupt.
 func InterruptMessage(i run.Interrupt) string {
 	if i.Again {
 		return "Interrupted again. Stopping the logout."

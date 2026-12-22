@@ -83,7 +83,7 @@ func fails(class bwcli.Class) answer {
 	return answer{err: &bwcli.Error{Op: bwcli.OpAttachment, Class: class, ExitCode: 1, ItemID: itemA, AttachmentID: att1}}
 }
 
-// Wipe clears the four documents (design D10).
+// Wipe clears the four documents.
 func TestWipeClearsTheDocuments(t *testing.T) {
 	s := mustSnapshot(t, snapshotVault(t, ct.Intact(t), freshStatus()))
 	docs := [][]byte{s.PlaintextExport, s.EncryptedExport, s.ItemList, s.ArchivedItemList}
@@ -151,7 +151,7 @@ func TestTwoAttachments(t *testing.T) {
 }
 
 // The receiver gets IDs, file name and content, and the content is cleared
-// after the receiver returns (design D10).
+// after the receiver returns.
 func TestReceiverGetsTheAttachmentAndContentIsCleared(t *testing.T) {
 	v := newVault(t).on(mAttach, ok("first content"), ok("second content"))
 	s := planned(att1, att2)
@@ -188,8 +188,8 @@ func TestReceiverFails(t *testing.T) {
 	}
 }
 
-// The text of the receiver's failure does not leave the package (design
-// D2): an archive writer names entry paths and operating system errors.
+// The text of the receiver's failure does not leave the package: an archive
+// writer names entry paths and operating system errors.
 func TestReceiverFailureTextIsNotRepeated(t *testing.T) {
 	v := newVault(t).on(mAttach, ok("first"))
 	c, _ := collector()
@@ -383,7 +383,7 @@ func TestCancelledRun(t *testing.T) {
 }
 
 // A cancellation during the wait before a retry ends the collection as a
-// cancelled run, and no further attempt is made (design D8).
+// cancelled run, and no further attempt is made.
 func TestCancellationDuringAWait(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -422,7 +422,7 @@ func TestDefaultWaitStopsOnCancel(t *testing.T) {
 	}
 }
 
-// One test per row of the table in design D7.
+// One test per class of a failed download.
 func TestDownloadClassification(t *testing.T) {
 	for _, tc := range []struct {
 		class    bwcli.Class

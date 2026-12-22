@@ -16,11 +16,12 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/version"
 )
 
-// The tests of this file belong to the change named-accounts.
+// The tests of this file belong to the specs backup-run and
+// capture-collection.
 
 // A status with another address ends the run before any document, without a
 // generation and without the question of a refused login, and teardown logs
-// out (design D7).
+// out.
 func TestAnotherAccountEndsTheRun(t *testing.T) {
 	e := newEnv(t, scenarioOf(t, ct.Intact(t)))
 	e.cfg.Email = "alice@example.test"
@@ -85,9 +86,9 @@ func (e *env) named(name string) string {
 	return path
 }
 
-// Review fix 7.11 (S1): on Windows a bw that is not an .exe file is run by
-// the command shell, which would take these characters of the address for
-// its own. The run ends before the first bw process.
+// On Windows a bw that is not an .exe file is run by the command shell,
+// which would take these characters of the address for its own. The run
+// ends before the first bw process.
 func TestAddressThatTheWindowsShellWouldRead(t *testing.T) {
 	t.Cleanup(run.SetSystem("windows"))
 	var addresses []string
@@ -130,8 +131,8 @@ func TestAddressThatBWReceives(t *testing.T) {
 	}
 }
 
-// Review fix 7.12 (C8): a failed check of a run from a configuration file
-// names the file, the account and the path the check was about.
+// A failed check of a run from a configuration file names the file, the
+// account and the path the check was about.
 func TestFailedCheckNamesThePath(t *testing.T) {
 	for _, c := range []struct {
 		name   string
@@ -162,8 +163,8 @@ func TestFailedCheckNamesThePath(t *testing.T) {
 	}
 }
 
-// Review fix 7.13 (S2): a run from a configuration file names the
-// certificate authority file it sets.
+// A run from a configuration file names the certificate authority file it
+// sets.
 func TestSetupNamesTheCertificateAuthority(t *testing.T) {
 	e := newEnv(t, scenarioOf(t, ct.Intact(t)))
 	ca := filepath.Join(e.root, "ca.pem")
@@ -175,8 +176,8 @@ func TestSetupNamesTheCertificateAuthority(t *testing.T) {
 	r.want(t, "\nCA:          "+ca+"\nTarget:      ")
 }
 
-// Review fix 8.2 (second round, C2 and S2): also the first check names the
-// configuration file and the account.
+// A failed crash dump limit, the first check, also names the configuration
+// file and the account.
 func TestFailedCrashDumpLimitNamesTheAccount(t *testing.T) {
 	e := newEnv(t, scenarioOf(t, ct.Intact(t)))
 	e.cfg.Account, e.cfg.ConfigFile = "home", "/etc/example/config.toml"
@@ -187,8 +188,8 @@ func TestFailedCrashDumpLimitNamesTheAccount(t *testing.T) {
 	r.want(t, "Config:      /etc/example/config.toml\nAccount:     home\nGeneration:  none published\nFailed:      checks: limit failed\n")
 }
 
-// Review fix 8.4 (second round, S1): the server address is an argument of
-// bw as well, with and without an email address.
+// The server address is an argument of bw as well, with and without an
+// email address.
 func TestServerAddressThatTheWindowsShellWouldRead(t *testing.T) {
 	t.Cleanup(run.SetSystem("windows"))
 	for _, c := range `&|<>^"%` {

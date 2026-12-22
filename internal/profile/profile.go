@@ -209,8 +209,8 @@ func (p *Profile) open() error {
 
 // restrict sets a reused profile back to mode 0700 on systems with POSIX
 // permissions, because every login writes tokens into it and its mode may
-// have been widened since it was created (review of 6 December 2026,
-// finding S1). A mode that cannot be set ends the open with the path.
+// have been widened since it was created. A mode that cannot be set ends the
+// open with the path.
 func (p *Profile) restrict() error {
 	if runtime.GOOS == "windows" {
 		return nil

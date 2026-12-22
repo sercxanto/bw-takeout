@@ -10,8 +10,8 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/run"
 )
 
-// The tests of this file belong to the changes named-accounts and
-// multiple-accounts.
+// The tests of this file belong to the specs backup-config and
+// backup-run.
 
 const accountEmail = "alice@example.org"
 
@@ -180,8 +180,7 @@ func TestInputFlagGivenToBackup(t *testing.T) {
 		wantBackupUsage(t, runCommand(t, s.env, "backup", flag, value), message(flag))
 		wantBackupUsage(t, runCommand(t, s.env, "backup", flag, value, "home"), message(flag))
 	}
-	// Review fix 7.2 of named-accounts (C7): a flag with an invalid value
-	// is named as well.
+	// A flag with an invalid value is named as well.
 	for flag, value := range map[string]string{"--organization": "nope", "--email": "nope", "--server": "http://x"} {
 		wantBackupUsage(t, runCommand(t, s.env, "backup", flag, value), message(flag))
 	}
@@ -381,8 +380,7 @@ func TestAccountFromTheFile(t *testing.T) {
 }
 
 // A target that the file names but that does not exist is a failed check,
-// not a usage error (design D9 of named-accounts). The account is
-// skipped.
+// not a usage error. The account is skipped.
 func TestMissingTargetOfTheFile(t *testing.T) {
 	s := newSandbox(t)
 	writeConfig(t, s.defaultConfig(), strings.Replace(s.account("https://vault.example.org"), s.target, filepath.Join(s.target, "missing"), 1))
@@ -408,8 +406,8 @@ func TestFlagsDoNotReadTheFile(t *testing.T) {
 	}
 }
 
-// Review fix 7.1 of named-accounts (S4, C4): without a home directory, xdg:
-// is a usage error like ~, never a path below /.
+// Without a home directory, xdg: is a usage error like ~, never a path
+// below /.
 func TestUserDirectoryWithoutAHome(t *testing.T) {
 	s := newSandbox(t)
 	content := strings.Replace(s.account("https://vault.example.org"), "'"+s.target+"'", "\"xdg:documents/bw\"", 1)
@@ -446,8 +444,8 @@ func TestNameArgumentThatStartsWithAHyphen(t *testing.T) {
 	s.wantNoProfile(t)
 }
 
-// Review fix 8.2 (C3): an invalid name given twice is not repeated in the
-// message, as an invalid name given once is not.
+// An invalid name given twice is not repeated in the message, as an invalid
+// name given once is not.
 func TestRepeatedInvalidNameIsNotRepeated(t *testing.T) {
 	s := newSandbox(t)
 	writeConfig(t, s.defaultConfig(), s.account("https://vault.example.org"))

@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 )
 
-// DefaultLocation returns the profile location of design D3 of the change
-// reuse-cli-profile: bw-takeout\profiles under %LocalAppData%.
+// DefaultLocation returns the profile location: bw-takeout\profiles under
+// %LocalAppData%, a state directory and not a cache.
 func DefaultLocation() (string, error) {
 	dir := os.Getenv("LocalAppData")
 	if dir == "" || !filepath.IsAbs(dir) {

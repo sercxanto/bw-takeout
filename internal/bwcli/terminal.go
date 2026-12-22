@@ -7,8 +7,8 @@ import (
 	"golang.org/x/term"
 )
 
-// Terminal is what the login needs to know about the terminal of the caller
-// (design D6). Tests supply a fake, because go test has no terminal.
+// Terminal is what the login needs to know about the terminal of the
+// caller. Tests supply a fake, because go test has no terminal.
 type Terminal interface {
 	// IsTerminal reports whether standard input and standard error are both
 	// terminals.

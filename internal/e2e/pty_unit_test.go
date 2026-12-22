@@ -21,7 +21,8 @@ var (
 
 // buildPromptChild builds the child from testdata once, inside the module,
 // so that it can use golang.org/x/term from go.mod. No source file is
-// written during the run (review of 21 November 2026, R3).
+// written during the run, so an interrupted run leaves no untagged
+// package main behind.
 func buildPromptChild(t *testing.T) string {
 	t.Helper()
 	childOnce.Do(func() {
@@ -67,7 +68,7 @@ func TestPromptsAnswered(t *testing.T) {
 
 const childCode = "424242"
 
-// TestCodeAnswerComputedWhenPromptAppears checks design D3: the answer
+// TestCodeAnswerComputedWhenPromptAppears checks that the answer
 // function of the third prompt runs once, only after the first two prompts
 // were answered, and its text arrives in the child.
 func TestCodeAnswerComputedWhenPromptAppears(t *testing.T) {
@@ -153,7 +154,7 @@ func TestPromptsAnsweredAgainAfterTheRetryQuestion(t *testing.T) {
 
 // TestPromptsAnsweredAgainAfterAHeader checks that the header of the next
 // account of a call is recorded and that the prompts of its login are
-// answered again (change multiple-accounts).
+// answered again.
 func TestPromptsAnsweredAgainAfterAHeader(t *testing.T) {
 	const second = "second-password-not-in-output"
 	cmd := childCommand(t, "accounts")

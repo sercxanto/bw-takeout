@@ -16,7 +16,7 @@ func withPath(value string) string {
 	return strings.Replace(home, `target = "backup"`, "target = '"+value+"'", 1)
 }
 
-// Requirement "Paths in the file are portable" (design D4).
+// Requirement "Paths in the file are portable".
 func TestPathsInTheFile(t *testing.T) {
 	dirs := testDirs(t)
 	absolute := t.TempDir() + string(filepath.Separator) + "a" + string(filepath.Separator) + ".." + string(filepath.Separator) + "b"

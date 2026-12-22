@@ -16,8 +16,8 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/publish"
 )
 
-// Tests of the chosen organizations against the fake bw (designs D2, D3,
-// D6 and D8 of the change organization-export).
+// Tests of the chosen organizations against the fake bw: the role check, the
+// order of the commands, the attachment plan and the names in the source.
 
 // secondOrganization is a second chosen organization with empty exports.
 const secondOrganization = ct.OrganizationSecond

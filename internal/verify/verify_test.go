@@ -369,9 +369,8 @@ func TestUnknownKeyForm(t *testing.T) {
 	wantReasons(t, r, verify.PasskeyKeyFormUnknown)
 }
 
-// The scenarios of the change bw-version-2026-11-2 (design D4): P-384 is a
-// known curve, a key must lie on the curve its passkey declares, and any
-// other curve stays unknown.
+// The scenarios of the passkey curves: P-384 is a known curve, a key must lie
+// on the curve its passkey declares, and any other curve stays unknown.
 
 func TestValidP384Passkey(t *testing.T) {
 	r := run(t, variant(t, ct.ValidP384Passkey))

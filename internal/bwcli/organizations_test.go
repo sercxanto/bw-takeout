@@ -171,9 +171,9 @@ func TestOrganizationListOutputIsWiped(t *testing.T) {
 	}
 }
 
-// The logout hook of the fake (design D9): an organization export without
-// the role is answered with an error, bw logs out, and every later command
-// fails as not logged in.
+// The logout hook of the fake: an organization export without the role is
+// answered with an error, bw logs out, and every later command fails as not
+// logged in.
 func TestOrganizationExportThatLogsOut(t *testing.T) {
 	f := newFixture(t, scenario(
 		bwclitest.OrganizationExport(testOrg), bwclitest.Behavior{Exit: 1, LogOut: true},

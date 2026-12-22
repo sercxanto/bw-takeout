@@ -624,8 +624,7 @@ func TestRecoveryInstructions(t *testing.T) {
 			t.Errorf("recovery text contains %q", v)
 		}
 	}
-	// The age version that reads a hybrid identity (design D4 of
-	// hybrid-age-recipients), in every generation.
+	// The age version that reads a hybrid identity, in every generation.
 	if !strings.Contains(strings.Join(strings.Fields(text), " "), "An identity made with age-keygen -pq needs age 1.3.0 or later.") {
 		t.Error("recovery text does not name the age version for a hybrid identity")
 	}
@@ -969,8 +968,8 @@ func TestParseIdentityFileHybrid(t *testing.T) {
 	})
 }
 
-// Review fix 7.4 (C5) of the change hybrid-age-recipients: a hybrid identity
-// that does not match is reported as no match, as a native one is.
+// TestHybridIdentityOfAnotherKeyPair checks that a hybrid identity that does
+// not match is reported as no match, as a native one is.
 func TestHybridIdentityOfAnotherKeyPair(t *testing.T) {
 	f := capturetest.Intact(t)
 	v, _ := archivetest.Verification(t, f)

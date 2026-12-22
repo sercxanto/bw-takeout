@@ -10,9 +10,9 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/config"
 )
 
-// Review fix 7.3 (C10): "a/link/../config.toml" is the file the system opens
-// for it, not the one that removing ".." from the text would give. The
-// paths inside refer to the directory of the file that was read.
+// "a/link/../config.toml" is the file the system opens for it, not the one
+// that removing ".." from the text would give. The paths inside refer to the
+// directory of the file that was read.
 func TestFileBehindALinkAndDotDot(t *testing.T) {
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -46,7 +46,7 @@ func TestFileBehindALinkAndDotDot(t *testing.T) {
 }
 
 // A file that is itself a link keeps its own directory: the paths refer to
-// where the link is, not to where it points (design D4).
+// where the link is, not to where it points.
 func TestLinkedFileKeepsItsDirectory(t *testing.T) {
 	real := write(t, home)
 	link := filepath.Join(t.TempDir(), "config.toml")
@@ -62,9 +62,9 @@ func TestLinkedFileKeepsItsDirectory(t *testing.T) {
 	}
 }
 
-// Review fix 8.1 (second round, C1): in a working directory that was entered
-// through a symbolic link, ".." leads to the parent of the directory the
-// link names, not to the parent of the link.
+// In a working directory that was entered through a symbolic link, ".."
+// leads to the parent of the directory the link names, not to the parent of
+// the link.
 func TestDotDotFromALinkedWorkingDirectory(t *testing.T) {
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {

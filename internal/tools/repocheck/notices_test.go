@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-// The tests of this file belong to the change first-release-candidate,
-// requirement "Notices of third-party code ship with every binary" of the
-// spec release-distribution. They use a fake module cache.
+// The tests of this file belong to the spec release-distribution, requirement
+// "Notices of third-party code ship with every binary". They use a fake module
+// cache.
 
 // fakeCache is a module cache with a license file per module, a GOROOT
 // and the modules each platform links.

@@ -19,7 +19,7 @@ import (
 )
 
 // openPTY opens a pseudo-terminal through /dev/ptmx: it unlocks the
-// secondary side and opens it by its number (design D6).
+// secondary side and opens it by its number.
 func openPTY() (primary, secondary *os.File, err error) {
 	fd, err := unix.Open("/dev/ptmx", unix.O_RDWR|unix.O_NOCTTY|unix.O_CLOEXEC, 0)
 	if err != nil {
@@ -51,7 +51,7 @@ func openPTY() (primary, secondary *os.File, err error) {
 }
 
 // retryPrompt is the name of the question of bw-takeout after a failed
-// login (change login-retry).
+// login.
 const retryPrompt = "Login failed. Try again?"
 
 // ctrlC is the answer that presses the interrupt key at a prompt. It is
@@ -60,7 +60,7 @@ const ctrlC = "\x03"
 
 // promptPattern matches a prompt of bw in the form "? <name>:", the
 // question of bw-takeout, and the header of bw-takeout before the login of
-// each account of a call (change multiple-accounts).
+// each account of a call.
 var (
 	promptPattern = regexp.MustCompile(`\? ([A-Za-z][A-Za-z0-9 ()'-]*?):|(Login failed\. Try again\?) \[Y/n\]|(Account [0-9]+ of [0-9]+):`)
 	ansiPattern   = regexp.MustCompile(`\x1b(\[[0-9;?]*[ -/]*[@-~]|[@-Z\\-_])`)
@@ -89,7 +89,7 @@ type terminalRun struct {
 
 // answerFunc returns the text to type at a prompt, or an error. The reader
 // calls it once, when the prompt first appears, so that an answer such as a
-// TOTP code is computed at that moment (design D3).
+// TOTP code is computed at that moment.
 type answerFunc func() (string, error)
 
 // fixed is the answer function for a text that is known in advance.

@@ -496,8 +496,8 @@ func TestNewProfile(t *testing.T) {
 	emptyDirs(t, p.DataDir, p.WorkDir)
 }
 
-// Review fix of 6 December 2026: a profile whose replacement could not be
-// removed is not kept by teardown.
+// A profile whose replacement could not be removed is not kept by teardown,
+// so that the report does not call a profile in an unknown state kept.
 func TestTeardownAfterAFailedReplacement(t *testing.T) {
 	s := testStore(t)
 	p := mustOpen(t, s, testServer)
@@ -550,10 +550,9 @@ func TestReusedProfileWithAWiderMode(t *testing.T) {
 	lockFree(t, p.LockPath)
 }
 
-// Review fix C3 of the second round: a host whose first label is a
-// reserved device name of Windows gets a leading underscore, so that the
-// profile name and its lock file are valid file names on every Windows
-// version. Other hosts keep their name.
+// A host whose first label is a reserved device name of Windows gets a
+// leading underscore, so that the profile name and its lock file are valid
+// file names on every Windows version. Other hosts keep their name.
 func TestNameOfAHostWithAReservedWindowsName(t *testing.T) {
 	for address, prefix := range map[string]string{
 		"https://con.example.org":   "_con.example.org-",

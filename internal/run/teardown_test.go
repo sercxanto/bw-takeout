@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -151,5 +152,42 @@ func TestRemovalFailureInOutcome(t *testing.T) {
 	}
 	if o.Logout.Result != run.LogoutFailed || o.Published == nil || o.Published.Verdict != publish.VerdictVerified {
 		t.Errorf("logout %+v, published %v", o.Logout, o.Published)
+	}
+}
+
+// A panic after the login still runs teardown, which logs out and keeps the
+// profile, and the value of the panic, which could hold vault content, is
+// not reported.
+func TestPanicKeepsTeardown(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		kind  string
+		phase run.Phase
+	}{
+		{"after the snapshot", "snapshot", run.PhaseSnapshot},
+		{"inside the write function", "attachment", run.PhaseAttachments},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := newEnv(t, scenarioOf(t, ct.Intact(t)))
+			e.progress.on = func(x call) {
+				if x.kind == c.kind {
+					panic(ct.Marker + "-panic-value")
+				}
+			}
+			r := e.runReported()
+			if r.o.Failure == nil || r.o.Failure.Err != run.ErrInternal || r.o.Failure.Phase != c.phase {
+				t.Fatalf("failure %v", r.o.Failure)
+			}
+			if n := countOf(e.commands(), cmdLogout); n != 1 || r.o.Logout.Result != run.LogoutOK {
+				t.Errorf("%d logouts, logout %+v", n, r.o.Logout)
+			}
+			e.wantProfileKept()
+			if names := e.targetEntries(); len(names) != 0 || r.o.Published != nil {
+				t.Errorf("target holds %v, published %v", names, r.o.Published)
+			}
+			if strings.Contains(r.stdout+r.stderr, ct.Marker) {
+				t.Errorf("panic value in the output\n%s", r.stdout)
+			}
+		})
 	}
 }

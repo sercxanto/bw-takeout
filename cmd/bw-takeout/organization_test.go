@@ -18,8 +18,8 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
-// Offline verification of generations with a chosen organization (the
-// offline-verification delta of the change organization-export).
+// Offline verification of generations with a chosen organization (spec
+// offline-verification).
 
 // threeItemOrganization returns the intact organization fixture whose
 // organization holds three items in both exports.

@@ -1,8 +1,7 @@
 // Package publish is the only code that touches the target directory. It
 // creates each backup generation as a new directory, marks it as partial
 // while it is written, and lets the verdict decide under which name it is
-// published. It never modifies content that existed before the run. See the
-// design of the change archive-generation, decisions D8 and D9.
+// published. It never modifies content that existed before the run.
 //
 // Publishing is built only from operations that behave the same on Linux,
 // macOS and Windows and on FAT or exFAT media: creating a directory fails if
@@ -166,8 +165,8 @@ type Published struct {
 type WriteFunc func(w io.Writer, created time.Time) (verification []byte, err error)
 
 // Publish creates a new generation in target, lets write fill its archive
-// file and publishes it by the verdict that write returns (design D8 and
-// D9). It is the only way to give a generation a final name.
+// file and publishes it by the verdict that write returns. It is the only
+// way to give a generation a final name.
 //
 // When write fails, the run's partial directory is removed and the error is
 // returned. When the verdict is failed or unknown, the partial directory is
@@ -190,8 +189,8 @@ func (p *Publisher) Publish(target string, write WriteFunc) (*Published, error) 
 }
 
 // Begin checks the target, creates a new partial generation directory with
-// mode 0700 and the archive file inside with mode 0600 (design D8, steps 1
-// to 3). On failure it leaves nothing behind.
+// mode 0700 and the archive file inside with mode 0600. On failure it leaves
+// nothing behind.
 //
 // The generation can only be written and aborted. A run publishes with
 // Publish. Begin serves tests and tools that need a partial generation.
@@ -287,13 +286,13 @@ func (g *Generation) Writer() io.Writer { return g.written }
 func (g *Generation) partialPath() string { return filepath.Join(g.target, g.PartialName()) }
 
 // commit takes the verdict from the serialized verification result that the
-// archive embeds and publishes accordingly (design D9). Verified leads to
-// the plain name, unverified to the unverified marker. Failed and an unknown
-// verdict remove the partial directory.
+// archive embeds and publishes accordingly. Verified leads to the plain
+// name, unverified to the unverified marker. Failed and an unknown verdict
+// remove the partial directory.
 //
-// Before renaming, the archive file and its directory are flushed (design
-// D8, steps 4 and 5). If any step fails, the generation stays partial and
-// the error is returned. Abort may then remove it.
+// Before renaming, the archive file and its directory are flushed. If any
+// step fails, the generation stays partial and the error is returned. Abort
+// may then remove it.
 func (g *Generation) commit(verification []byte) (*Published, error) {
 	if g.done {
 		return nil, ErrFinished

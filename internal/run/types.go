@@ -15,20 +15,19 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
-// DefaultLogoutLimit bounds the logout in teardown (design D5, maintainer
-// decision of 18 November 2026). A local logout does not need the minute
-// of the short time limit of bwcli, and an interrupted user should not
-// wait that long.
+// DefaultLogoutLimit bounds the logout in teardown. A local logout does
+// not need the minute of the short time limit of bwcli, and an interrupted
+// user should not wait that long.
 const DefaultLogoutLimit = 10 * time.Second
 
-// Config holds the inputs of one run, as the flags or the configuration
-// file give them (design D2, and D1 of named-accounts).
+// Config holds the inputs of one run, all from the flags or all from the
+// configuration file, never a mix of both.
 type Config struct {
 	// Server is the HTTPS address of the server.
 	Server string
 	// Target is the directory that receives the generation.
 	Target string
-	// RecipientsFile is the file of age recipients (design D10).
+	// RecipientsFile is the file of age recipients.
 	RecipientsFile string
 	// BW is the path of the bw executable. Empty looks bw up on the
 	// program search path.
@@ -37,15 +36,13 @@ type Config struct {
 	CAFile string
 	// Organizations are the chosen organization IDs, lowercase and in the
 	// order given. The command line or the configuration file checks them
-	// before the run
-	// (design D1 of organization-export). Without one, the run backs up
-	// the personal vault only.
+	// before the run. Without one, the run backs up the personal vault
+	// only.
 	Organizations []string
 	// Email is the address of the account, checked with
 	// bwcli.ValidEmailAddress. The login passes it to bw, and the
 	// collection accepts the status only when it reports this address.
-	// Empty lets bw prompt for it and compares nothing (design D6 and D7
-	// of named-accounts).
+	// Empty lets bw prompt for it and compares nothing.
 	Email string
 	// ConfigFile and Account name the configuration file and the account
 	// of the run, for the report. Both are empty for a run from flags.
@@ -59,9 +56,9 @@ type Publisher interface {
 	Publish(target string, write publish.WriteFunc) (*publish.Published, error)
 }
 
-// Progress receives the lines that appear while the run goes on (design
-// D1). Interrupted is called from the goroutine that reads the signals, so
-// an implementation must be safe for concurrent use.
+// Progress receives the lines that appear while the run goes on.
+// Interrupted is called from the goroutine that reads the signals, so an
+// implementation must be safe for concurrent use.
 type Progress interface {
 	// Setup is called once the profile is ready for the login: after the
 	// version query and, for a kept profile, its status and a replacement
@@ -80,7 +77,7 @@ type Progress interface {
 	Interrupted(Interrupt)
 }
 
-// Interrupt is the notice of design D6.
+// Interrupt is the notice of the first or the second signal of a run.
 type Interrupt struct {
 	// Again is true for the second signal, which ends the logout.
 	Again bool
@@ -91,8 +88,7 @@ type Interrupt struct {
 // Deps are the parts of the environment a run uses. Tests replace them.
 type Deps struct {
 	// OpenProfile opens the kept profile of the server under its lock and
-	// creates it when it is missing (design D4 of the change
-	// reuse-cli-profile). Nil takes the Open method of a zero
+	// creates it when it is missing. Nil takes the Open method of a zero
 	// profile.Store.
 	OpenProfile func(server string) (*profile.Profile, error)
 	// Terminal, Stdin and Stderr are given to the login, and Stdin and
@@ -114,16 +110,16 @@ type Deps struct {
 	LogoutLimit time.Duration
 	// Progress receives the lines while the run goes on. Nil drops them.
 	Progress Progress
-	// LimitCrashDumps limits the crash dumps of the process, the first
-	// step of the checks (design D2 of the change memory-hardening). Nil
-	// takes crashdump.Limit.
+	// LimitCrashDumps limits the crash dumps of the process. It is the
+	// first step of the checks, so that no later check and no bw process
+	// runs with dumps enabled. Nil takes crashdump.Limit.
 	LimitCrashDumps func() (crashdump.Protection, error)
 }
 
 // Phase names the step of a run in which it ended.
 type Phase string
 
-// The phases of design D4.
+// The phases of a run, in their order.
 const (
 	PhaseChecks  Phase = "checks"
 	PhaseProfile Phase = "profile"
@@ -142,8 +138,8 @@ const (
 	PhaseTeardown      Phase = "teardown"
 )
 
-// Errors of the checks before the first bw process (design D3). They
-// carry no content of the files they name.
+// Errors of the checks before the first bw process. They carry no content
+// of the files they name.
 var (
 	ErrTarget         = errors.New("target is not an existing directory")
 	ErrRecipientsOpen = errors.New("recipients file cannot be opened")
@@ -151,8 +147,7 @@ var (
 	ErrCAFile         = errors.New("certificate authority file cannot be opened or is not a regular file")
 	ErrTargetList     = errors.New("target directory cannot be listed")
 	// ErrEmailForShell and ErrServerForShell: on Windows the address would
-	// be read by the command shell of a bw that is a batch file (design D6
-	// of named-accounts).
+	// be read by the command shell of a bw that is a batch file.
 	ErrEmailForShell  = errors.New(`the email address holds one of & | < > ^ " %, which Windows would run as a command with a bw that is not an .exe file`)
 	ErrServerForShell = errors.New(`the server address holds one of & | < > ^ " %, which Windows would run as a command with a bw that is not an .exe file`)
 	// ErrInterrupted ends a run that was interrupted between two steps.
@@ -175,8 +170,7 @@ const (
 
 // CheckError is a check that failed on a file or a directory. Its text is
 // that of Err and does not name Path: the report names it for a run from a
-// configuration file, where the file gave only a short form of it (design
-// D8 of named-accounts).
+// configuration file, where the file gave only a short form of it.
 type CheckError struct {
 	Input CheckInput
 	// Path is empty when bw was looked up on the search path in vain.
@@ -188,10 +182,10 @@ func (e *CheckError) Error() string { return e.Err.Error() }
 
 func (e *CheckError) Unwrap() error { return e.Err }
 
-// Setup is what the report names before the login (design D8).
+// Setup is what the report names before the login.
 type Setup struct {
 	// ConfigFile and Account name the configuration file and the account
-	// of the run, empty for a run from flags (design D8 of named-accounts).
+	// of the run, empty for a run from flags.
 	ConfigFile, Account string
 	// Version is the version of the program, from version.Tool. The
 	// manifest of the generation stores the same string.
@@ -218,8 +212,8 @@ type Setup struct {
 	Profile ProfileSetup
 }
 
-// ProfileSetup is the state of the profile before the login (design D9 of
-// the change reuse-cli-profile).
+// ProfileSetup is the state of the profile before the login, as the report
+// names it.
 type ProfileSetup struct {
 	// Path is the absolute path of the profile directory.
 	Path string
@@ -242,13 +236,13 @@ type Failure struct {
 	// text holds no text bw wrote.
 	Err error
 	// AfterInterrupt is set when the first signal had arrived before the
-	// failure was recorded. The interrupt then counts as its cause (design
-	// D6), whatever the class.
+	// failure was recorded. The interrupt then counts as its cause, whatever
+	// the class, because on Windows bw can end on its own with an exit code
+	// before the run cancels it.
 	AfterInterrupt bool
 }
 
-// LogoutResult is the outcome of the logout (design D1 of the change
-// simple-logout-and-retry).
+// LogoutResult is the outcome of a logout.
 type LogoutResult string
 
 // The three logout outcomes.
@@ -284,8 +278,7 @@ type Logout struct {
 // LoggedOut reports whether bw is logged out after the logout.
 func (l Logout) LoggedOut() bool { return l.Result != LogoutFailed }
 
-// Outcome is everything the report and the exit status are computed from
-// (design D7).
+// Outcome is what the report and the exit status are computed from.
 type Outcome struct {
 	Setup     Setup
 	Leftovers Leftovers
@@ -316,8 +309,7 @@ type Outcome struct {
 	// ProfileOpened is set once the run holds the lock of its profile.
 	ProfileOpened bool
 	// LoginAttempts is the number of login attempts: 0 when the run did
-	// not reach the login, and at most 3 (design D4 and D5 of the change
-	// login-retry).
+	// not reach the login, and at most loginAttempts.
 	LoginAttempts int
 	Logout        Logout
 	// ProfileKept is set when teardown kept the profile for the next run.
@@ -327,6 +319,6 @@ type Outcome struct {
 	RemoveErr error
 	// Skipped is set by RunAll for an account that failed the checks
 	// before the first run of its call. It was not backed up, and no run
-	// of it started (design D3 of the change multiple-accounts).
+	// of it started.
 	Skipped bool
 }

@@ -6,8 +6,7 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/capture"
 )
 
-// IDs of the intact organization fixture (design D13 of the change
-// organization-export).
+// IDs of the intact organization fixture.
 const (
 	// ChosenOrganization is the one chosen organization.
 	ChosenOrganization = "0c000000-0000-4000-8000-000000000001"
@@ -167,8 +166,7 @@ func IntactOrganization(t testing.TB) *Fixture {
 	return f
 }
 
-// Names of the variants of the intact organization fixture (design D13 of
-// the change organization-export).
+// Names of the variants of the intact organization fixture.
 const (
 	OrgItemMissingFromPlaintextExport = "org-item-missing-from-plaintext-export"
 	OrgExportHoldsOtherOrganization   = "org-export-holds-other-organization"
@@ -185,8 +183,8 @@ const (
 	OrgAttachmentDownloadMissing      = "org-attachment-download-missing"
 	OrgNotChosenItems                 = "org-not-chosen-items"
 
-	// OrgP384Passkey is a variant of the change bw-version-2026-11-2
-	// (design D5).
+	// OrgP384Passkey puts the valid P-384 passkey into an organization
+	// export.
 	OrgP384Passkey = "org-p384-passkey"
 )
 

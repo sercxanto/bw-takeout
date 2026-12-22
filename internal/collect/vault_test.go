@@ -57,9 +57,9 @@ func (c call) String() string {
 	return c.method
 }
 
-// memVault is the in-memory Vault of the unit tests (design D11). Each
-// method answers from its own queue. A call without a queued answer is
-// reported through fail and returns errNoAnswer.
+// memVault is the in-memory Vault of the unit tests. Each method
+// answers from its own queue. A call without a queued answer is reported
+// through fail and returns errNoAnswer.
 type memVault struct {
 	fail    func(format string, args ...any)
 	answers map[string][]answer
@@ -168,7 +168,7 @@ func wantCalls(t testing.TB, v *memVault, want ...string) {
 }
 
 // t0 is the fixed clock of the unit tests. It has a sub-millisecond part,
-// so that the truncation of design D3 matters.
+// so that the truncation to milliseconds matters.
 var t0 = time.Date(2026, 11, 17, 10, 0, 0, 123_456_789, time.UTC)
 
 // waits records the durations a collector waited.

@@ -11,8 +11,8 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/verify"
 )
 
-// Tests of the chosen organizations (design D5 of the change
-// organization-export). The fixtures are those of design D13.
+// Tests of the chosen organizations. Each fixture variant breaks the intact
+// organization fixture in one place.
 
 const (
 	orgPlainDoc = string(capture.OrganizationPlaintextExportDocument)

@@ -119,7 +119,7 @@ func TestEndToEnd(t *testing.T) {
 	})
 }
 
-// Environment variables of the manual offline exercise (design D12).
+// Environment variables of the manual offline exercise.
 const (
 	exerciseTargetEnv    = "BW_TAKEOUT_EXERCISE_TARGET"
 	exerciseRecipientEnv = "BW_TAKEOUT_EXERCISE_RECIPIENT"
@@ -130,7 +130,7 @@ const (
 // environment variables are set: the target directory and the age recipient
 // whose identity is kept on the second system. The generation holds one
 // chosen organization, so the exercise covers the organization documents
-// as well (task 6.4 of the change organization-export).
+// as well.
 func TestLeaveGenerationForOfflineExercise(t *testing.T) {
 	target, recipient := os.Getenv(exerciseTargetEnv), os.Getenv(exerciseRecipientEnv)
 	if target == "" || recipient == "" {

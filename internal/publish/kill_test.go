@@ -21,7 +21,7 @@ const (
 
 // TestKillHelper is not a test of its own. TestProcessKilledWhileWriting
 // starts the test binary with it, and it then writes part of an archive into
-// a new generation, reports "ready" and waits to be killed (design D12).
+// a new generation, reports "ready" and waits to be killed.
 func TestKillHelper(t *testing.T) {
 	target := os.Getenv(helperTargetEnv)
 	if target == "" {

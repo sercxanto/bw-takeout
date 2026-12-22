@@ -1,20 +1,20 @@
 //go:build vaultwarden && linux
 
 // Package e2e runs the built bw-takeout against a live Vaultwarden server
-// with a synthetic account (design of the change vaultwarden-test-setup).
+// with a synthetic account.
 //
-// Every file of the package is a test file behind the build tag vaultwarden
-// and runs on Linux only (design D1). Without the tag the package has no
-// files, so go test ./..., go vet ./... and the skip report never see it,
-// and no product code can import it. Run it in the dev container with
+// Every file of the package is a test file behind the build tag vaultwarden and
+// runs on Linux only. Without the tag the package has no files, so go test
+// ./..., go vet ./... and the skip report never see it, and no product code can
+// import it. Run it in the dev container with
 //
 //	go test -count=1 -tags vaultwarden -v ./internal/e2e/
 //
-// A run fetches the pinned Vaultwarden image from Docker Hub (design D2),
-// starts one server per scenario on loopback (D3), registers an account
-// over the HTTP API (D4), seeds it through the official bw (D5) and runs
-// bw-takeout backup under a pseudo-terminal (D6). It contacts Docker Hub
-// and, once for each new bw profile, https://api.bitwarden.com.
+// A run fetches the pinned Vaultwarden image from Docker Hub, starts one server
+// per scenario on loopback, registers an account over the HTTP API, seeds it
+// through the official bw and runs bw-takeout backup under a pseudo-terminal.
+// It contacts Docker Hub and, once for each new bw profile,
+// https://api.bitwarden.com.
 package e2e
 
 import (

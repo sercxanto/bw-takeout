@@ -9,9 +9,9 @@ import (
 )
 
 // realBWVariable holds the path of a real bw executable. The tests
-// TestRealBW… run only when it is set (design D13). They need no account,
-// but each fresh profile sends one anonymous configuration request to
-// Bitwarden Cloud, so they are not offline and CI does not run them.
+// TestRealBW… run only when it is set. They need no account, but each
+// fresh profile sends one anonymous configuration request to Bitwarden
+// Cloud, so they are not offline and CI does not run them.
 const realBWVariable = "BW_TAKEOUT_REAL_BW"
 
 // realClient returns a client for the real bw with a fresh data and

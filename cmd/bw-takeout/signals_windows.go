@@ -7,7 +7,7 @@ import (
 	"syscall"
 )
 
-// interruptSignals count as interrupts of a backup (design D6). Go reports
+// interruptSignals count as interrupts of a backup. Go reports
 // Ctrl-C and Ctrl-Break as os.Interrupt, and the console close, logoff and
 // shutdown events as SIGTERM. The system ends the process a few seconds
 // after those events, so teardown may not finish.

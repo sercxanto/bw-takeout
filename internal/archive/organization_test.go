@@ -15,8 +15,7 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/capture/capturetest"
 )
 
-// Tests of the organization documents (design D7 of the change
-// organization-export).
+// Tests of the organization documents.
 
 // twoOrganizations returns the intact organization fixture with a second
 // organization whose exports are a copy of the first.
@@ -107,7 +106,7 @@ func TestOrganizationDocumentOrder(t *testing.T) {
 	}
 	if archive.OrganizationPlaintextExportPath(capturetest.ChosenOrganization) != "documents/organizations/"+capturetest.ChosenOrganization+"/export.json" ||
 		archive.OrganizationEncryptedExportPath(capturetest.ChosenOrganization) != "documents/organizations/"+capturetest.ChosenOrganization+"/export.encrypted.json" {
-		t.Error("entry names differ from design D7")
+		t.Error("entry names differ from the organization layout")
 	}
 }
 

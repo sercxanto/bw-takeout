@@ -26,14 +26,15 @@ import (
 )
 
 // The causes of a logout that its context ended. They give only the reason
-// of the failed logout (design D1 of the change simple-logout-and-retry).
+// of the failed logout.
 var (
 	errLogoutLimit     = errors.New("logout limit reached")
 	errSecondInterrupt = errors.New("second interrupt")
 )
 
-// loginAttempts is the largest number of login attempts of a run (design D4
-// of the change login-retry).
+// loginAttempts is the largest number of login attempts of a run. Three
+// cover a typo in the password and one in the code; more mostly add failed
+// logins on the server.
 const loginAttempts = 3
 
 // system is the operating system of the run. The tests of this package
@@ -114,8 +115,8 @@ type runner struct {
 	caFile     string
 }
 
-// watchSignals starts the goroutine of design D6 and returns the function
-// that stops it.
+// watchSignals starts the goroutine that reads the signals of the run and
+// returns the function that stops it.
 func (r *runner) watchSignals() (stop func()) {
 	done := make(chan struct{})
 	var wg sync.WaitGroup
@@ -142,8 +143,7 @@ func (r *runner) watchSignals() (stop func()) {
 	}
 }
 
-// signal handles one signal (design D6, and D2 of the change
-// simple-logout-and-retry): the first ends the run, the second ends the
+// signal handles one signal: the first ends the run, the second ends the
 // logout, whether it runs or has yet to start. Later ones change nothing.
 func (r *runner) signal() {
 	r.mu.Lock()
@@ -199,8 +199,7 @@ func (r *runner) run() {
 		return
 	}
 	// The lock comes before anything of the profile is read or changed,
-	// and a lock held by another run ends the run before any bw process
-	// (design D4 and D5 of the change reuse-cli-profile).
+	// and a lock held by another run ends the run before any bw process.
 	r.at(PhaseProfile)
 	p, err := r.d.OpenProfile(r.cfg.Server)
 	if err != nil {
@@ -299,14 +298,15 @@ func (r *runner) version(client *bwcli.Client) error {
 	return err
 }
 
-// check runs the checks of design D3. It starts no process and creates
-// nothing. Crash dumps are limited first, so that no later check runs with
-// them enabled (design D2 of the change memory-hardening).
+// check runs the checks before the first bw process, because a mistake
+// found only after the login costs a login, a new device entry and a
+// two-step code. It starts no process and creates nothing. Crash dumps are
+// limited first, so that no later check runs with them enabled.
 func (r *runner) check() error {
 	// First, so that the report of every failed check can name them.
 	r.o.Setup.ConfigFile, r.o.Setup.Account = r.cfg.ConfigFile, r.cfg.Account
 	// The one version string of the run: the setup lines and the manifest
-	// read it (design D1 of first-release-candidate).
+	// read it.
 	r.o.Setup.Version = version.Tool()
 	protection, err := r.d.LimitCrashDumps()
 	if err != nil {
@@ -379,9 +379,10 @@ func resolveBW(given string) (string, error) {
 }
 
 // shellReads reports whether a command shell would take characters of an
-// argument of bw, the server or the email address, for its own (design D6 of named-accounts). Windows starts a batch
-// file, such as the bw.cmd that npm installs, through its shell, also when
-// it is named without the ending. Only an .exe file is started directly.
+// argument of bw, the server or the email address, for its own. Windows
+// starts a batch file, such as the bw.cmd that npm installs, through its
+// shell, also when it is named without the ending. Only an .exe file is
+// started directly.
 func shellReads(goos, bw, argument string) bool {
 	return goos == "windows" && !strings.EqualFold(filepath.Ext(bw), ".exe") && strings.ContainsAny(argument, `&|<>^"%`)
 }
@@ -409,7 +410,7 @@ func regularFile(path string) (string, error) {
 }
 
 // session runs the steps from the server address to the published
-// generation (design D4).
+// generation.
 func (r *runner) session(client *bwcli.Client, loginStarted *bool) {
 	r.at(PhaseServer)
 	if err := client.SetServer(r.ctx, r.cfg.Server); err != nil {
@@ -483,10 +484,10 @@ func (r *runner) session(client *bwcli.Client, loginStarted *bool) {
 	}
 }
 
-// login logs in and offers a new attempt after a refused one (design D1, D2
-// and D4 of the change login-retry). The logout comes after the answer, so
-// teardown keeps every path that ends the run. It returns the error of the
-// last attempt; teardown then logs out as after any other login.
+// login logs in and offers a new attempt after a refused one. The logout
+// comes after the answer, so teardown keeps every path that ends the run.
+// It returns the error of the last attempt; teardown then logs out as after
+// any other login.
 func (r *runner) login(client *bwcli.Client) error {
 	for {
 		r.o.LoginAttempts++
@@ -510,8 +511,8 @@ func refusedByBW(err error) bool {
 
 // logoutRefused logs out after a refused attempt, before the next one,
 // bounded by the logout limit and ended by an interrupt. It reports whether
-// bw is logged out; the next login needs that (design D2 of the change
-// login-retry).
+// bw is logged out; the next login starts only then, because a second bw
+// login on a profile that is still logged in is untested.
 func (r *runner) logoutRefused(client *bwcli.Client) bool {
 	ctx, cancel := context.WithTimeoutCause(r.ctx, r.d.LogoutLimit, errLogoutLimit)
 	defer cancel()
@@ -563,9 +564,8 @@ func (r *runner) write(w io.Writer, created time.Time, collector *collect.Collec
 
 // teardown logs out after every login attempt, within the logout limit,
 // and keeps the profile when bw is logged out afterwards or removes it
-// otherwise (design D5, and D7 of the change reuse-cli-profile). Only the
-// second signal ends the logout (design D2 of the change
-// simple-logout-and-retry).
+// otherwise, because a profile that bw may still be logged in to holds the
+// tokens of that login. Only the second signal ends the logout.
 func (r *runner) teardown(p *profile.Profile, client *bwcli.Client, loginStarted bool) {
 	r.at(PhaseTeardown)
 	ctx, cancel := context.WithTimeoutCause(r.teardownBase, r.d.LogoutLimit, errLogoutLimit)
@@ -581,13 +581,13 @@ func (r *runner) teardown(p *profile.Profile, client *bwcli.Client, loginStarted
 	r.o.ProfileKept, r.o.RemoveErr = p.Teardown(logout)
 }
 
-// logOut runs the logout and decides whether bw is logged out (design D1 of
-// the change simple-logout-and-retry): yes when the logout succeeded, or
-// when a status query afterwards, which no longer receives the session key,
-// reports unauthenticated. The status query runs under ctx, so the limit
-// covers both. The reason of a failed logout is taken from the cause of the
-// end of ctx first: on Windows the console also sends the interrupt to bw,
-// which can end on its own before the context ends.
+// logOut runs the logout and decides whether bw is logged out: yes when the
+// logout succeeded, or when a status query afterwards, which no longer
+// receives the session key, reports unauthenticated. The status query runs
+// under ctx, so the limit covers both. The reason of a failed logout is
+// taken from the cause of the end of ctx first: on Windows the console also
+// sends the interrupt to bw, which can end on its own before the context
+// ends.
 func logOut(ctx context.Context, client *bwcli.Client) Logout {
 	start := time.Now()
 	l := Logout{Result: LogoutOK}

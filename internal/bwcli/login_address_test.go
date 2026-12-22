@@ -7,9 +7,9 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
 )
 
-// Requirement "The login receives a given email address" of the change
-// named-accounts: the address is the only argument besides the options of
-// the login, and no secret is one (design D6).
+// Requirement "The login receives a given email address" of the spec
+// bw-invocation: the address is the only argument besides the options of
+// the login, and no secret is one.
 func TestLoginArguments(t *testing.T) {
 	for _, c := range []struct {
 		name  string

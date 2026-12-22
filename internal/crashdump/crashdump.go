@@ -2,8 +2,9 @@
 // starts, can write to disk. On Linux and macOS, Limit sets the soft and the
 // hard core file size limit of the process to zero, which every child
 // inherits. On Linux it also marks the process itself as not dumpable. On
-// Windows it changes nothing. See the design of the change memory-hardening,
-// decisions D1 and D4, and the specification backup-run.
+// Windows it changes nothing. The hard limit is zero as well, because a soft
+// limit alone would let bw, or a Node option, raise the limit again. See the
+// specification backup-run.
 package crashdump
 
 import "errors"
@@ -17,8 +18,9 @@ type Protection struct {
 	NotDumpable bool
 }
 
-// The errors carry no detail beyond what failed (design D1). A read-back
-// that differs from the set value gives the same error as a failed set.
+// The errors carry no detail beyond what failed: the report does not need to
+// tell them apart, and the cause is never in user data. A read-back that
+// differs from the set value gives the same error as a failed set.
 var (
 	ErrCoreLimit = errors.New("core file size limit cannot be set to zero")
 	ErrDumpable  = errors.New("process cannot be marked as not dumpable")

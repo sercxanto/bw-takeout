@@ -16,7 +16,7 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/run"
 )
 
-// The tests of this file belong to the change login-retry.
+// The tests of this file belong to the specs backup-run and bw-invocation.
 
 const (
 	retryQuestion = "Login failed. Try again? [Y/n] "
@@ -135,7 +135,7 @@ func TestLoginAtTheSecondAttempt(t *testing.T) {
 }
 
 // Scenarios "Login with an address" and "Second attempt with an address"
-// of the change named-accounts: every attempt passes the address.
+// of bw-invocation: every attempt passes the address.
 func TestEveryAttemptPassesTheAddress(t *testing.T) {
 	e := newEnv(t, refusedThenAccepted(t))
 	e.cfg.Email = fakeEmail
@@ -174,7 +174,9 @@ func TestThreeRefusedLogins(t *testing.T) {
 }
 
 // Scenario "No session key", and a stray file: classes other than exit are
-// not retried (design D1). The end by a signal is in retry_unix_test.go.
+// not retried, because a second attempt does not fix them, the user chose
+// to stop, or bw's output broke the contract. The end by a signal is in
+// retry_unix_test.go.
 func TestOtherLoginFailuresAreNotRetried(t *testing.T) {
 	for name, c := range map[string]struct {
 		login bwclitest.Behavior
@@ -244,7 +246,7 @@ func TestLogoutBeforeTheNextAttemptFails(t *testing.T) {
 }
 
 // The logout before the next attempt has the logout limit. Stopped there,
-// it is not clean, and teardown logs out once more (design D2).
+// it is not clean, and teardown logs out once more.
 func TestLogoutBeforeTheNextAttemptHangs(t *testing.T) {
 	s := refusedThenAccepted(t)
 	s.Commands["login"] = bwclitest.Behavior{Stdout: fakeKey, First: []bwclitest.Behavior{{Exit: 1}}}

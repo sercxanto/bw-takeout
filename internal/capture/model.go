@@ -13,14 +13,14 @@ const (
 	DownloadsDocument        Document = "downloads"
 	// OrganizationPlaintextExportDocument and
 	// OrganizationEncryptedExportDocument are the two exports of one chosen
-	// organization (design D4 of organization-export). A DocumentError
-	// about them carries the organization ID.
+	// organization. A DocumentError about them carries the organization ID,
+	// so that a rejection names the organization it came from.
 	OrganizationPlaintextExportDocument Document = "organization_plaintext_export"
 	OrganizationEncryptedExportDocument Document = "organization_encrypted_export"
 )
 
-// Format is the form in which the encrypted export shows an item (design
-// D4).
+// Format is the form in which the encrypted export shows an item. It is
+// recognized positively from the form, never assumed.
 type Format string
 
 // The recognized item formats.
@@ -47,12 +47,12 @@ type Input struct {
 	ItemList        []byte
 	// ArchivedItemList is the output of "bw list items --archived". An
 	// absent list is a zero-length input and is rejected like any other
-	// document that does not parse (design D1 of archived-item-list).
+	// document that does not parse, so that a capture that forgot the call
+	// cannot pass for one without archived items.
 	ArchivedItemList []byte
 	Downloads        []Download
 	// DecryptionErrors holds the number of decryption error lines the CLI
-	// wrote with each document (design D9 of capture-collection). The zero
-	// value means no lines.
+	// wrote with each document. The zero value means no lines.
 	DecryptionErrors DecryptionErrors
 	// Organizations holds the documents of each chosen organization, in the
 	// order the organizations were chosen.
@@ -132,8 +132,8 @@ type EncryptedItem struct {
 	Type           int
 	OrganizationID string
 	// RevisionDate is the raw revisionDate of the item, or empty when it is
-	// absent or not a string. The parser does not judge it (design D4 of
-	// organization-export).
+	// absent or not a string. The parser does not judge it, so that personal
+	// documents are not judged more strictly than before.
 	RevisionDate string
 	Format       Format
 	// PasskeyCount is the number of passkeys. It is meaningful only for
@@ -187,7 +187,7 @@ type ItemList struct {
 	// FileNames maps every ID pair of the list to the file name of its
 	// first occurrence. A name that is absent or not a string is empty. The
 	// name is vault content: it is kept only for the encrypted manifest, and
-	// no check reads it (design D5 of capture-collection).
+	// no check reads it.
 	FileNames map[AttachmentRef]string
 }
 

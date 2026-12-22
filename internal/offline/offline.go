@@ -4,8 +4,7 @@
 //	bw-takeout verify --identity <file> <generation-directory>
 //
 // It needs no network, no bw and no other program. It writes no file and
-// prints no vault content. See the design of the change archive-generation,
-// decision D10, and of the change interactive-backup-run, decision D9.
+// prints no vault content.
 //
 // The package must never depend on the network packages, on os/exec, or on
 // the packages that start bw or judge a capture. A test checks its
@@ -32,7 +31,8 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/version"
 )
 
-// Exit statuses (design D10 of archive-generation).
+// Exit statuses. ExitUnverified keeps an intact generation with an
+// unverified capture apart from both success and failure for scripts.
 const (
 	ExitVerified   = 0
 	ExitFailed     = 1
@@ -41,7 +41,7 @@ const (
 )
 
 // PreReleaseNote follows the tool line of a generation that a pre-release
-// or development build wrote (design D3 of first-release-candidate).
+// or development build wrote, because a later version may not open it.
 const PreReleaseNote = "written by a pre-release or development build; its format may still change and a later version may not open it"
 
 // Usage is the usage text of the verify command.
@@ -121,7 +121,7 @@ func verifyGeneration(identityPath, dir string, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "Generation:  %s\n", printable.Clean(name))
 	fmt.Fprintf(stdout, "Created:     %s\n", m.Created.Format("2006-01-02T15:04:05Z07:00"))
 	// The program that wrote the generation, and the note for one that is
-	// not a release version (design D3 of first-release-candidate).
+	// not a release version.
 	fmt.Fprintf(stdout, "Tool:        %s %s\n", printable.Clean(m.Tool.Name), printable.Clean(m.Tool.Version))
 	if !version.IsRelease(m.Tool.Version) {
 		fmt.Fprintf(stdout, "Note:        %s\n", PreReleaseNote)
@@ -131,7 +131,7 @@ func verifyGeneration(identityPath, dir string, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "Items:       %d\n", m.Counts.Items)
 	fmt.Fprintf(stdout, "Attachments: %d\n", m.Counts.Attachments)
 	// The ID and the count of each chosen organization, never its name,
-	// which is vault content (design D8 of organization-export).
+	// which is vault content.
 	for _, o := range m.Organizations {
 		fmt.Fprintf(stdout, "Organization: %s, %d items\n", printable.Clean(o.ID), o.Items)
 	}
@@ -153,7 +153,7 @@ func verifyGeneration(identityPath, dir string, stdout, stderr io.Writer) int {
 // storedResult is the part of the serialized verification result of
 // package verify that the command reports. The command does not import that
 // package, because its key parsing pulls the network package into the
-// dependencies (design D10). A test checks the keys.
+// dependencies. A test checks the keys.
 type storedResult struct {
 	Verdict  string            `json:"verdict"`
 	Findings []json.RawMessage `json:"findings"`

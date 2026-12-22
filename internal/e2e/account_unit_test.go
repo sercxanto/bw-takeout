@@ -87,8 +87,8 @@ func TestRegistrationOnServer(t *testing.T) {
 	}
 }
 
-// TestCipherPutReplacesKeyValue checks design D7 before any scenario
-// builds on it: Vaultwarden accepts a PUT with a replaced keyValue, and a
+// TestCipherPutReplacesKeyValue checks, before any scenario builds on
+// it, that Vaultwarden accepts a PUT with a replaced keyValue, and a
 // second GET returns the new value. The cipher is created over the API
 // with EncStrings under the user key.
 func TestCipherPutReplacesKeyValue(t *testing.T) {

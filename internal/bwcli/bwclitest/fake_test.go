@@ -381,7 +381,7 @@ func TestFakeLogsOutAfterAnAnswer(t *testing.T) {
 // A login with LogOut leaves the fake as bw is after a refused login: the
 // logout is refused with the sentence and exit code 1 of bw without an
 // account, and the status is unauthenticated, whatever the scenario says
-// for both (design D7 of the change logout-when-logged-out).
+// for both.
 func TestFakeRefusesTheLogoutAfterALoginThatLogsOut(t *testing.T) {
 	s := bwclitest.Scenario{Commands: map[string]bwclitest.Behavior{
 		"login --raw": {Exit: 1, LogOut: true},

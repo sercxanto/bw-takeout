@@ -8,7 +8,7 @@ import (
 // Op names an operation of the client.
 type Op string
 
-// The operations of design D5.
+// The operations of the client.
 const (
 	OpVersion         Op = "version"
 	OpStatus          Op = "status"
@@ -21,17 +21,17 @@ const (
 	OpListArchived    Op = "list_archived_items"
 	OpAttachment      Op = "attachment"
 	OpLogout          Op = "logout"
-	// The organization commands of design D9 of the change
-	// organization-export.
+	// The organization commands: the list and the two exports.
 	OpListOrganizations           Op = "list_organizations"
 	OpExportOrganizationJSON      Op = "export_organization_json"
 	OpExportOrganizationEncrypted Op = "export_organization_encrypted_json"
 )
 
-// Class is the kind of a failure (design D7).
+// Class is the kind of a failure. It lets a caller tell failures apart
+// without any text bw wrote.
 type Class string
 
-// The failure classes of design D7.
+// The failure classes.
 const (
 	// ClassInvalidArgument: an ID or a server address was refused before
 	// any start.

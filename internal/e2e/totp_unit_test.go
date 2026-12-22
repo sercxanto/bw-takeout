@@ -66,10 +66,10 @@ func TestTOTPKeyDecoding(t *testing.T) {
 	}
 }
 
-// TestNextCodeFollowsReplayRule checks design D3 with a fixed clock: in the
-// step of the activation the next step is typed, in a later step the
-// current one, and two calls in the same step give two different,
-// increasing steps.
+// TestNextCodeFollowsReplayRule checks the replay rule with a fixed clock: in
+// the step of the activation the next step is typed, in a later step the
+// current one, and two calls in the same step give two different, increasing
+// steps.
 func TestNextCodeFollowsReplayRule(t *testing.T) {
 	secret := []byte("12345678901234567890")
 	now := time.Unix(1_000_000_000, 0)

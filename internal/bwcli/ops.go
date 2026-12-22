@@ -16,11 +16,11 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/vaultid"
 )
 
-// maxVersionLength bounds the version line (design D5).
+// maxVersionLength bounds the version line.
 const maxVersionLength = 64
 
-// Identity is what the client reports about bw (design D5, D16). Neither
-// value is judged: any version runs, and no message is produced for it.
+// Identity is what the client reports about bw. Neither value is judged:
+// any version runs, and no message is produced for it (ADR 0007).
 type Identity struct {
 	// Version is the line bw --version printed, without the line ending.
 	Version string
@@ -32,9 +32,9 @@ type Identity struct {
 
 // Version queries the version of bw and hashes the executable. It then
 // checks that bw uses the data directory: data.json must exist there after
-// the query (design D5). Only the existence is checked; the file is never
-// read. The login refuses to start until this check has passed, and for a
-// kept data directory also ConfirmKeptProfile.
+// the query. Only the existence is checked; the file is never read. The
+// login refuses to start until this check has passed, and for a kept data
+// directory also ConfirmKeptProfile.
 func (c *Client) Version(ctx context.Context) (Identity, error) {
 	sum, err := hashExecutable(c.cfg.Executable)
 	if err != nil {
@@ -59,13 +59,13 @@ func (c *Client) Version(ctx context.Context) (Identity, error) {
 
 // ConfirmKeptProfile queries the status of a kept data directory and
 // confirms that bw uses it: the status must report the server of
-// Config.KeptServer, compared in normalized form (design D6 of the change
-// reuse-cli-profile). It runs after Version. A status that reports another
-// server is a failure of the class profile not used. A status that reports
-// no server is a failure of the class output, because a profile in which
-// the server was never set reports none; the caller replaces such a
-// profile. On success the login may start, and the status is returned for
-// its state.
+// Config.KeptServer, compared in normalized form, because bw may store the
+// address in another form than it was given. It runs after Version. A
+// status that reports another server is a failure of the class profile not
+// used. A status that reports no server is a failure of the class output,
+// because a profile in which the server was never set reports none; the
+// caller replaces such a profile. On success the login may start, and the
+// status is returned for its state.
 func (c *Client) ConfirmKeptProfile(ctx context.Context) (Status, error) {
 	if c.cfg.KeptServer == "" || !c.dataFound {
 		return Status{}, failure(OpStatus, ClassProfileNotUsed, NoExitCode)
@@ -124,7 +124,7 @@ func versionLine(b []byte) (string, bool) {
 	return s, true
 }
 
-// Status queries bw status and parses the document strictly (design D5).
+// Status queries bw status and parses the document strictly.
 // The state is read from the document and never from the exit code. A
 // document that does not parse, an unknown state and a lastSync that is not
 // a time are failures of the class output.
@@ -152,11 +152,9 @@ const cloudWithoutHost = "https://bitwarden.com"
 // URL with a host, without user information and without a line break, and
 // not https://bitwarden.com in any written form, which bw stores as no
 // address. A kept profile could then not be confirmed, so the US Cloud is
-// given as https://vault.bitwarden.com (review of 6 December 2026, finding
-// C1 of the change reuse-cli-profile).
-// SetServer refuses any other address before a process is started. The
-// backup command checks the flag with it before the first process (design
-// D2 of the change interactive-backup-run).
+// given as https://vault.bitwarden.com. SetServer refuses any other address
+// before a process is started. The backup command checks the flag with it
+// before the first process.
 func ValidServerAddress(address string) bool {
 	if strings.ContainsAny(address, "\r\n") {
 		return false
@@ -176,12 +174,12 @@ func ValidServerAddress(address string) bool {
 const maxEmailLength = 256
 
 // ValidEmailAddress reports whether address may be passed to bw login as
-// an argument (design D6 of the change named-accounts): it holds an @ that
-// is neither its first nor its last character, which bw requires, does not
-// start with a dash, which bw would read as an option, holds no white space
-// and no control character, and has at most 256 bytes. The backup command
-// checks the flag and the configuration file with it before the first
-// process, and New refuses any other address.
+// an argument: it holds an @ that is neither its first nor its last
+// character, which bw requires, does not start with a dash, which bw would
+// read as an option, holds no white space and no control character, and
+// has at most 256 bytes. The backup command checks the flag and the
+// configuration file with it before the first process, and New refuses any
+// other address.
 func ValidEmailAddress(address string) bool {
 	if len(address) < 3 || len(address) > maxEmailLength || address[0] == '-' {
 		return false
@@ -221,8 +219,9 @@ func (c *Client) ListArchivedItems(ctx context.Context) (Output, error) {
 
 // ExportOrganizationJSON returns the plaintext JSON export of one
 // organization as bw wrote it. bw fetches it from the server on every call
-// (design D9 of the change organization-export). The ID must have the UUID
-// form; another form is refused before a process is started.
+// (code reading of the organization export spike of 21 November 2026).
+// The ID must have the UUID form; another form is refused before a process
+// is started.
 func (c *Client) ExportOrganizationJSON(ctx context.Context, organizationID string) (Output, error) {
 	if !vaultid.ValidOrganizationID(organizationID) {
 		return Output{}, failure(OpExportOrganizationJSON, ClassInvalidArgument, NoExitCode)
@@ -274,7 +273,8 @@ func (c *Client) forgetSession() {
 
 // runDocument runs a command that returns a document. Output that is empty
 // or only white space is not a document and fails with the class output.
-// The document is otherwise returned unparsed (design D5).
+// The document is otherwise returned unparsed, because parsing it is the
+// task of internal/capture.
 func (c *Client) runDocument(ctx context.Context, cmd command) (Output, error) {
 	out, err := c.run(ctx, cmd)
 	if err != nil {

@@ -28,11 +28,10 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/publish"
 )
 
-// The organization setup of design D12 of the change organization-export:
-// an owner creates an organization with two collections over the API,
-// invites an admin and a user assigned to C1 only, confirms both, and seeds
-// one item with an attachment in each collection and one item in the trash
-// through bw. These calls worked against Vaultwarden 1.37.4 in the spike
+// The organization setup: an owner creates an organization with two collections
+// over the API, invites an admin and a user assigned to C1 only, confirms both,
+// and seeds one item with an attachment in each collection and one item in the
+// trash through bw. These calls worked against Vaultwarden 1.37.4 in the spike
 // of 21 November 2026 (docs/research/organization-export-spike-2026-11-21.md).
 
 // Organization member types and statuses of the Vaultwarden API.
@@ -88,7 +87,8 @@ func registered(t *testing.T, s *vaultServer) *account {
 	return a
 }
 
-// createOrganization runs steps 2 to 5 of design D12 as the owner and
+// createOrganization runs the owner's part of the setup, which creates
+// the organization and C2, invites the members and confirms them, and
 // returns the organization ID and the IDs of C1 and C2.
 func createOrganization(t *testing.T, s *vaultServer, owner *account, members map[*account]int) (orgID, c1, c2 string) {
 	t.Helper()
@@ -286,7 +286,7 @@ func createOrgItem(t *testing.T, b *seedBW, orgID, collection, name string) stri
 	return created.ID
 }
 
-// seedOrganization runs the whole setup of design D12 with an owner, an
+// seedOrganization runs the whole setup with an owner, an
 // admin and a user.
 func seedOrganization(t *testing.T) *orgSetup {
 	t.Helper()
@@ -338,7 +338,7 @@ type listedOrganization struct {
 	Status int    `json:"status"`
 }
 
-// TestOrganizationSetup checks the setup of design D12 from the view of
+// TestOrganizationSetup checks the setup from the view of
 // the admin: both items in the local list, and the role admin with a
 // confirmed membership.
 func TestOrganizationSetup(t *testing.T) {
@@ -456,7 +456,7 @@ func sameIDs(got, want []string) bool {
 	return slices.Equal(a, b)
 }
 
-// TestOrganizationBackupIsVerified is the admin run of design D12: the
+// TestOrganizationBackupIsVerified is the admin run: the
 // admin, assigned to C1 only, backs up the whole organization.
 func TestOrganizationBackupIsVerified(t *testing.T) {
 	o := seedOrganization(t)
@@ -526,7 +526,7 @@ func recordingBW(t *testing.T) (script, record string) {
 	return script, record
 }
 
-// TestOrganizationRoleIsRefused is the user run of design D12: the role
+// TestOrganizationRoleIsRefused is the user run: the role
 // check ends the run before any organization export, so bw is never logged
 // out by the 401 of Vaultwarden.
 func TestOrganizationRoleIsRefused(t *testing.T) {

@@ -8,8 +8,8 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/bwcli/bwclitest"
 )
 
-// Requirement: Every process uses the run's data directory, for a kept
-// profile (design D6 of the change reuse-cli-profile).
+// Requirement "Every process uses the run's data directory" of the spec
+// bw-invocation, for a kept profile.
 
 const keptServer = "https://vault.example.test"
 
@@ -150,8 +150,8 @@ func TestNewProfileIsConfirmedByTheVersionQuery(t *testing.T) {
 	}
 }
 
-// Review fix C1: bw stores https://bitwarden.com as no address, so the
-// address is refused before a process starts.
+// The address https://bitwarden.com is refused before a process starts,
+// because bw stores it as no address.
 func TestAddressThatBwStoresAsNoAddress(t *testing.T) {
 	for _, address := range []string{"https://bitwarden.com", "https://bitwarden.com/", "https://BITWARDEN.COM:443"} {
 		f := newFixture(t, scenario("*", bwclitest.Behavior{}))

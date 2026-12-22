@@ -8,23 +8,23 @@ import (
 	"os/signal"
 )
 
-// Session key form (design D6): base64 text of 88 characters that decodes
-// to 64 bytes.
+// Session key form, as the live probe of 14 November 2026 saw it: base64
+// text of 88 characters that decodes to 64 bytes.
 const (
 	sessionKeyBytes  = 64
 	sessionKeyLength = 88
 )
 
-// Login runs the interactive bw login --raw (design D6), with the address
-// of the configuration as its only other argument, if there is one. The
-// password, the two-step method and the codes are never arguments; bw
-// prompts for them. It refuses before
-// any start unless standard input and standard error are a terminal and
-// Version has confirmed that bw uses the data directory. The child reads
-// from and prompts on the terminal; its standard output goes through a pipe
-// and is never shown. The child gets neither BW_NOINTERACTION nor a session
-// key, has no time limit, and stays in the process group of the caller so
-// that it can read the terminal. A cancelled context stops it.
+// Login runs the interactive bw login --raw, with the address of the
+// configuration as its only other argument, if there is one. The password,
+// the two-step method and the codes are never arguments; bw prompts for
+// them. It refuses before any start unless standard input and standard
+// error are a terminal and Version has confirmed that bw uses the data
+// directory. The child reads from and prompts on the terminal; its standard
+// output goes through a pipe and is never shown. The child gets neither
+// BW_NOINTERACTION nor a session key, has no time limit, and stays in the
+// process group of the caller so that it can read the terminal. A cancelled
+// context stops it.
 //
 // The terminal state is saved before the start and restored after the
 // child has ended, whatever the outcome. While the child runs, interrupt

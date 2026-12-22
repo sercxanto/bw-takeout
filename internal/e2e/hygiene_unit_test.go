@@ -12,9 +12,11 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/profile"
 )
 
-// Regression tests of the review fixes of 21 November 2026.
+// Tests of the helpers that keep the output and the profile location of
+// the suite clean.
 
-// R1: the output of verify names the account like the backup report.
+// TestRedactAddressInVerifyOutput checks that the output of verify, which
+// names the account like the backup report, can be redacted.
 func TestRedactAddressInVerifyOutput(t *testing.T) {
 	const email = "e2e-0011223344556677@example.invalid"
 	out := "Generation:  /tmp/x\nAccount:     " + email + " (15659bfa-b954-498d-b0b7-bd5c9a657fef)\nItems:       3\n"
@@ -24,10 +26,10 @@ func TestRedactAddressInVerifyOutput(t *testing.T) {
 	}
 }
 
-// R2: a missing profile location fails, one with exactly the kept profile
-// and its lock file passes, one with another entry or without the lock
-// file fails, and so does a former location under the cache (adapted by
-// the change reuse-cli-profile).
+// TestProfileLocationHoldsTheKeptProfile checks that a missing profile location
+// fails, one with exactly the kept profile and its lock file passes, one with
+// another entry or without the lock file fails, and so does a former location
+// under the cache.
 func TestProfileLocationHoldsTheKeptProfile(t *testing.T) {
 	const server = "https://127.0.0.1:8443"
 	state, cache := t.TempDir(), t.TempDir()
@@ -68,9 +70,10 @@ func TestProfileLocationHoldsTheKeptProfile(t *testing.T) {
 	}
 }
 
-// R3: outside testdata, every Go file of the package is a test file with
-// the build constraint of design D1, so that the package stays invisible
-// without the tag.
+// TestPackageFilesAreTaggedTests checks that, outside testdata, every Go
+// file of the package is a test file with the build constraint
+// vaultwarden && linux, so that the package stays invisible without the
+// tag.
 func TestPackageFilesAreTaggedTests(t *testing.T) {
 	err := filepath.WalkDir(".", func(p string, d os.DirEntry, err error) error {
 		if err != nil {

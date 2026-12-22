@@ -18,10 +18,9 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/capture/capturetest"
 )
 
-// Tests of the freeze of format version 1 (change freeze-format-version-1,
-// design D3). The expectations are literal on purpose: a change of the
-// layout must show in the diff of this file, and there is no flag that
-// rewrites them.
+// Tests of the freeze of format version 1. The expectations are literal on
+// purpose: a change of the layout must show in the diff of this file, and
+// there is no flag that rewrites them.
 
 // frozen ends every failure message of a fixed part.
 const frozen = "a change of this part needs a new format version (ADR 0005)"

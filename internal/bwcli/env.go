@@ -6,10 +6,10 @@ import (
 	"strings"
 )
 
-// inherited are the variables copied from the calling environment when set
-// (design D3). PATH is needed because the npm layout starts bw through
-// "env node". The Windows variables are needed to start a process and a
-// command script.
+// inherited are the variables copied from the calling environment when
+// set. PATH is needed because the npm layout starts bw through "env node".
+// The Windows variables are needed to start a process and a command
+// script.
 var inherited = []string{
 	"PATH", "HOME", "USERPROFILE", "SystemRoot", "windir", "ComSpec", "PATHEXT",
 	"TEMP", "TMP", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "TERM",

@@ -73,10 +73,9 @@ func TestKeysFindsKeyMaterial(t *testing.T) {
 	}
 }
 
-// A P-384 or P-521 key in PKCS#8, base64url-encoded as bw stores a passkey
-// key, is found in an untracked file (design D5 of the change
-// bw-version-2026-11-2; P-521 from its review of 19 December 2026). The keys
-// are generated here, so this file holds no key material.
+// A P-384 or P-521 key in PKCS#8, base64url-encoded as bw stores a passkey key,
+// is found in an untracked file. The keys are generated here, so this file
+// holds no key material.
 func TestKeysFindsP384Key(t *testing.T) { wantKeyFound(t, elliptic.P384()) }
 
 func TestKeysFindsP521Key(t *testing.T) { wantKeyFound(t, elliptic.P521()) }
@@ -99,9 +98,8 @@ func wantKeyFound(t *testing.T, curve elliptic.Curve) {
 	}
 }
 
-// A native and a hybrid age identity, as age-keygen and age-keygen -pq
-// write them, are found in an untracked file (design D8 of the change
-// hybrid-age-recipients). The identities are generated here.
+// A native and a hybrid age identity, as age-keygen and age-keygen -pq write
+// them, are found in an untracked file. The identities are generated here.
 func TestKeysFindsAgeIdentities(t *testing.T) {
 	native, err := age.GenerateX25519Identity()
 	if err != nil {

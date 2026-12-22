@@ -10,8 +10,8 @@ import (
 )
 
 // Scenario "Interrupt at a prompt of bw". bw 2026.11.1 ends itself with an
-// interrupt signal there, so the login has the class exit but no exit code
-// (review of 7 December 2026, finding C1). Windows has no such end.
+// interrupt signal there, so the login has the class exit but no exit
+// code. Windows has no such end.
 func TestBWEndedByASignalIsNotRetried(t *testing.T) {
 	s := scenarioOf(t, ct.Intact(t))
 	s.Commands["login"] = bwclitest.Behavior{Interrupt: true}

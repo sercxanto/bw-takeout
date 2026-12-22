@@ -31,8 +31,7 @@ var documentReasons = map[capture.Problem]Reason{
 // change it.
 //
 // The chosen organizations are those of c.Organizations. Their checks run
-// after the personal ones, inside the one verdict (design D5 of the change
-// organization-export).
+// after the personal ones, inside the one verdict.
 func Verify(c *capture.Capture) *Result {
 	v := &verifier{c: c, inScope: map[string]bool{"": true}}
 	for _, o := range c.Organizations {
@@ -90,7 +89,7 @@ func Verify(c *capture.Capture) *Result {
 // exportPair is the plaintext and the encrypted export of one scope: the
 // personal vault, with an empty organization ID, or one chosen
 // organization. The checks that both scopes share take a pair, so that they
-// apply the same rules (design D5 of organization-export, step 2).
+// apply the same rules.
 type exportPair struct {
 	org              string
 	plainDoc, encDoc capture.Document
@@ -136,17 +135,16 @@ type verifier struct {
 	// organizations whose documents were accepted.
 	own  *exportPair
 	orgs []*exportPair
-	// listed combines the default and the archived item list (design D2 of
-	// archived-item-list). An ID in both lists enters once, from the
-	// default list. listedDoc names the list each entry came from.
+	// listed combines the default and the archived item list. An ID in both
+	// lists enters once, from the default list. listedDoc names the list each
+	// entry came from.
 	listed    map[string]capture.ListedItem
 	listedDoc map[string]capture.Document
 	// shared lists, in order, the item IDs that both lists show.
 	shared []string
 	// scoped holds, per item ID, the attachment IDs of every entry in scope
 	// of the item in both lists, in the order of capture.ScopedAttachments.
-	// Every per-item view of attachments reads it (design D6 of
-	// capture-collection and of organization-export).
+	// No check reads it at present.
 	scoped    map[string][]string
 	downloads map[capture.AttachmentRef]capture.Download
 
@@ -223,9 +221,9 @@ func (v *verifier) index() {
 	}
 }
 
-// sameListing reports whether two entries of one item agree in
-// organization ID and in the set of attachment IDs (design D3 of
-// archived-item-list). The order of attachments carries no meaning.
+// sameListing reports whether two entries of one item agree in organization
+// ID and in the set of attachment IDs. The order of attachments carries no
+// meaning.
 func sameListing(a, b capture.ListedItem) bool {
 	if a.OrganizationID != b.OrganizationID {
 		return false
@@ -290,8 +288,9 @@ func (v *verifier) exportDuplicates(p *exportPair) {
 	}
 }
 
-// identity compares the item IDs of the two exports in both directions
-// (design D5).
+// identity compares the item IDs of the two exports in both directions. Any
+// difference fails, because the verification cannot tell a harmless timing
+// difference from a loss.
 func (v *verifier) identity(p *exportPair) {
 	for _, id := range p.encryptedOrder {
 		if _, ok := p.plaintext[id]; !ok {
@@ -308,7 +307,8 @@ func (v *verifier) identity(p *exportPair) {
 }
 
 // formats compares passkey counts where the encrypted export shows them and
-// reports every item where it does not (design D4).
+// reports every item where it does not. An item is classified by its form,
+// so that an unknown form is reported and never passes as a known one.
 func (v *verifier) formats(p *exportPair) {
 	for _, id := range p.encryptedOrder {
 		item := p.encrypted[id]
@@ -333,10 +333,9 @@ func (v *verifier) formats(p *exportPair) {
 	}
 }
 
-// The passkey forms the verification knows (design D6 of the change
-// capture-verification, design D4 of the change bw-version-2026-11-2): the
-// key type public-key with the algorithm ECDSA on one of the curves of
-// knownKeyCurves. bw 2026.11.2 creates passkeys on P-256 and P-384
+// The passkey forms the verification knows: the key type public-key with
+// the algorithm ECDSA on one of the curves of knownKeyCurves. bw 2026.11.2
+// creates passkeys on P-256 and P-384
 // (docs/research/bw-cli-code-notes-2026-12-19.md, "Passkeys").
 const (
 	knownKeyType      = "public-key"
@@ -350,8 +349,7 @@ var knownKeyCurves = map[string]elliptic.Curve{
 	"P-384": elliptic.P384(),
 }
 
-// passkeys checks the structure of every passkey in the plaintext export
-// (design D6).
+// passkeys checks the structure of every passkey in the plaintext export.
 func (v *verifier) passkeys(pair *exportPair) {
 	for _, id := range pair.plaintextOrder {
 		for i, p := range pair.plaintext[id].Passkeys {
@@ -436,7 +434,7 @@ func isECDSAKeyOn(keyValue string, curve elliptic.Curve) bool {
 }
 
 // coverage compares the personal items of both item lists with the
-// plaintext export (design D8). Items of chosen organizations are matched by
+// plaintext export. Items of chosen organizations are matched by
 // matchLists, and items of other organizations are outside the scope.
 func (v *verifier) coverage() {
 	for _, id := range v.listedOrder {
@@ -453,22 +451,22 @@ func (v *verifier) coverage() {
 		switch {
 		case !ok:
 			// The item is in neither list, so the finding names no single
-			// document (design D2 of archived-item-list).
+			// document.
 			v.add(Finding{Severity: SeverityUnverified, Reason: ExportedItemNotListed, ItemID: id})
 		case item.OrganizationID != "":
 			// The personal exports leave organization items out, so the
-			// documents disagree about the same snapshot (design D5, D8).
+			// documents disagree about the same snapshot.
 			v.add(Finding{Severity: SeverityFailed, Reason: ItemOrganizationMismatch,
 				Document: string(v.listedDoc[id]), ItemID: id})
 		}
 	}
 }
 
-// attachments accounts for every attachment in scope by ID pair (design
-// D7): those of personal items and of items of the chosen organizations.
-// The expected set comes from capture.ScopedAttachments, the function the
-// collection plans its downloads with (design D6 of capture-collection and
-// of organization-export).
+// attachments accounts for every attachment in scope by ID pair: those of
+// personal items and of items of the chosen organizations. The expected set
+// comes from capture.ScopedAttachments, the function the collection plans
+// its downloads with, so that a planned download is never reported as
+// unexpected and an expected one is never skipped by the plan.
 func (v *verifier) attachments() {
 	expected := map[capture.AttachmentRef]bool{}
 	for _, ref := range capture.ScopedAttachments(v.chosen, v.c.List, v.c.ArchivedList) {
@@ -501,10 +499,9 @@ func (v *verifier) attachments() {
 }
 
 // decryptionErrors reports the decryption error lines of every document as
-// unverified and those of every successful download as a warning (design
-// D9 of capture-collection). A count of zero or less reports nothing. A
-// repeated download result counts once, from its first occurrence, like
-// every other check of the downloads.
+// unverified and those of every successful download as a warning. A count of
+// zero or less reports nothing. A repeated download result counts once, from
+// its first occurrence, like every other check of the downloads.
 func (v *verifier) decryptionErrors() {
 	counts := v.c.DecryptionErrors
 	for _, doc := range []struct {
@@ -584,8 +581,7 @@ func validDownload(d capture.Download) bool {
 
 // membership reports every item of an organization export that does not
 // carry the ID of its organization, and every such item that the item lists
-// show with another organization ID or as a personal item (design D5 of
-// organization-export, step 3).
+// show with another organization ID or as a personal item.
 func (v *verifier) membership(p *exportPair) {
 	for _, d := range []struct {
 		doc   capture.Document
@@ -623,10 +619,9 @@ func (p *exportPair) ids() []string {
 }
 
 // revisions requires a revision date on every item of both organization
-// exports and compares the two dates of every item ID that both hold
-// (design D5 of organization-export, step 4). The two exports are separate
-// reads from the server, so a difference means that the organization
-// changed between them.
+// exports and compares the two dates of every item ID that both hold. The two
+// exports are separate reads from the server, so a difference means that the
+// organization changed between them.
 func (v *verifier) revisions(p *exportPair) {
 	plain := map[string]time.Time{}
 	for _, id := range p.plaintextOrder {
@@ -652,9 +647,8 @@ func (v *verifier) revisions(p *exportPair) {
 }
 
 // matchLists compares the items both item lists show for the organization,
-// each once, with its plaintext export (design D5 of organization-export,
-// step 5). The item lists come from the snapshot and the export from a
-// later read of the server.
+// each once, with its plaintext export. The item lists come from the snapshot
+// and the export from a later read of the server.
 func (v *verifier) matchLists(p *exportPair) {
 	for _, id := range v.listedOrder {
 		listed := v.listed[id]
@@ -700,8 +694,8 @@ func revision(raw string) (time.Time, bool) {
 }
 
 // archiveFilter reports that the CLI did not apply --archived when both
-// lists show at least one item ID (design D4 of archived-item-list). The
-// warning names no item and leaves the verdict unchanged.
+// lists show at least one item ID, because a filter that applies gives
+// disjoint lists. The warning names no item and leaves the verdict unchanged.
 func (v *verifier) archiveFilter() {
 	if len(v.shared) == 0 {
 		return

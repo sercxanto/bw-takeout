@@ -19,8 +19,8 @@ type Vault interface {
 	ListItems(ctx context.Context) (bwcli.Output, error)
 	ListArchivedItems(ctx context.Context) (bwcli.Output, error)
 	Attachment(ctx context.Context, itemID, attachmentID string) (bwcli.Output, error)
-	// The organization commands of design D9 of organization-export. They
-	// are called only when organizations are chosen.
+	// The organization commands are called only when organizations are
+	// chosen.
 	ListOrganizations(ctx context.Context) ([]bwcli.Organization, error)
 	ExportOrganizationJSON(ctx context.Context, organizationID string) (bwcli.Output, error)
 	ExportOrganizationEncryptedJSON(ctx context.Context, organizationID string) (bwcli.Output, error)
@@ -41,15 +41,17 @@ var (
 	ErrUnexpected = errors.New("collect: unexpected failure of a vault call")
 	// ErrReceive: the receiver refused an attachment. The receiver's
 	// failure is the cause, reachable through errors.Unwrap, and its text
-	// is not repeated (design D2).
+	// is not repeated, because an archive writer names entry paths and
+	// operating system errors.
 	ErrReceive = errors.New("collect: receiver refused an attachment")
 	// ErrOrganization: a chosen organization did not pass the role check
-	// (design D2 of organization-export). The failure is an
-	// *OrganizationError, which errors.Is matches with this sentinel.
+	// (not a member, not confirmed, or without the role owner or admin). The
+	// failure is an *OrganizationError, which errors.Is matches with this
+	// sentinel.
 	ErrOrganization = errors.New("collect: chosen organization refused")
 	// ErrAccount: the status after the sync does not report the expected
-	// address (design D7 of named-accounts). The failure is an
-	// *AccountError, which errors.Is matches with this sentinel.
+	// address. The failure is an *AccountError, which errors.Is matches with
+	// this sentinel.
 	ErrAccount = errors.New("collect: status does not report the expected account")
 )
 
@@ -70,7 +72,7 @@ func (e *AccountError) Is(target error) bool { return target == ErrAccount }
 // OrganizationReason says why a chosen organization was refused.
 type OrganizationReason string
 
-// The reasons of the role check (design D2 of organization-export).
+// The reasons of the role check.
 const (
 	// OrganizationNotMember: the organization list does not hold the ID.
 	OrganizationNotMember OrganizationReason = "not_member"
@@ -114,11 +116,11 @@ type Collector struct {
 	Wait func(ctx context.Context, d time.Duration) error
 	// Organizations are the chosen organization IDs, lowercase and in the
 	// order they were chosen. Without one, the organization list is not
-	// read (design D1 and D2 of organization-export).
+	// read.
 	Organizations []string
 	// Email is the expected address of the account. The status after the
 	// sync must report it, compared without regard to case. Empty compares
-	// nothing (design D7 of named-accounts).
+	// nothing.
 	Email string
 }
 

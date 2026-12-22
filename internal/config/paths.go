@@ -43,10 +43,10 @@ var (
 	errNoDir     = errors.New("the user directory of the prefix cannot be determined")
 )
 
-// resolve turns a path value of the file into the path the run uses
-// (design D4): ~ and the three xdg: names stand for a directory of the
-// user, an absolute path stays as it is, and any other path refers to dir,
-// the directory of the file. No environment variable is expanded.
+// resolve turns a path value of the file into the path the run uses: ~ and
+// the three xdg: names stand for a directory of the user, an absolute path
+// stays as it is, and any other path refers to dir, the directory of the
+// file. No environment variable is expanded.
 func resolve(value, dir string, dirs Dirs) (string, error) {
 	switch {
 	case value == "":

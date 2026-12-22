@@ -18,15 +18,14 @@ import (
 	"time"
 )
 
-// account is one synthetic account. The password exists in memory only
-// (design D9).
+// account is one synthetic account. The password exists in memory only.
 type account struct {
 	Email    string
 	Password string
 	keys     *accountKeys
 
-	// Two-step login, set by enableTwoStep (design D2, D3). The secret
-	// exists in memory only. lastStep is the last step whose code the
+	// Two-step login, set by enableTwoStep. The secret exists in
+	// memory only. lastStep is the last step whose code the
 	// server accepted or that the test typed, 0 before any.
 	totpSecret []byte
 	lastStep   uint64
@@ -74,7 +73,7 @@ type registerKeys struct {
 	PublicKey           string `json:"publicKey"`
 }
 
-// register creates the account on the server in two calls (design D4).
+// register creates the account on the server in two calls.
 func (a *account) register(client *http.Client, base string) error {
 	body, err := json.Marshal(map[string]string{"email": a.Email})
 	if err != nil {
@@ -129,8 +128,8 @@ func (a *account) register(client *http.Client, base string) error {
 	return nil
 }
 
-// apiSession is an access token of the account for the Vaultwarden API
-// (design D7). The token is never logged.
+// apiSession is an access token of the account for the Vaultwarden API.
+// The token is never logged.
 type apiSession struct {
 	client *http.Client
 	base   string
@@ -291,7 +290,7 @@ func passkeyCredential(c map[string]any, i int) (map[string]any, error) {
 
 // tamperPasskey replaces the encrypted keyValue of the first passkey with a
 // well-formed EncString of type 2 under a random 64-byte key, and checks
-// with a second GET that the server holds the new value (design D7).
+// with a second GET that the server holds the new value.
 func (s *apiSession) tamperPasskey(cipherID string) error {
 	c, err := s.getCipher(cipherID)
 	if err != nil {

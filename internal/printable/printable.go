@@ -1,7 +1,6 @@
 // Package printable replaces characters that are not printable, so that a
 // value from an archive, from bw or from a vault cannot steer the terminal.
-// The offline command and the backup report share it (design D1 of the
-// change interactive-backup-run).
+// The offline command and the backup report share it.
 package printable
 
 import (

@@ -21,8 +21,8 @@ const (
 	StateUnlocked        State = "unlocked"
 )
 
-// Status is the parsed status document (design D5). A string field is empty
-// and LastSync is nil when the document holds no value for it.
+// Status is the parsed status document. A string field is empty and
+// LastSync is nil when the document holds no value for it.
 type Status struct {
 	ServerURL string
 	UserID    string
@@ -36,7 +36,7 @@ var errStatusForm = errors.New("status document of an unexpected form")
 // parseStatus reads the status document strictly: one JSON object, nothing
 // after it, a known state, string or null for the other fields, and an RFC
 // 3339 time or null for lastSync. Fields this project does not know are
-// ignored, so that an added field does not fail the status (design D16).
+// ignored, so that an added field does not fail the status.
 func parseStatus(b []byte) (Status, error) {
 	var doc struct {
 		ServerURL *string          `json:"serverUrl"`

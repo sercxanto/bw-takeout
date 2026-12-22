@@ -27,11 +27,11 @@ type Snapshot struct {
 	// Source is taken from the accepted status. A value the status does
 	// not hold is empty.
 	Source manifest.Source
-	// Plan lists the attachments to download, in order (design D6).
+	// Plan lists the attachments to download, in order.
 	Plan []PlannedAttachment
 	// Organizations holds one entry per chosen organization, in the order
 	// they were chosen. Its ID and name are part of the source of the
-	// capture (design D8 of organization-export).
+	// capture. The name goes into the encrypted manifest only.
 	Organizations []OrganizationSnapshot
 }
 
@@ -108,8 +108,8 @@ func (s *Snapshot) Input(downloads []capture.Download) capture.Input {
 }
 
 // Wipe overwrites the four documents and the organization documents with
-// zero bytes (design D10). Slices that share their memory, such as those
-// from Documents and Input, are cleared as well.
+// zero bytes. Slices that share their memory, such as those from Documents
+// and Input, are cleared as well.
 func (s *Snapshot) Wipe() {
 	for _, b := range [][]byte{s.PlaintextExport, s.EncryptedExport, s.ItemList, s.ArchivedItemList} {
 		clear(b)
@@ -123,9 +123,8 @@ func (s *Snapshot) Wipe() {
 // Snapshot forces a sync, checks that the snapshot is fresh, confirms the
 // expected account, checks the role in each chosen organization and
 // collects the four documents and the documents of the chosen organizations
-// (designs D3 to D6, D2 and D3 of organization-export, and D7 of
-// named-accounts). Any failure ends the collection: no snapshot is
-// returned, and documents collected before the failure are wiped. A failure
+// in this order. Any failure ends the collection: no snapshot is returned,
+// and documents collected before the failure are wiped. A failure
 // of a bw command is the *bwcli.Error of that command, another account an
 // *AccountError and a refused organization an *OrganizationError.
 func (c *Collector) Snapshot(ctx context.Context, v Vault) (*Snapshot, error) {
@@ -186,8 +185,7 @@ func (c *Collector) Snapshot(ctx context.Context, v Vault) (*Snapshot, error) {
 		*d.data, *d.count = out.Data, out.DecryptionErrors
 	}
 	// The organization exports are server reads after the snapshot, so
-	// every revision check compares the snapshot with a later read (design
-	// D3 of organization-export).
+	// every revision check compares the snapshot with a later read.
 	for i, id := range c.Organizations {
 		s.Organizations = append(s.Organizations, OrganizationSnapshot{ID: id, Name: names[i]})
 		o := &s.Organizations[i]
@@ -215,9 +213,8 @@ func (c *Collector) Snapshot(ctx context.Context, v Vault) (*Snapshot, error) {
 
 // checkOrganizations reads the organization list once and checks each
 // chosen organization in order: it must be listed, confirmed, and held with
-// the role owner or admin (design D2 of organization-export). It returns
-// the names in the order of the chosen IDs. Without a chosen organization
-// it starts no command.
+// the role owner or admin. It returns the names in the order of the chosen
+// IDs. Without a chosen organization it starts no command.
 func (c *Collector) checkOrganizations(ctx context.Context, v Vault) ([]string, error) {
 	if len(c.Organizations) == 0 {
 		return nil, nil
@@ -249,10 +246,9 @@ func (c *Collector) checkOrganizations(ctx context.Context, v Vault) ([]string, 
 }
 
 // plan lists the attachments of personal items and of items of the chosen
-// organizations in both lists (designs D5 and D6, and D6 of
-// organization-export). When either list is rejected, the plan is empty:
-// the verification then fails the capture, and downloads would cost time
-// for a generation that is never published.
+// organizations in both lists. When either list is rejected, the plan is
+// empty: the verification then fails the capture, and downloads would cost
+// time for a generation that is never published.
 func plan(chosen []string, itemList, archivedItemList []byte) []PlannedAttachment {
 	list, err := capture.ParseItemList(itemList)
 	if err != nil {

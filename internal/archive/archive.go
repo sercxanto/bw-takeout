@@ -1,8 +1,8 @@
 // Package archive writes and reads the encrypted archive of one backup
 // generation: a tar stream encrypted with age that holds the captured
 // documents, the attachments by ID, a manifest and recovery instructions.
-// See the design of the change archive-generation, decisions D2 to D7 and
-// D11.
+// The manifest comes last, so that the writer streams each attachment into
+// the encryption as soon as it has it and keeps only hashes.
 //
 // The package works on an io.Writer and an io.Reader and never touches a
 // path. Plaintext exists only in memory and inside the encryption stream.
@@ -22,20 +22,18 @@ import (
 	"github.com/sercxanto/bw-takeout/internal/vaultid"
 )
 
-// Fixed entry names of the layout (design D2).
+// Fixed entry names of the layout.
 const (
 	RecoveryPath        = "RECOVERY.txt"
 	PlaintextExportPath = "documents/export.json"
 	EncryptedExportPath = "documents/export.encrypted.json"
 	ItemListPath        = "documents/items.json"
-	// ArchivedItemListPath holds the output of "bw list items --archived"
-	// (design D5 of archived-item-list).
+	// ArchivedItemListPath holds the output of "bw list items --archived".
 	ArchivedItemListPath = "documents/items.archived.json"
 	ManifestPath         = "manifest.json"
 	attachmentsDir       = "attachments/"
 	organizationsDir     = "documents/organizations/"
-	// The file names of the two documents of one organization (design D7
-	// of organization-export).
+	// The file names of the two documents of one organization.
 	organizationExportName    = "export.json"
 	organizationEncryptedName = "export.encrypted.json"
 )
@@ -59,11 +57,11 @@ func AttachmentPath(itemID, attachmentID string) string {
 }
 
 // ValidItemID reports whether id has the UUID form of 8-4-4-4-12
-// hexadecimal digits (design D3). The rule lives in package vaultid.
+// hexadecimal digits. The rule lives in package vaultid.
 func ValidItemID(id string) bool { return vaultid.ValidItemID(id) }
 
 // ValidAttachmentID reports whether id consists of 1 to 64 ASCII letters
-// and digits (design D3). The rule lives in package vaultid.
+// and digits. The rule lives in package vaultid.
 func ValidAttachmentID(id string) bool { return vaultid.ValidAttachmentID(id) }
 
 // entryName is what an entry name stands for.
@@ -121,9 +119,9 @@ func (k recipientKind) String() string {
 }
 
 // parseRecipient parses a native X25519 recipient or a hybrid post-quantum
-// recipient (design D1 of hybrid-age-recipients). The kind comes from the
-// string itself. ok is false for any other string; the age errors quote the
-// value, so they are not returned.
+// recipient. The kind comes from the string itself, because age tells the
+// two apart by their prefixes age1 and age1pq1. ok is false for any other
+// string; the age errors quote the value, so they are not returned.
 func parseRecipient(s string) (r age.Recipient, kind recipientKind, ok bool) {
 	if x, err := age.ParseX25519Recipient(s); err == nil {
 		return x, kindX25519, true
@@ -135,9 +133,8 @@ func parseRecipient(s string) (r age.Recipient, kind recipientKind, ok bool) {
 }
 
 // kindTracker records the position of the first recipient of each kind and
-// reports a mix (design D2 of hybrid-age-recipients). age refuses to encrypt
-// to both kinds, because a classic recipient would defeat the post-quantum
-// protection.
+// reports a mix. age refuses to encrypt to both kinds, because a classic
+// recipient would defeat the post-quantum protection.
 type kindTracker struct {
 	first [2]int // position of the first recipient of each kind, 0 for none
 }
@@ -196,8 +193,7 @@ const maxKeyFile = 1 << 20
 var ErrIdentityFile = errors.New("identity file")
 
 // ErrRecipientFile is wrapped by every error about a recipients file. The
-// errors name line numbers and never content (design D10 of
-// interactive-backup-run).
+// errors name line numbers and never content.
 var ErrRecipientFile = errors.New("recipients file")
 
 // keyLine is one line of a key file that is neither empty nor a comment.
@@ -234,10 +230,10 @@ func readKeyLines(r io.Reader, base error) ([]keyLine, error) {
 }
 
 // ParseIdentityFile reads unencrypted age identities, one per line: native
-// X25519 identities and hybrid post-quantum identities, in any mix (design
-// D3 of hybrid-age-recipients). Empty lines and lines starting with # are
-// skipped. Any other line that is not an identity, and a file without any
-// identity, are refused.
+// X25519 identities and hybrid post-quantum identities, in any mix, because
+// decrypting needs only one matching identity. Empty lines and lines starting
+// with # are skipped. Any other line that is not an identity, and a file
+// without any identity, are refused.
 func ParseIdentityFile(r io.Reader) ([]age.Identity, error) {
 	lines, err := readKeyLines(r, ErrIdentityFile)
 	if err != nil {
@@ -273,9 +269,9 @@ func parseIdentity(s string) (age.Identity, bool) {
 // identity file: empty lines and lines starting with # are skipped, and
 // whitespace at both ends of a line is trimmed. A recipient is a native
 // X25519 recipient or a hybrid post-quantum recipient, and a file holds one
-// kind (design D2 of hybrid-age-recipients). Any other line that is not a
-// recipient, a file with both kinds and a file without any recipient are
-// refused. It returns the recipient strings, which NewWriter parses again.
+// kind. Any other line that is not a recipient, a file with both kinds and a
+// file without any recipient are refused. It returns the recipient strings,
+// which NewWriter parses again.
 func ParseRecipientFile(r io.Reader) ([]string, error) {
 	lines, err := readKeyLines(r, ErrRecipientFile)
 	if err != nil {
