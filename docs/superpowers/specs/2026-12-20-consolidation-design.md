@@ -70,6 +70,13 @@ Session 6 depends on nothing and may run at any time. Sessions 4 and 5 touch `in
 
 Each change names in its design what it removes, and a decision that turns out not to hold during implementation goes back to the maintainer instead of being reinterpreted.
 
+## Left open
+
+All eight sessions are done. Session 8 ([PR #38](https://github.com/sercxanto/bw-takeout/pull/38)) left two points open. Each is a code change, which its plan did not allow:
+
+- The field `scoped` of the verifier in `internal/verify/verify.go` is filled but read nowhere. Its last reader, `referenceAttachments`, went in session 2. Remove the field and the loop that fills it.
+- The exit status constant `ExitIncompleteTeardown` (`internal/report/report.go`, `exitIncompleteTeardown` in `cmd/bw-takeout/main.go`) has kept its old name. Since session 5 it stands only for a profile that could not be removed, not for an unfinished logout. The design of `simple-logout-and-retry` (D3) left the rename to session 8, but that plan renamed no identifiers.
+
 ## How to start a session
 
 The column "Kind" decides the way. The two ways are separate: neither creates the entries of the other. Superpowers is loaded in every session as a plugin; that does not make a session an infrastructure plan. This document replaces Explore and brainstorming for every session, so the first message says that the decisions are taken.
