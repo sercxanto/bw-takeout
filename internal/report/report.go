@@ -19,9 +19,9 @@ const (
 	ExitFailed     = 1
 	ExitUsage      = 2
 	ExitUnverified = 3
-	// ExitIncompleteTeardown: a generation is published, but the profile had to
+	// ExitProfileNotRemoved: a generation is published, but the profile had to
 	// be removed and could not be. A failed logout alone does not give it.
-	ExitIncompleteTeardown = 4
+	ExitProfileNotRemoved = 4
 )
 
 // ExitStatus is the exit status of a run.
@@ -30,7 +30,7 @@ func ExitStatus(o *run.Outcome) int {
 	case o.Published == nil:
 		return ExitFailed
 	case o.RemoveErr != nil:
-		return ExitIncompleteTeardown
+		return ExitProfileNotRemoved
 	case o.Published.Verdict == publish.VerdictVerified:
 		return ExitVerified
 	case o.Published.Verdict == publish.VerdictUnverified:

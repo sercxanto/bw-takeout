@@ -265,7 +265,7 @@ func TestCallExitStatus(t *testing.T) {
 		{"Verified and unverified", []*run.Outcome{verified("/t/a"), unverified("/t/b")}, report.ExitUnverified},
 		{"Verified and failed", []*run.Outcome{verified("/t/a"), noGeneration}, report.ExitFailed},
 		{"Unverified and a failed logout", []*run.Outcome{unverified("/t/a"), failedLogout}, report.ExitUnverified},
-		{"Unverified and a profile not removed", []*run.Outcome{unverified("/t/a"), notRemoved}, report.ExitIncompleteTeardown},
+		{"Unverified and a profile not removed", []*run.Outcome{unverified("/t/a"), notRemoved}, report.ExitProfileNotRemoved},
 		{"Every account verified", []*run.Outcome{verified("/t/a"), verified("/t/b")}, report.ExitVerified},
 		{"Skipped account", []*run.Outcome{verified("/t/a"), skippedTarget("/t/x")}, report.ExitFailed},
 		{"Account not started", []*run.Outcome{verified("/t/a"), nil}, report.ExitFailed},
@@ -273,7 +273,7 @@ func TestCallExitStatus(t *testing.T) {
 		{"One account, verified", []*run.Outcome{verified("/t/a")}, report.ExitVerified},
 		{"One account, unverified", []*run.Outcome{unverified("/t/a")}, report.ExitUnverified},
 		{"One account, failed logout", []*run.Outcome{failedLogout}, report.ExitVerified},
-		{"One account, profile not removed", []*run.Outcome{notRemoved}, report.ExitIncompleteTeardown},
+		{"One account, profile not removed", []*run.Outcome{notRemoved}, report.ExitProfileNotRemoved},
 		{"One account, failed", []*run.Outcome{noGeneration}, report.ExitFailed},
 	} {
 		t.Run(c.name, func(t *testing.T) {

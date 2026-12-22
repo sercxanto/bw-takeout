@@ -188,7 +188,7 @@ func failedText(o *run.Outcome) string {
 
 // rank orders the exit statuses of the runs of a call: 1 before 4 before 3
 // before 0.
-var rank = map[int]int{ExitVerified: 0, ExitUnverified: 1, ExitIncompleteTeardown: 2, ExitFailed: 3}
+var rank = map[int]int{ExitVerified: 0, ExitUnverified: 1, ExitProfileNotRemoved: 2, ExitFailed: 3}
 
 // CallExitStatus is the exit status of a call over one or more accounts: the
 // highest ranked status of its runs. A skipped account and an account not

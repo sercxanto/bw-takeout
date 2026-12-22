@@ -141,11 +141,7 @@ type verifier struct {
 	listed    map[string]capture.ListedItem
 	listedDoc map[string]capture.Document
 	// shared lists, in order, the item IDs that both lists show.
-	shared []string
-	// scoped holds, per item ID, the attachment IDs of every entry in scope
-	// of the item in both lists, in the order of capture.ScopedAttachments.
-	// No check reads it at present.
-	scoped    map[string][]string
+	shared    []string
 	downloads map[capture.AttachmentRef]capture.Download
 
 	listedOrder   []string
@@ -207,10 +203,6 @@ func (v *verifier) index() {
 				v.add(Finding{Severity: SeverityFailed, Reason: ListedItemDiffersBetweenLists, ItemID: item.ID})
 			}
 		}
-	}
-	v.scoped = map[string][]string{}
-	for _, ref := range capture.ScopedAttachments(v.chosen, v.c.List, v.c.ArchivedList) {
-		v.scoped[ref.ItemID] = append(v.scoped[ref.ItemID], ref.AttachmentID)
 	}
 	v.downloads = map[capture.AttachmentRef]capture.Download{}
 	for _, d := range v.c.Downloads {

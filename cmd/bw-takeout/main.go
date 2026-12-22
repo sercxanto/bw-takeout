@@ -41,11 +41,11 @@ import (
 // be removed and could not be, so a script does not book it as a plain
 // success.
 const (
-	exitVerified           = offline.ExitVerified
-	exitFailed             = offline.ExitFailed
-	exitUsage              = offline.ExitUsage
-	exitUnverified         = offline.ExitUnverified
-	exitIncompleteTeardown = report.ExitIncompleteTeardown
+	exitVerified          = offline.ExitVerified
+	exitFailed            = offline.ExitFailed
+	exitUsage             = offline.ExitUsage
+	exitUnverified        = offline.ExitUnverified
+	exitProfileNotRemoved = report.ExitProfileNotRemoved
 )
 
 const backupUsage = `usage: bw-takeout backup [--config <file>] [<account>...]
