@@ -3,11 +3,11 @@ module github.com/sercxanto/bw-takeout
 go 1.27.3
 
 require (
-	filippo.io/age v1.3.2
+	filippo.io/age v1.4.0
 	github.com/BurntSushi/toml v1.6.0
 	github.com/adrg/xdg v0.5.3
-	golang.org/x/sys v0.50.0
-	golang.org/x/term v0.48.0
+	golang.org/x/sys v0.51.0
+	golang.org/x/term v0.49.0
 )
 
 require (
